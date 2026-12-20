@@ -10,7 +10,7 @@ use std::io::{self, Read, Write};
 use crate::record::{Record, RecordError};
 
 /// The start of every file. The last byte before the zeros is the version.
-const HEADER: [u8; 32] = *b"KIRADATA\x01\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0";
+const HEADER: [u8; 32] = *b"KIRADATA\x02\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0";
 
 /// Why a file of records could not be read.
 #[derive(Debug)]
@@ -82,7 +82,7 @@ mod tests {
 
     #[test]
     fn files_round_trip() {
-        let record = Record::new(&Position::start(), 5, GameResult::Win);
+        let record = Record::new(&Position::start(), 5, GameResult::Win, 9);
         let mut file = Vec::new();
         write_records(&mut file, &[record, record]).unwrap();
         assert_eq!(file.len(), 96);
@@ -92,10 +92,10 @@ mod tests {
     #[test]
     fn bad_files_are_refused() {
         let mut file = Vec::new();
-        let record = Record::new(&Position::start(), 5, GameResult::Win);
+        let record = Record::new(&Position::start(), 5, GameResult::Win, 9);
         write_records(&mut file, &[record]).unwrap();
         let error = |bytes: &[u8]| read_records(bytes).unwrap_err().to_string();
-        assert!(error(b"KIRADATA\x02").contains("version"));
+        assert!(error(b"KIRADATA\x01").contains("version"));
         assert!(error(&file[..60]).contains("cut short"));
         file[58] = 3;
         assert!(error(&file).contains("record"));

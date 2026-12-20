@@ -27,6 +27,7 @@ fn a_round_without_a_match_decides_nothing() {
         "nodes=30",
         "epochs=1",
         "window=1",
+        "match-nodes=50",
         "openings=book.pgn",
     ];
     let output = run(&folder.to_string_lossy(), &small).unwrap();
@@ -37,6 +38,7 @@ fn a_round_without_a_match_decides_nothing() {
         "{text}"
     );
     assert!(text.contains("epoch 1: loss "), "{text}");
+    assert!(text.contains("won endgames finished: "), "{text}");
     assert!(folder.join("target/kira/round-001.kira").is_file());
     assert_eq!(fs::read_dir(folder.join("networks")).unwrap().count(), 0);
     assert_eq!(fs::read_dir(folder.join("results")).unwrap().count(), 0);

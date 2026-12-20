@@ -1,0 +1,17 @@
+round: 1
+decision: better, and is now kira-1
+  Elo: 1047.22 +/- -nan, nElo: 5010.85 +/- 47.22
+  LOS: 100.00 %, DrawRatio: 0.00 %, PairsRatio: inf
+  Games: 208, Wins: 207, Losses: 0, Draws: 1, Points: 207.5 (99.76 %)
+  Ptnml(0-2): [0, 0, 0, 1, 103], WL/DD Ratio: -nan
+  LLR: 2.95 (100.2%) (-2.94, 2.94) [0.00, 10.00]
+  SPRT ([0.00, 10.00]) completed - H1 was accepted
+opponent: random numbers
+data: 6000 games by random numbers, seed 1, 2000 positions a move, 4373 games decided
+trained on: 650230 positions from the last 1 rounds
+training: TrainSettings { seed: 1, epochs: 10, batch: 4096, rate: 0.001, last_rate: 0.05, score_share: 0.0 }
+loss on positions kept aside: 0.62934
+match: -engine cmd=calvin.exe name=New option.EvalFile=round-001.kira -engine cmd=calvin.exe name=Old option.EvalFile=<random> -openings file=8moves_v3.pgn format=pgn order=random -pgnout file=round-001.pgn -srand 1 -each nodes=10000 -rounds 2000 -games 2 -repeat -concurrency 5 -sprt elo0=0 elo1=10 alpha=0.05 beta=0.05 model=logistic
+runner: fastchess alpha 1.8.3 compiled for windows-latest 20261107-d7b47e8 (CI)
+openings: openings/8moves_v3.pgn, git blob c291d996447a88f677ce32854e5057a98a36b61d
+engine: commit 12d0b96

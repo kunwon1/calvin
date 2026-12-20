@@ -6,6 +6,28 @@
 use kira_datagen::{GameResult, Record};
 use kira_net::{LOGIT, input};
 
+/// What to teach: how to turn what is known about a position into a target.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lessons {
+    /// How much of the target comes from the search's score, from 0 to 1. The
+    /// rest comes from the result of the game.
+    pub score_share: f32,
+    /// How much of a result is left for each move by either side the game
+    /// still went on for. Just below 1, it makes a win soon worth a little
+    /// more than a win far off, which is what finishing a game takes. With 1,
+    /// all wins are the same.
+    pub fade: f32,
+}
+
+impl Default for Lessons {
+    fn default() -> Self {
+        Self {
+            score_share: 0.5,
+            fade: 0.998,
+        }
+    }
+}
+
 /// One position to learn from.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Example {
@@ -20,11 +42,8 @@ pub struct Example {
 
 impl Example {
     /// Prepares a record.
-    ///
-    /// `score_share` is how much of the target comes from the search's score,
-    /// from 0 to 1. The rest comes from the result of the game.
     #[must_use]
-    pub fn new(record: &Record, score_share: f32) -> Self {
+    pub fn new(record: &Record, lessons: Lessons) -> Self {
         let us = record.side_to_move();
         let mut inputs = [[0; 32]; 2];
         for (view, viewer) in inputs.iter_mut().zip([us, us.opponent()]) {
@@ -33,15 +52,16 @@ impl Example {
             }
         }
         let result = match record.result() {
-            GameResult::Loss => 0.0,
-            GameResult::Draw => 0.5,
-            GameResult::Win => 1.0,
+            GameResult::Loss => -0.5,
+            GameResult::Draw => 0.0,
+            GameResult::Win => 0.5,
         };
+        let result = 0.5 + result * lessons.fade.powf(f32::from(record.plies_left()));
         let score = chances(f32::from(record.score()) / f32::from(LOGIT));
         Self {
             inputs,
             count: record.pieces().count(),
-            target: score_share * score + (1.0 - score_share) * result,
+            target: lessons.score_share * score + (1.0 - lessons.score_share) * result,
         }
     }
 
@@ -69,19 +89,37 @@ mod tests {
         (a - b).abs() < 1e-6
     }
 
+    fn target(result: GameResult, plies_left: u16, score_share: f32, fade: f32) -> f32 {
+        let record = Record::new(&Position::start(), LOGIT, result, plies_left);
+        Example::new(&record, Lessons { score_share, fade }).target
+    }
+
     #[test]
     fn targets_mix_score_and_result() {
-        let record = Record::new(&Position::start(), LOGIT, GameResult::Loss);
-        assert!(near(Example::new(&record, 0.0).target, 0.0));
-        let score = Example::new(&record, 1.0).target;
+        assert!(near(target(GameResult::Loss, 80, 0.0, 1.0), 0.0));
+        let score = target(GameResult::Loss, 80, 1.0, 1.0);
         assert!(near(score, 0.731_058_6), "{score}");
-        assert!(near(Example::new(&record, 0.5).target, score / 2.0));
+        assert!(near(target(GameResult::Loss, 80, 0.5, 1.0), score / 2.0));
+    }
+
+    #[test]
+    fn sooner_wins_are_better_and_later_losses_too() {
+        let faded = |result, plies_left| target(result, plies_left, 0.0, 0.99);
+        assert!(near(faded(GameResult::Win, 0), 1.0));
+        assert!(near(faded(GameResult::Win, 1), 0.995));
+        assert!(faded(GameResult::Win, 10) > faded(GameResult::Win, 40));
+        assert!(faded(GameResult::Win, 600) > 0.5);
+        assert!(faded(GameResult::Loss, 10) < faded(GameResult::Loss, 40));
+        assert!(near(faded(GameResult::Draw, 40), 0.5));
     }
 
     #[test]
     fn every_piece_is_one_input_in_each_view() {
         let position: Position = "4k3/8/8/8/8/8/4P3/4K3 b - - 0 1".parse().unwrap();
-        let example = Example::new(&Record::new(&position, 0, GameResult::Draw), 0.0);
+        let example = Example::new(
+            &Record::new(&position, 0, GameResult::Draw, 9),
+            Lessons::default(),
+        );
         let views: Vec<Vec<usize>> = example.views().map(Iterator::collect).collect();
         assert_eq!(views.len(), 2);
         assert!(views.iter().all(|view| view.len() == 3));

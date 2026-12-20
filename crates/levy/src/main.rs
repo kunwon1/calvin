@@ -3,7 +3,7 @@
 
 //! Runs learning rounds:
 //! `levy rounds=N games=N nodes=N window=N epochs=N rate=X score-share=X
-//! match-nodes=N match-games=N threads=N`.
+//! fade=X match-nodes=N match-games=N threads=N`.
 //!
 //! Run it from the top folder of the repository, after building everything
 //! with `cargo build --release`. fastchess must be on the `PATH`, or named by
@@ -17,7 +17,7 @@ use std::process::Command;
 use std::{env, fs, thread};
 
 use kira_datagen::Arguments;
-use kira_train::TrainSettings;
+use kira_train::{Lessons, TrainSettings};
 use levy::{Contest, Folders, Plan, play, run_round};
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -36,9 +36,15 @@ fn main() -> Result<(), Box<dyn Error>> {
         training: TrainSettings {
             epochs: arguments.take("epochs")?.unwrap_or(10),
             rate: arguments.take("rate")?.unwrap_or(0.001),
-            score_share: arguments.take("score-share")?.unwrap_or(0.5),
+            lessons: Lessons {
+                score_share: arguments
+                    .take("score-share")?
+                    .unwrap_or(default.lessons.score_share),
+                fade: arguments.take("fade")?.unwrap_or(default.lessons.fade),
+            },
             ..default
         },
+        endgames: 100,
         context: String::new(),
     };
     let match_nodes = arguments.take("match-nodes")?.unwrap_or(10_000);
@@ -59,13 +65,20 @@ fn main() -> Result<(), Box<dyn Error>> {
     let engine = Path::new("target/release/calvin").with_extension(env::consts::EXE_EXTENSION);
     let runner = env::var_os("FASTCHESS").map_or_else(|| "fastchess".into(), PathBuf::from);
     plan.context = format!(
-        "runner: {}\nopenings: {openings}, git blob {}\nengine: commit {}\n",
+        "runner: {}\nopenings: {openings}, git blob {}\nsource: git tree {} of crates{}\n",
         output_of(&runner, &["-version"])?,
         output_of(
             Path::new("git"),
             &["hash-object", "--no-filters", &openings]
         )?,
-        output_of(Path::new("git"), &["describe", "--always", "--dirty"])?,
+        // This names the exact source code, whether it is committed yet or
+        // not: compare with `git rev-parse COMMIT:crates`.
+        output_of(Path::new("git"), &["write-tree", "--prefix=crates/"])?,
+        if output_of(Path::new("git"), &["diff", "--name-only", "--", "crates"])?.is_empty() {
+            ""
+        } else {
+            ", and changes since"
+        },
     );
     let describe = |number: u32, new, old| Contest {
         runner: runner.clone(),

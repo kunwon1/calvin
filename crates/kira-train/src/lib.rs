@@ -14,7 +14,7 @@ mod export;
 mod model;
 mod train;
 
-pub use example::Example;
+pub use example::{Example, Lessons};
 pub use export::{export, largest_difference};
 pub use model::Model;
 pub use train::{EpochReport, TrainSettings, loss, train};

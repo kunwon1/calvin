@@ -11,10 +11,11 @@ use std::path::{Path, PathBuf};
 
 use kira_datagen::{GameSettings, Record, generate, read_records, write_records};
 use kira_net::Network;
-use kira_train::{TrainSettings, export, train};
+use kira_train::{Lessons, TrainSettings, export, train};
 
 use crate::contest::Contest;
 use crate::error::LevyError;
+use crate::finish::{Finishing, finishing};
 use crate::verdict::{Decision, Verdict};
 
 /// One position of the newest data in this many is kept aside to check on.
@@ -45,6 +46,8 @@ pub struct Plan {
     /// How to train. The seed is replaced by the round's number, and the first
     /// round ignores scores, which then come from random numbers.
     pub training: TrainSettings,
+    /// Won endgames of each kind to let the new network finish.
+    pub endgames: usize,
     /// Lines to add to every result: versions and anything else that someone
     /// who wants to repeat it has to know.
     pub context: String,
@@ -135,10 +138,14 @@ pub fn run_round(
     let (training, validation) = gather(folders, plan, number, &data.records)?;
     let settings = TrainSettings {
         seed,
-        score_share: if best.is_some() {
-            plan.training.score_share
-        } else {
-            0.0
+        lessons: Lessons {
+            // The first player's scores come from random numbers.
+            score_share: if best.is_some() {
+                plan.training.lessons.score_share
+            } else {
+                0.0
+            },
+            ..plan.training.lessons
         },
         ..plan.training
     };
@@ -151,12 +158,17 @@ pub fn run_round(
         ));
     });
     let candidate = folders.work.join(format!("round-{number:03}.kira"));
-    let bytes = export(&model).map_err(LevyError::part)?.to_bytes();
+    let trained = export(&model).map_err(LevyError::part)?;
+    let bytes = trained.to_bytes();
     fs::write(&candidate, &bytes).map_err(LevyError::about(&candidate))?;
 
     let old = best.as_ref().map(|(_, path)| path.clone());
     let contest = describe(number, candidate, old);
+    let finished = finishing(&trained, plan.endgames, contest.nodes);
+    let finished = finished.map_err(LevyError::part)?;
+    say(&format!("won endgames finished: {finished}"));
     let verdict = hold(&contest)?;
+    say(&format!("games: {}", verdict.endings));
     let promoted = if verdict.decision == Decision::Better {
         let promoted = best.map_or(1, |(number, _)| number + 1);
         let path = folders.networks.join(format!("kira-{promoted}.kira"));
@@ -166,34 +178,18 @@ pub fn run_round(
         None
     };
 
-    let mut text = format!(
-        "round: {number}\ndecision: {}\n",
-        match promoted {
-            Some(promoted) => format!("better, and is now kira-{promoted}"),
-            None => verdict.decision.to_string(),
-        }
-    );
-    for line in &verdict.summary {
-        // Writing to a string cannot fail.
-        let _ = writeln!(text, "  {line}");
-    }
-    let _ = write!(
-        text,
-        "opponent: {best_name}
-data: {} games by {best_name}, seed {seed}, {} positions a move, {} games decided
-trained on: {} positions from the last {} rounds
-training: {settings:?}
-loss on positions kept aside: {loss:.5}
-match: {}
-{}",
-        plan.games,
-        plan.nodes,
-        data.decided,
-        training.len(),
-        plan.window.min(number),
-        contest.without_folders(),
-        plan.context,
-    );
+    let facts = Facts {
+        number,
+        opponent: &best_name,
+        decided: data.decided,
+        trained_on: training.len(),
+        settings: &settings,
+        loss,
+        finished,
+        verdict: &verdict,
+        promoted,
+    };
+    let text = facts.describe(plan, &contest);
     let path = folders.results.join(format!("round-{number:03}.txt"));
     fs::write(&path, text).map_err(LevyError::about(&path))?;
     Ok(RoundReport {
@@ -201,6 +197,59 @@ match: {}
         verdict,
         promoted,
     })
+}
+
+/// Everything about a round that belongs in its result.
+struct Facts<'a> {
+    number: u32,
+    opponent: &'a str,
+    decided: usize,
+    trained_on: usize,
+    settings: &'a TrainSettings,
+    loss: f64,
+    finished: Finishing,
+    verdict: &'a Verdict,
+    promoted: Option<u32>,
+}
+
+impl Facts<'_> {
+    fn describe(&self, plan: &Plan, contest: &Contest) -> String {
+        let decision = match self.promoted {
+            Some(promoted) => format!("better, and is now kira-{promoted}"),
+            None => self.verdict.decision.to_string(),
+        };
+        let mut text = format!("round: {}\ndecision: {decision}\n", self.number);
+        for line in &self.verdict.summary {
+            // Writing to a string cannot fail.
+            let _ = writeln!(text, "  {line}");
+        }
+        let _ = write!(
+            text,
+            "games: {}
+won endgames finished: {}
+opponent: {opponent}
+data: {} games by {opponent}, seed {}, {} positions a move, {} games decided
+trained on: {} positions from the last {} rounds
+training: {:?}
+loss on positions kept aside: {:.5}
+match: {}
+{}",
+            self.verdict.endings,
+            self.finished,
+            plan.games,
+            self.number,
+            plan.nodes,
+            self.decided,
+            self.trained_on,
+            plan.window.min(self.number),
+            self.settings,
+            self.loss,
+            contest.without_folders(),
+            plan.context,
+            opponent = self.opponent,
+        );
+        text
+    }
 }
 
 fn data_path(folders: &Folders, round: u32) -> PathBuf {
@@ -254,9 +303,9 @@ mod tests {
             training: TrainSettings {
                 epochs: 2,
                 batch: 64,
-                score_share: 0.5,
                 ..TrainSettings::default()
             },
+            endgames: 2,
             context: "engine: abc\n".to_string(),
         }
     }
@@ -284,7 +333,7 @@ mod tests {
                 &folders,
                 &plan(),
                 describe,
-                |_| Verdict::read(&output),
+                |_| Verdict::read(&output, ""),
                 |_| {},
             )
             .unwrap()
@@ -310,6 +359,8 @@ mod tests {
         assert!(first.contains("opponent: random numbers"));
         assert!(first.contains("score_share: 0.0"));
         assert!(first.contains("  Games: 208, Wins: 120"));
+        assert!(first.contains("won endgames finished: queen against king "));
+        assert!(first.contains("games: 0 decided\n"));
         let second = text("round-002.txt");
         assert!(second.contains("decision: not better\n"), "{second}");
         assert!(second.contains("opponent: kira-1\n"));

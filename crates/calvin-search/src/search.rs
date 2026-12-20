@@ -290,7 +290,7 @@ impl<E: Evaluator> Worker<'_, E> {
             return Some(Score::DRAW);
         }
 
-        let key = self.game.position().key();
+        let key = self.game.memory_key(ply);
         let known = self.search.table.find(key);
         if let Some(entry) = known.filter(|entry| entry.depth >= depth) {
             let score = entry.score.seen_from(ply);
@@ -578,6 +578,42 @@ mod tests {
         };
         let outcome = search("7k/8/8/8/8/8/r7/7K w - - 0 1", &limits);
         assert_eq!(outcome.lines.len(), 1);
+    }
+
+    /// From a game Calvin played against itself on 2026-12-20. White was
+    /// winning, checked the king back and forth, and let Black claim a draw:
+    /// the score remembered from the first time round hid the repetition.
+    #[test]
+    fn remembered_scores_do_not_hide_a_repetition() {
+        use calvin_core::{Colour, PieceKind};
+        // White is ahead, and likes its queen on e5 best of all.
+        let ahead = |position: &Position| {
+            let queens = position.pieces(Colour::White, PieceKind::Queen);
+            let score = if queens.contains(Square::E5) {
+                200
+            } else {
+                100
+            };
+            match position.side_to_move() {
+                Colour::White => score,
+                Colour::Black => -score,
+            }
+        };
+        let table = TranspositionTable::new(16).unwrap();
+        let stop = StopSignal::default();
+        let search = Search::new(&ahead, &table, &stop);
+        let start = "r1bq1kr1/pp1pb2p/8/4Q1p1/P1N2nN1/2P5/1P2BPPP/R3K2R w KQ - 4 16";
+        let mut game = Game::new(start.parse().unwrap());
+        // Every position is searched, as in a real game.
+        for text in ["e5f5", "f8g7", "f5e5", "g7f8", "e5f5", "f8g7"] {
+            search.run(&game, &Limits::depth(4), |_| {});
+            let mv = game.position().find_move(text.parse().unwrap()).unwrap();
+            game.play(mv);
+        }
+        // After Qe5+, Black plays Kf8 and it is the third time.
+        let found = search.run(&game, &Limits::depth(4), |_| {});
+        assert_ne!(found.best_move().unwrap().to_string(), "f5e5");
+        assert!(found.lines[0].score > Score::DRAW);
     }
 
     #[test]

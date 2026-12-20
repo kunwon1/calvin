@@ -9,7 +9,7 @@ use calvin_core::Rng;
 use kira_datagen::Record;
 
 use crate::adam::Adam;
-use crate::example::Example;
+use crate::example::{Example, Lessons};
 use crate::export::{most_input_weight, most_output_weight};
 use crate::model::Model;
 
@@ -33,8 +33,8 @@ pub struct TrainSettings {
     /// How far at the end, as a share of `rate`. In between it drops evenly
     /// in proportion.
     pub last_rate: f32,
-    /// How much of the target comes from the search's score.
-    pub score_share: f32,
+    /// What to teach.
+    pub lessons: Lessons,
 }
 
 impl Default for TrainSettings {
@@ -45,7 +45,7 @@ impl Default for TrainSettings {
             batch: 4096,
             rate: 0.002,
             last_rate: 0.05,
-            score_share: 0.0,
+            lessons: Lessons::default(),
         }
     }
 }
@@ -85,14 +85,14 @@ pub fn train(
         shuffle(&mut order, &mut rng);
         let rate = settings.rate * settings.last_rate.powf(f32::from(epoch) / steps);
         for batch in order.chunks(usize::from(settings.batch.max(1))) {
-            let gradient = batch_gradient(&model, batch, settings.score_share);
+            let gradient = batch_gradient(&model, batch, settings.lessons);
             adam.step(&mut model, &gradient, rate);
             keep_exportable(&mut model);
         }
-        let validation_loss = loss(&model, validation, settings.score_share);
+        let validation_loss = loss(&model, validation, settings.lessons);
         report(&EpochReport {
             epoch: epoch + 1,
-            training_loss: loss(&model, training, settings.score_share),
+            training_loss: loss(&model, training, settings.lessons),
             validation_loss,
         });
         if validation_loss < best.0 || validation.is_empty() {
@@ -104,20 +104,20 @@ pub fn train(
 
 /// The average loss over some positions, or 0 if there are none.
 #[must_use]
-pub fn loss(model: &Model, records: &[Record], score_share: f32) -> f64 {
+pub fn loss(model: &Model, records: &[Record], lessons: Lessons) -> f64 {
     let sums = in_parts(records, |part| -> f64 {
-        let examples = part.iter().map(|record| Example::new(record, score_share));
+        let examples = part.iter().map(|record| Example::new(record, lessons));
         examples.map(|example| model.loss(&example)).sum()
     });
     sums.iter().sum::<f64>() / count(records.len())
 }
 
 /// The average gradient over a batch.
-fn batch_gradient(model: &Model, batch: &[&Record], score_share: f32) -> Model {
+fn batch_gradient(model: &Model, batch: &[&Record], lessons: Lessons) -> Model {
     let parts = in_parts(batch, |part| {
         let mut gradient = Model::zero();
         for record in part {
-            model.add_gradient(&Example::new(record, score_share), &mut gradient);
+            model.add_gradient(&Example::new(record, lessons), &mut gradient);
         }
         gradient
     });
@@ -201,7 +201,7 @@ mod tests {
                     std::cmp::Ordering::Equal => GameResult::Draw,
                     std::cmp::Ordering::Greater => GameResult::Win,
                 };
-                records.push(Record::new(&position, 0, result));
+                records.push(Record::new(&position, 0, result, 0));
             }
         }
         records
@@ -212,6 +212,10 @@ mod tests {
             epochs: 8,
             batch: 128,
             rate: 0.01,
+            lessons: Lessons {
+                score_share: 0.0,
+                fade: 1.0,
+            },
             ..TrainSettings::default()
         }
     }
@@ -229,8 +233,8 @@ mod tests {
 
         let answer = |text: &str| {
             let position: Position = text.parse().unwrap();
-            let record = Record::new(&position, 0, GameResult::Draw);
-            model.answer(&Example::new(&record, 0.0))
+            let record = Record::new(&position, 0, GameResult::Draw, 0);
+            model.answer(&Example::new(&record, Lessons::default()))
         };
         let ahead = "rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
         let behind = "rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1";
@@ -253,7 +257,7 @@ mod tests {
             losses.push(report.validation_loss);
         });
         let best = losses.iter().copied().fold(f64::INFINITY, f64::min);
-        assert!((loss(&model, &others, 0.0) - best).abs() < 1e-12);
+        assert!((loss(&model, &others, settings.lessons) - best).abs() < 1e-12);
         assert!(losses[11] > best, "{losses:?}");
     }
 

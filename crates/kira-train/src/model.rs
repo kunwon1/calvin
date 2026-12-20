@@ -168,6 +168,7 @@ mod tests {
     use super::*;
     use std::mem;
 
+    use crate::example::Lessons;
     use calvin_core::Position;
     use kira_datagen::{GameResult, Record};
 
@@ -185,7 +186,8 @@ mod tests {
                 let moves = position.legal_moves();
                 position.make(*rng.choose(&moves).unwrap());
             }
-            examples.push(Example::new(&Record::new(&position, 90, result), 0.3));
+            let record = Record::new(&position, 90, result, 30);
+            examples.push(Example::new(&record, Lessons::default()));
         }
         examples
     }

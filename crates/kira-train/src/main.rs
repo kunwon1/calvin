@@ -3,7 +3,7 @@
 
 //! Trains a network:
 //! `kira-train data=FILE out=FILE seed=N epochs=N batch=N rate=X last-rate=X
-//! score-share=X`.
+//! score-share=X fade=X`.
 //!
 //! Only `data` and `out` are needed. Several data files can be given with
 //! commas between them.
@@ -15,7 +15,7 @@ use std::io::{self, Write};
 use std::time::Instant;
 
 use kira_datagen::{Arguments, read_records};
-use kira_train::{TrainSettings, export, largest_difference, train};
+use kira_train::{Lessons, TrainSettings, export, largest_difference, train};
 
 /// One position in this many is kept aside to check against.
 const KEPT_ASIDE: usize = 20;
@@ -31,9 +31,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         batch: arguments.take("batch")?.unwrap_or(default.batch),
         rate: arguments.take("rate")?.unwrap_or(default.rate),
         last_rate: arguments.take("last-rate")?.unwrap_or(default.last_rate),
-        score_share: arguments
-            .take("score-share")?
-            .unwrap_or(default.score_share),
+        lessons: Lessons {
+            score_share: arguments
+                .take("score-share")?
+                .unwrap_or(default.lessons.score_share),
+            fade: arguments.take("fade")?.unwrap_or(default.lessons.fade),
+        },
     };
     arguments.finish()?;
 

@@ -4,11 +4,15 @@
 //! One match between two networks.
 
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use crate::error::LevyError;
 use crate::verdict::{Verdict, end_of};
+
+/// What the engine calls the network of random numbers.
+const RANDOM: &str = "<random>";
 
 /// A match: the same engine with two different networks.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -51,7 +55,7 @@ impl Contest {
             arguments.push(format!("name={name}"));
             // Without a file, the engine takes its built-in network. Asking
             // for random numbers by name keeps the two apart.
-            let network = network.map_or("<random>".to_string(), |network| path(network));
+            let network = network.map_or(RANDOM.to_string(), |network| path(network));
             arguments.push(format!("option.EvalFile={network}"));
         }
         arguments.extend([
@@ -99,9 +103,18 @@ impl Contest {
 ///
 /// # Errors
 ///
-/// Fails if fastchess does, if its answer cannot be read, or if any game ended
-/// in a crash, an illegal move or lost time.
+/// Fails if the engine refuses a network, if fastchess fails, if its answer
+/// cannot be read, or if any game ended in a crash, an illegal move or lost
+/// time.
 pub fn play(contest: &Contest) -> Result<Verdict, LevyError> {
+    // An engine that cannot load its network plays on with another, and
+    // fastchess does not mind. The match would then be about something else.
+    for network in [Some(&contest.new), contest.old.as_ref()] {
+        check_network(
+            &contest.engine,
+            network.map_or(Path::new(RANDOM), |path| path),
+        )?;
+    }
     // fastchess adds to a record that exists.
     fs::write(&contest.record, "").map_err(LevyError::about(&contest.record))?;
     let folder = contest.record.parent().unwrap_or(Path::new("."));
@@ -118,8 +131,35 @@ pub fn play(contest: &Contest) -> Result<Verdict, LevyError> {
     let record = fs::read_to_string(&contest.record);
     let record = record.map_err(LevyError::about(&contest.record))?;
     match faults(&record) {
-        0 => Verdict::read(&text),
+        0 => Verdict::read(&text, &record),
         count => Err(LevyError::Faults(count)),
+    }
+}
+
+/// Asks the engine to load a network, and fails if it has anything to say
+/// about it.
+fn check_network(engine: &Path, network: &Path) -> Result<(), LevyError> {
+    let mut process = Command::new(engine)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .map_err(LevyError::about(engine))?;
+    if let Some(mut input) = process.stdin.take() {
+        let command = format!(
+            "setoption name EvalFile value {}\nquit\n",
+            network.display()
+        );
+        // If the engine is gone already, its output says more than this would.
+        let _ = input.write_all(command.as_bytes());
+    }
+    let output = process
+        .wait_with_output()
+        .map_err(LevyError::about(engine))?;
+    let text = String::from_utf8_lossy(&output.stdout);
+    if output.status.success() && text.trim().is_empty() {
+        Ok(())
+    } else {
+        Err(LevyError::Network(text.trim().to_string()))
     }
 }
 
@@ -184,24 +224,22 @@ mod tests {
         assert!(line.contains("elo0=0 elo1=10"));
     }
 
-    #[test]
-    fn a_missing_runner_is_an_error() {
-        let contest = contest();
-        let error = play(&contest).unwrap_err();
-        assert!(error.to_string().starts_with("no-such-runner"));
-        fs::remove_file(&contest.record).unwrap();
+    /// Git is certain to be there, and answers with its manual.
+    fn check(engine: &str) -> Result<(), LevyError> {
+        check_network(Path::new(engine), Path::new("new.kira"))
     }
 
     #[test]
-    fn a_runner_that_fails_is_an_error() {
-        // Git is certain to be there, and does not know what a match is.
-        let contest = Contest {
-            runner: "git".into(),
-            record: std::env::temp_dir().join(format!("levy-git-{}.pgn", std::process::id())),
-            ..contest()
-        };
-        assert!(matches!(play(&contest), Err(LevyError::Runner(_))));
-        fs::remove_file(&contest.record).unwrap();
+    fn an_engine_that_complains_or_is_missing_stops_the_match() {
+        assert!(matches!(check("no-such-engine"), Err(LevyError::Io(..))));
+        assert!(matches!(check("git"), Err(LevyError::Network(_))));
+        assert!(matches!(
+            play(&Contest {
+                engine: "git".into(),
+                ..contest()
+            }),
+            Err(LevyError::Network(_))
+        ));
     }
 
     #[test]

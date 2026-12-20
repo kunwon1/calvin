@@ -48,7 +48,7 @@ impl GameResult {
 /// | 27 | The castling rights, a bit each for K, Q, k and q |
 /// | 28 | The file of the en passant square from 1, or 0 for none |
 /// | 29 | The halfmove clock, at most 255 |
-/// | 30-31 | The move number |
+/// | 30-31 | How many moves by either side the game went on for |
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Record([u8; 32]);
 
@@ -75,7 +75,7 @@ const RIGHTS: [(Colour, CastlingSide); 4] = [
 impl Record {
     /// Writes down a position.
     #[must_use]
-    pub fn new(position: &Position, score: i16, result: GameResult) -> Self {
+    pub fn new(position: &Position, score: i16, result: GameResult, plies_left: u16) -> Self {
         let squares = position.occupied().into_iter();
         let standing = squares.filter_map(|square| position.piece_on(square));
         let mut pieces = 0_u128;
@@ -103,7 +103,7 @@ impl Record {
                 en_passant,
                 clock,
             ])
-            .chain(position.move_number().to_le_bytes());
+            .chain(plies_left.to_le_bytes());
         for (byte, field) in bytes.iter_mut().zip(fields) {
             *byte = field;
         }
@@ -168,6 +168,12 @@ impl Record {
         }
     }
 
+    /// How many moves by either side the game went on for after this.
+    #[must_use]
+    pub const fn plies_left(&self) -> u16 {
+        u16::from_le_bytes([self.0[30], self.0[31]])
+    }
+
     /// Whose turn it is.
     #[must_use]
     pub const fn side_to_move(&self) -> Colour {
@@ -178,7 +184,7 @@ impl Record {
         }
     }
 
-    /// The position.
+    /// The position, with its moves counted from 1.
     ///
     /// # Errors
     ///
@@ -212,9 +218,8 @@ impl Record {
         let en_passant = file.map_or("-".to_string(), |file| {
             format!("{}{en_passant_rank}", file.to_char())
         });
-        let move_number = u16::from_le_bytes([self.0[30], self.0[31]]);
         format!(
-            "{} {side} {rights} {en_passant} {} {move_number}",
+            "{} {side} {rights} {en_passant} {} 1",
             ranks.join("/"),
             self.0[29],
         )
@@ -238,9 +243,13 @@ mod tests {
                 let [low, high, ..] = rng.next_u64().to_le_bytes();
                 let score = i16::from_le_bytes([low, high]);
                 let result = *rng.choose(&results).unwrap();
-                let record = Record::new(&position, score, result);
+                let record = Record::new(&position, score, result, 321);
                 assert_eq!(Record::from_bytes(record.to_bytes()), Ok(record));
-                assert_eq!(record.position().as_ref(), Ok(&position));
+                let read = record.position().unwrap().to_string();
+                let counted = format!(" {}", position.move_number());
+                let written = position.to_string();
+                assert_eq!(read.strip_suffix(" 1"), written.strip_suffix(&counted));
+                assert_eq!(record.plies_left(), 321);
                 assert_eq!(record.score(), score);
                 assert_eq!(record.result(), result);
                 assert_eq!(record.side_to_move(), position.side_to_move());
@@ -255,7 +264,7 @@ mod tests {
 
     #[test]
     fn bytes_that_mean_nothing_are_refused() {
-        let good = Record::new(&Position::start(), 0, GameResult::Draw).to_bytes();
+        let good = Record::new(&Position::start(), 0, GameResult::Draw, 9).to_bytes();
         let spoiled = |at: usize, byte: u8| {
             let mut bytes = good;
             bytes[at] = byte;

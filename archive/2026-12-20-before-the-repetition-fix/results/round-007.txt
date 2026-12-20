@@ -1,0 +1,16 @@
+round: 7
+decision: undecided
+  Elo: 3.91 +/- 9.28, nElo: 4.54 +/- 10.77
+  LOS: 79.56 %, DrawRatio: 35.10 %, PairsRatio: 1.07
+  Games: 4000, Wins: 1539, Losses: 1494, Draws: 967, Points: 2022.5 (50.56 %)
+  Ptnml(0-2): [279, 347, 702, 394, 278], WL/DD Ratio: 5.21
+  LLR: -0.49 (-16.6%) (-2.94, 2.94) [0.00, 10.00]
+opponent: kira-6
+data: 6000 games by kira-6, seed 7, 2000 positions a move, 5055 games decided
+trained on: 1540313 positions from the last 4 rounds
+training: TrainSettings { seed: 7, epochs: 10, batch: 4096, rate: 0.001, last_rate: 0.05, score_share: 0.5 }
+loss on positions kept aside: 0.50013
+match: -engine cmd=calvin.exe name=New option.EvalFile=round-007.kira -engine cmd=calvin.exe name=Old option.EvalFile=kira-6.kira -openings file=8moves_v3.pgn format=pgn order=random -pgnout file=round-007.pgn -srand 7 -each nodes=10000 -rounds 2000 -games 2 -repeat -concurrency 5 -sprt elo0=0 elo1=10 alpha=0.05 beta=0.05 model=logistic
+runner: fastchess alpha 1.8.3 compiled for windows-latest 20261107-d7b47e8 (CI)
+openings: openings/8moves_v3.pgn, git blob c291d996447a88f677ce32854e5057a98a36b61d
+engine: commit 12d0b96

@@ -18,6 +18,8 @@ pub enum LevyError {
     Unreadable(String),
     /// Games ended in a crash, an illegal move or lost time.
     Faults(usize),
+    /// The engine did not accept a network. Holds its answer.
+    Network(String),
     /// A part of the round failed.
     Part(Box<dyn Error + Send + Sync>),
 }
@@ -40,6 +42,7 @@ impl fmt::Display for LevyError {
             Self::Runner(text) => write!(f, "the match runner failed:\n{text}"),
             Self::Unreadable(text) => write!(f, "no result in what the runner said:\n{text}"),
             Self::Faults(count) => write!(f, "{count} games did not end properly"),
+            Self::Network(text) => write!(f, "the engine refused a network: {text}"),
             Self::Part(error) => error.fmt(f),
         }
     }
@@ -59,6 +62,7 @@ mod tests {
             (LevyError::Runner("no engine".to_string()), "no engine"),
             (LevyError::Unreadable("hello".to_string()), "hello"),
             (LevyError::Faults(3), "3 games"),
+            (LevyError::Network("no file".to_string()), "no file"),
             (LevyError::part(io::Error::other("broken")), "broken"),
         ] {
             assert!(error.to_string().contains(words), "{error}");

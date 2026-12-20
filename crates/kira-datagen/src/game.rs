@@ -13,7 +13,7 @@ use crate::record::{GameResult, Record};
 const RANDOM_MOVES: u64 = 8;
 
 /// A game this long, in moves by either side, is called a draw.
-const LONGEST_GAME: u32 = 600;
+const LONGEST_GAME: u16 = 600;
 
 /// How the games are played.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,7 +42,8 @@ pub fn play(
     };
 
     let mut positions = Vec::new();
-    for _ in 0..LONGEST_GAME {
+    let mut length = 0;
+    while length < LONGEST_GAME {
         if game.is_drawn() {
             break;
         }
@@ -60,10 +61,11 @@ pub fn play(
             );
             let settled = quiet && !game.position().in_check();
             if settled && line.score.plies_to_mate().is_none() {
-                positions.push((game.position().clone(), line.score.value()));
+                positions.push((game.position().clone(), line.score.value(), length));
             }
         }
         game.play(best);
+        length += 1;
     }
 
     let end = game.position();
@@ -71,8 +73,9 @@ pub fn play(
     let loser = mated.then_some(end.side_to_move());
     positions
         .iter()
-        .map(|(position, score)| {
-            Record::new(position, *score, result_for(position.side_to_move(), loser))
+        .map(|(position, score, played)| {
+            let result = result_for(position.side_to_move(), loser);
+            Record::new(position, *score, result, length - played)
         })
         .collect()
 }
@@ -132,6 +135,7 @@ mod tests {
             };
             let result = white(game.first().unwrap());
             decided += u32::from(result != GameResult::Draw);
+            assert!(game.is_sorted_by(|a, b| a.plies_left() > b.plies_left()));
             for record in &game {
                 assert_eq!(white(record), result);
                 assert!(!record.position().unwrap().in_check());

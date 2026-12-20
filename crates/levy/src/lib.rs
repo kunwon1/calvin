@@ -14,11 +14,15 @@
 #![deny(clippy::indexing_slicing)]
 
 mod contest;
+mod endings;
 mod error;
+mod finish;
 mod round;
 mod verdict;
 
 pub use contest::{Contest, play};
+pub use endings::Endings;
 pub use error::LevyError;
+pub use finish::{Finishing, finishing};
 pub use round::{Folders, Plan, RoundReport, best_network, run_round};
 pub use verdict::{Decision, Verdict};

@@ -9,7 +9,7 @@ use kira_net::{
     VALUE_ONE, Weights,
 };
 
-use crate::example::Example;
+use crate::example::{Example, Lessons};
 use crate::model::Model;
 
 /// The largest first-layer weight that still fits when exported.
@@ -70,7 +70,7 @@ pub fn largest_difference(model: &Model, network: &Network, records: &[Record]) 
             let views = network.look(&position);
             let judged = network.judge(&views, position.side_to_move());
             let judged = f32::from(i16::try_from(judged).ok()?);
-            let answer = model.answer(&Example::new(record, 0.0)) * f32::from(LOGIT);
+            let answer = model.answer(&Example::new(record, Lessons::default())) * f32::from(LOGIT);
             Some((judged - answer).abs())
         })
         .fold(0.0, f32::max)
@@ -90,7 +90,7 @@ mod tests {
         let mut position = Position::start();
         let mut records = Vec::new();
         while let Some(&mv) = rng.choose(&position.legal_moves()) {
-            records.push(Record::new(&position, 0, GameResult::Draw));
+            records.push(Record::new(&position, 0, GameResult::Draw, 9));
             position.make(mv);
             if records.len() == 300 {
                 break;

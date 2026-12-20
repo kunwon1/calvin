@@ -66,20 +66,52 @@ impl Game {
     }
 
     fn is_repeated(&self, ply: u8) -> bool {
+        let earlier = self.occurrences(ply);
+        earlier.in_search || earlier.before_search >= 2
+    }
+
+    /// The key under which to remember what a search finds out about the
+    /// position, `ply` moves into the search.
+    ///
+    /// A position that came up before the search began gets a key of its own.
+    /// One more time round and it is a draw, which a score from its first time
+    /// knows nothing about.
+    pub(crate) fn memory_key(&self, ply: u8) -> Key {
+        let key = self.position.key();
+        if self.occurrences(ply).before_search > 0 {
+            key.recurring()
+        } else {
+            key
+        }
+    }
+
+    /// When the current position came up before, since the last capture or
+    /// pawn move.
+    fn occurrences(&self, ply: u8) -> Occurrences {
         let reversible = usize::from(self.position.halfmove_clock());
-        let mut before_search = 0;
-        // Only positions with the same player to move can be the same.
+        let mut found = Occurrences::default();
         let earlier = (1..).zip(self.keys.iter().rev().skip(1));
         for (distance, &key) in earlier.take(reversible) {
+            // Only positions with the same player to move can be the same.
             if distance % 2 == 0 && key == self.position.key() {
                 if distance <= usize::from(ply) {
-                    return true;
+                    found.in_search = true;
+                } else {
+                    found.before_search += 1;
                 }
-                before_search += 1;
             }
         }
-        before_search >= 2
+        found
     }
+}
+
+/// Earlier occurrences of a position.
+#[derive(Debug, Default)]
+struct Occurrences {
+    /// Whether there are any among the moves of the search itself.
+    in_search: bool,
+    /// How many there are from before it.
+    before_search: u32,
 }
 
 #[cfg(test)]
@@ -103,6 +135,19 @@ mod tests {
         assert!(!game.is_draw(3));
         play(&mut game, "g1f3 g8f6 f3g1 f6g8");
         assert!(game.is_drawn());
+    }
+
+    #[test]
+    fn recurring_positions_are_remembered_separately() {
+        let mut game = Game::new(Position::start());
+        let first = game.memory_key(0);
+        assert_eq!(first, Position::start().key());
+        play(&mut game, "g1f3 g8f6 f3g1 f6g8");
+        assert_ne!(game.memory_key(0), first);
+        // Reached only inside the search, it is the same as ever.
+        assert_eq!(game.memory_key(4), first);
+        play(&mut game, "e2e4");
+        assert_eq!(game.memory_key(0), game.position().key());
     }
 
     #[test]
