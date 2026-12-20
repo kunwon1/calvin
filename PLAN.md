@@ -1,0 +1,519 @@
+# Calvin — project plan
+
+*Consolidated 2026-12-19 from the planning conversation of the same day. Status: build step 1 is written; see section 2.4. Nothing has been created on GitHub.*
+
+## 1. Summary
+
+Calvin is a chess engine written from scratch in Rust: an alpha-beta search with a small neural network (NNUE) for evaluation. It is given the rules of chess and nothing else. Everything it knows about what makes a position good, it learns by playing itself.
+
+The stretch goal is to score 60% or better against Stockfish at full strength. That is very probably out of reach (section 2), and the project is worth doing anyway.
+
+| Name | What it is | Status |
+|---|---|---|
+| **Calvin** | The engine: rules, move generation, search, clock, UCI | Planned |
+| **Kira** | The learned evaluation: network, inference code, self-play data generator, trainer | Planned |
+| **Levy** | The testing harness: schedules and records matches run by a trusted external runner | Planned |
+| **Milton** | Self-generated endgame tablebases | Named, not scheduled |
+| **Scruffles** | Reserved for the next thing that needs a name | Unassigned |
+
+Five standing principles govern every later choice. Each has its own section.
+
+1. **Zero knowledge.** No hand-written evaluation, ever. Rules built in; everything else learned (section 4).
+2. **Clean-room discipline, held as an internal standard.** No external chess code or data. Not claimed publicly (section 5).
+3. **Exemplar Rust.** Strictly safe and standards-compliant; deviations only where there is no alternative, each one registered (section 6).
+4. **Testing is first-class.** Tests with every change, enforced by CI and git hooks (section 7).
+5. **Community trust is a top priority.** Trusted tools, standard settings, everything published, AI assistance disclosed up front (section 9).
+
+Where correctness and speed conflict, correctness wins and the cost is measured and written down.
+
+## 2. Goal and milestones
+
+### 2.1 What 60% against Stockfish means
+
+- **60% is about +70 Elo over Stockfish.**
+- **The best challenger in the world is about 60 Elo behind.** In the TCEC Season 29 superfinal (2026), Stockfish beat Reckless +41 =36 −23 over 100 games, so the number two engine scored 41%.
+- **The target moves.** Stockfish 18 (early 2026) and Stockfish 19 (September 2026) each claimed up to about 45 Elo over their predecessor. Stockfish is tested on a volunteer network with thousands of cores.
+- **"Max settings" needs a definition.** From balanced openings at long time controls, top engines draw nearly every game. Proposed yardstick: same machine, same threads and memory, unbalanced openings each played twice with colours swapped, at both a short and a long time control.
+
+The conventional approach will not reach 60%, because it is what Stockfish already does with far more compute. The rungs on the way are real achievements. The Elo figures are estimates from how comparable engines have progressed, not measurements.
+
+| Rung | Roughly | Outlook |
+|---|---|---|
+| Beats every human | ~2900+ | Reachable on one desktop |
+| Solid NNUE engine | ~3300–3400 on the CCRL list | Reachable with patience |
+| Top 30 | ~3500+ | Compute-bound |
+| Top 10 | Within ~50 Elo of Stockfish | Multi-year, needs far more cores |
+| Runner-up class | ~40% against Stockfish | Took Reckless about two years from its first NNUE to a TCEC superfinal |
+| 60% against Stockfish | +70 | Needs something Stockfish is not doing |
+
+### 2.2 Major milestones
+
+**Major milestone 1: it plays a whole game in real chess software.** Calvin loads as a UCI engine and completes a game from first move to checkmate, stalemate or draw, with no illegal moves, crashes or time forfeits. Skill does not matter.
+
+- Done means: a full game finished in each of **Cute Chess** and **Arena** (playwitharena.de) on Windows 10, and a few hundred automated games against itself under fastchess with zero illegal moves or crashes.
+- Reached at the end of build step 1.
+
+**Major milestone 2: it beats David (rated 1385).**
+
+- Done means: Calvin wins a single game against David, at a time control of David's choosing.
+- Expected during build step 4, once Kira has been through enough self-play rounds to understand material and basic piece activity. There is no hand-written evaluation to fall back on, so this depends on the self-play generator and the trainer both working. How many rounds it takes is unknown until we run it.
+- If it stalls: more rounds and more games per round first; then a deeper search during data generation and a larger first network. Hand-written evaluation terms are not an option.
+- Which rating pool the 1385 comes from shifts the target by a couple of hundred points at most and does not change the plan.
+
+### 2.3 Build steps
+
+1. **Skeleton.** Repository, licence, CI, hooks, board, move generation, move-count (perft) suite passing, UCI loop, a chooser that picks any legal move. **→ Major milestone 1.**
+2. **Search core.** Basic alpha-beta, transposition table, a capture-settling search at the leaves, time management, `bench`. The evaluator is a plug-in interface, filled for now by a Kira network with random weights. Strength cannot be measured yet, so correctness is checked with forced-checkmate positions from our own generator, which a correct search must solve whatever the evaluation says.
+3. **Kira pipeline.** Network inference inside Calvin with incremental updates, a compact position format, the self-play data generator, and the CPU reference trainer with numerically checked gradients. Ends when one full loop runs: generate games, train, load the new network.
+4. **Bootstrap.** Repeat the loop from a random network. Each new network must beat the previous one in an SPRT match to be kept. Port the trainer to CUDA when the CPU version becomes the bottleneck. **→ Major milestone 2** when a round's network beats David.
+5. **Real search.** The standard pruning, reduction and history techniques, each addition SPRT-gated. This waits until now because those techniques can only be tuned against an evaluation that means something.
+6. **Scale.** Multi-threaded search, bigger Kira architectures, automated parameter tuning, OpenBench, first public release and rating-list submission.
+7. **Frontier.** Close the gap to the top engines; consider the research bets in Appendix A.
+
+### 2.4 Progress
+
+**Build step 1, 2026-12-19: written and checked on David's machine. Major milestone 1 is met.**
+
+- A full game of Calvin against itself finished in Arena 3.5.1 (204 moves, draw) and in Cute Chess (143 moves, draw), both on Windows 10.
+- 1,000 games against itself under fastchess v1.8.3-alpha at 8 seconds plus 0.08 per move: no illegal moves, crashes or lost games on time. Command: `cargo xtask self-play 1000`.
+- All published move counts in the suite match, to depth 5 or 6.
+- `DEVIATIONS.md` is empty.
+- Not yet run: the CI workflows, which need the repository to exist on GitHub. Linux and macOS are therefore untested.
+
+## 3. Architecture
+
+### 3.1 Calvin: the engine
+
+- **Board and rules:** bitboards; slider attacks from lookup tables whose magic numbers are found by our own search.
+- **Search:** alpha-beta, built up from published descriptions of each technique, with every numeric parameter tuned by our own runs. The eventual toolkit: iterative deepening, principal variation search, aspiration windows, transposition table, capture-settling (quiescence) search, null-move pruning, late move reductions, futility and reverse futility pruning, late move pruning, singular extensions, history heuristics, and multi-threaded search.
+- **Interface:** UCI (section 10).
+
+### 3.2 Kira: the evaluation
+
+- **The network:** a file of numbers, versioned Kira-1, Kira-2 and so on, built into the Calvin binary.
+- **Expected evolution:** a simple two-perspective network with one hidden layer first; later, inputs that depend on king position, multiple output heads by game phase, mirroring, extra layers, and threat-style inputs.
+- **Inference:** runs inside Calvin with incremental updates, since a move changes only a few inputs.
+- **Data generator:** Calvin playing itself and recording positions with their outcomes.
+- **Trainer:** written by us (3.3).
+
+### 3.3 Kira's trainer
+
+**Our own trainer, with no machine-learning framework: a CPU reference first, then CUDA.**
+
+Scope: a data loader that turns self-play positions into batches of active input features; a forward pass (sparse first layer, activation, one or two small dense layers, loss against game result and search score); hand-derived gradients for those operations; an Adam optimiser with a learning-rate schedule; export of the weights to the integers Calvin's inference uses. Estimated 2,000–3,000 lines.
+
+1. **CPU reference trainer.** Slow and plain, 100% safe Rust. Gradients checked numerically. Can already train small networks.
+2. **CUDA port.** Each operation becomes a GPU kernel and must match the CPU reference on the same batch before it is trusted.
+3. **Speed.** Target several hundred thousand positions per second. Mostly data-loader work.
+
+Known risks: wrong gradients fail silently as a weaker network (hence step 1); the sparse layer's backward pass has many positions updating the same weights at once; the exported integer network must evaluate identically in the trainer and in Calvin.
+
+Deferred: a much larger network would need a small automatic-differentiation library of our own. Decide once the simple trainer works.
+
+## 4. Zero-knowledge evaluation
+
+**There is no hand-written evaluation, at any stage.**
+
+- **Rules are built in.** Calvin's move generator is the interface that only permits legal moves. The rules are not learned, because search needs an exact implementation of them to look ahead at all.
+- **Everything else is learned from our own simulations.** No public datasets, no pre-trained networks, no borrowed evaluation or probability tables. Kira starts as random numbers. Calvin plays itself, the rules decide who won, Kira is trained to predict the result, and the loop repeats.
+- **Piece values inside the search are learned too.** Some standard search techniques order or prune captures using fixed piece values. Hard-coding those would be human chess knowledge entering through the search. Calvin gets them from our own training, either read out of Kira or fitted from self-play games (a design detail for build step 5). Until such values exist, the search uses only techniques that do not need them.
+- **Expect a slow start.** Random play seldom reaches checkmate, so early games are mostly draws and carry little signal.
+- **Scope.** "Zero" covers what Kira knows. The search techniques are human-designed algorithms.
+
+## 5. Sourcing rules and licensing
+
+### 5.1 Clean room as an internal standard
+
+**Clean room is the standard we hold ourselves to, not a claim we make.** Publicly we do not use the words. The README describes what was actually done and points to the provenance log.
+
+The reason: the code is written by an AI model trained on public text, which includes open-source chess engines. It writes from algorithm descriptions and does not reproduce any engine's source, but it cannot certify it has never seen them, as a formal clean-room team would.
+
+Rules:
+
+1. **No external chess code.** Nothing copied, ported or translated from any engine, trainer or chess library. No chess crates as dependencies.
+2. **No external chess data.** No training sets, pre-trained networks, opening books, endgame tablebases, tuned parameter values, piece-square tables, magic numbers or hash keys from elsewhere. Every constant in the repository is derived or tuned by our own code, and that code is kept in the repository.
+3. **Sources we work from:** the rules of chess, published papers, and prose descriptions of techniques. We do not read other engines' source to implement a feature.
+4. **Provenance log.** Each technique gets a line in `PROVENANCE.md` naming the paper or description it was implemented from.
+
+Consequences: no third-party trainer; no Syzygy tablebases (Milton would generate our own).
+
+**Test openings: trust overrides the sourcing rule (decided 2026-12-19).** Levy uses standard published opening sets to start test games, because that is the choice that is best for community trust: our results are then comparable with everyone else's. This overrides the earlier decision that test openings come from our own generator. They never enter the engine and never touch training: self-play games that produce Kira's training data start from positions made by our own generator, with no external opening set involved.
+
+### 5.2 What sits outside the line
+
+| Thing | Status | Why |
+|---|---|---|
+| Rust compiler and standard library | Allowed | General tooling |
+| NVIDIA CUDA toolkit and runtime | Allowed | General tooling needed to build and run our own kernels |
+| fastchess as match runner | Allowed | Test tool, never linked or shipped |
+| Other engines as opponents | Allowed | Measuring, not borrowing. Their games are never training data |
+| Published move-count (perft) reference numbers | Allowed | Mathematical facts used only to check move generation |
+| Standard published test opening sets | Used, harness only | Best for trust; never in the engine, never in training data |
+| UCI protocol | Allowed | A public interface specification |
+| Machine-learning frameworks | Not used | We write our own trainer |
+
+### 5.3 Licence
+
+- **GPL-3.0-or-later.** Copyright holder: **David Moore**.
+- **Additional permission for NVIDIA's libraries.** The GPU trainer links against NVIDIA's proprietary CUDA libraries, and the GPL restricts distributing such a combination. As sole copyright holder David can grant an additional permission under GPL version 3 section 7. Scope: the `kira-cuda` crate only. The text is to be drafted when the licence files are written, in our own wording or the standard GPL form. This is not legal advice; if the project takes outside contributions or commercial interest, have a lawyer read it.
+
+## 6. Rust standards
+
+**Calvin is to be an exemplar of correct, standards-compliant Rust.** No safety feature of the language is switched off if there is any way to avoid it.
+
+### 6.1 Deviation policy
+
+**A deviation from these standards is allowed only when there is no other alternative.**
+
+- **The compliant version is always written first.**
+- **Every deviation is recorded in two places**, with no exceptions:
+  1. **`DEVIATIONS.md`** at the repository root, the single register. Each entry has an identifier (`DEV-001`, …), the rule broken, the file and item, the alternatives tried and why each failed, the measurements where speed is the reason, and who approved it and when.
+  2. **A comment at the code site** carrying the same identifier and a one-line reason. For `unsafe` this sits beside the `// SAFETY:` comment: one explains why the code is sound, the other why it was allowed to exist.
+- **CI checks both directions.** Every `unsafe` block, lint exception and coverage exclusion must carry an identifier that exists in the register, and every register entry must point at code that still exists. Removed deviations are marked retired, not deleted.
+- **The register exists from the first commit and starts empty.**
+- **Pre-approved places.** David has approved `unsafe` in advance in four places: array lookups in move generation and evaluation; the transposition table shared across threads; vector instructions in Kira's inference; and the GPU binding. No further sign-off is needed there. Pre-approval does not waive the no-alternative test or the registration.
+- **In the first three of those, a measured speed loss counts as "no alternative".** The procedure:
+  1. Build the safe version and make it as fast as safe code allows.
+  2. Build the `unsafe` version behind the same interface.
+  3. The `unsafe` version must **pass an SPRT match** against the safe version: it must win more games, not merely run faster. A benchmark alone does not justify a deviation. Both the match result and the benchmark numbers go in the register entry.
+  4. Only then does the `unsafe` version become the default. The safe version stays in the tree as a build option and as the reference the `unsafe` one is tested against.
+- **Anywhere else**, speed does not qualify, and a deviation needs David's explicit approval as well as the written case.
+
+### 6.2 What is banned
+
+Enforced by the compiler or linter, not by convention:
+
+| Banned | Enforced by | What we do instead |
+|---|---|---|
+| `unsafe` in any form | `unsafe_code = "forbid"` in every crate except `kira-cuda` | Safe code |
+| Unchecked indexing and arithmetic | Follows from the `unsafe` ban | Types with compiler-known ranges, fixed-size arrays, iterators |
+| `transmute`, raw-pointer casts | Follows from the `unsafe` ban | `From` / `TryFrom`, byte-conversion methods |
+| `static mut`, unsynchronised shared state | Follows from the `unsafe` ban | `const` tables, `LazyLock`, atomics |
+| Lossy `as` casts | Clippy cast lints | `From`, `TryFrom`, explicit `wrapping_*` / `checked_*` / `saturating_*` |
+| `unwrap`, `expect`, `panic!`, panicking indexing on outside input | Clippy restriction lints in input-handling crates | `Result` with real error types, exhaustive `match` |
+| Blanket `#[allow(...)]` | Clippy `allow_attributes` lints | `#[expect(lint, reason = "...")]`, registered as a deviation |
+| Nightly-only features | Pinned stable toolchain | Stable Rust only |
+| Silent integer overflow | Overflow checks on in all profiles, including shipped builds, until a measurement justifies otherwise | Arithmetic with the intended behaviour stated |
+
+### 6.3 Safe designs for the three hot spots
+
+- **Array lookups.** `Square`, `Piece`, `Colour` and similar are small enums, and tables are fixed-size arrays indexed by those types, so the compiler can prove most accesses in range and remove the check itself. Where it cannot, the check stays.
+- **Shared transposition table.** The classic design relies on deliberate data races, which Rust treats as undefined behaviour. We store entries in atomics and validate each read against its key. Fully safe and essentially free.
+- **Vector instructions.** Rust's portable vector library is still nightly-only, so it is out. Kira's inference is written as plain loops over fixed-size arrays, shaped so the compiler vectorises them itself, and we ship a separate binary per CPU level. CI inspects the generated code for the hot loops so a compiler upgrade cannot silently lose the vectorisation. Explicit vendor intrinsics are the `unsafe` alternative that would go through 6.1; which of them recent Rust allows without `unsafe` must be checked against the official documentation at that point.
+
+Expected price: single-digit to low-double-digit percent in speed, worth a handful of Elo. That is a guess. Each comparison is logged in `PERFORMANCE.md`, so the cost of safety is documented.
+
+### 6.4 The GPU binding: `kira-cuda`
+
+Calling NVIDIA's CUDA driver is a foreign-function call, and Rust requires `unsafe` for every one. There is no safe way to write our own CUDA trainer, so this passes the no-alternative test outright.
+
+Contents:
+
+- **GPU kernels** in CUDA C (forward pass, backward pass, weight update), compiled by NVIDIA's compiler at build time.
+- **Bindings** to the handful of driver functions we need, written by us from NVIDIA's public documentation.
+- **A safe wrapper**, the only part the rest of the workspace sees: sizes checked before every call, card memory released automatically by its owning value, every driver status code returned as a `Result`.
+
+Containment:
+
+- It is the only crate where `unsafe` is permitted. Every block has a `// SAFETY:` comment (linter-enforced) and a deviation entry.
+- It is used only for training. **The Calvin engine binary that ships contains no `unsafe` from this crate**, and CI proves it by checking the engine's dependency tree.
+- It is optional. The workspace builds and passes its tests with no CUDA toolkit installed.
+
+**Caveat: the kernels are outside Rust's guarantees entirely.** They are C-family code, so the Rust-side `unsafe` is the smaller part of the risk.
+
+- A kernel bug shows up as wrong numbers or a crashed training run, not a compile error.
+- Rust's undefined-behaviour checker (Miri) cannot follow foreign calls.
+- The GPU-versus-CPU agreement tests are therefore the primary safeguard. No kernel is used for real training until it matches the CPU reference on the same batch.
+- Kernel code is compiled with all warnings as errors, kept small, and each kernel is paired with its agreement test.
+- Blast radius is limited to training. A bad network would be rejected by the SPRT gate. Calvin during a game cannot be affected.
+
+### 6.5 Toolchain and hygiene
+
+- **Edition 2024.** Toolchain pinned in `rust-toolchain.toml`; minimum supported version declared and tested in CI.
+- **Formatting:** `rustfmt` defaults, checked in CI.
+- **Linting:** one shared `[workspace.lints]` table. Clippy `all` and `pedantic` at deny level, plus the restriction lints in 6.2. Warnings fail CI.
+- **Dependencies:** the engine has **zero third-party crates**, only the standard library. Development tools may be external. `Cargo.lock` is committed; `cargo-deny` checks licences and advisories for anything added.
+- **Licensing hygiene:** `LICENSE` file, SPDX identifier in every source file, REUSE-compliant layout.
+- **Versioning:** Semantic Versioning, a Keep-a-Changelog changelog, signed release tags.
+- **Repository documents:** `README`, `CONTRIBUTING`, `ARCHITECTURE.md`, `PROVENANCE.md`, `DEVIATIONS.md`, `PERFORMANCE.md`.
+- **Platforms:** developed on Windows; Linux and macOS built and tested in CI.
+
+### 6.6 Design rules
+
+Following the Rust API Guidelines:
+
+- **Make illegal states unrepresentable.** Newtypes for `Square`, `File`, `Rank`, `Piece`, `Colour`, `Bitboard`, `Move`, `Score`, `Depth`.
+- **Standard traits** wherever they make sense; `Display` and `FromStr` for anything with a text form.
+- **Errors are types.** Each crate has an error enum implementing `std::error::Error`. Nothing typed by a GUI or a user can crash the engine.
+- **`#[must_use]`** on results and pure functions. **`const fn`** for table construction, so lookup tables are computed at compile time by our own code.
+- **Standard naming**, private fields, small public surface.
+- **Concurrency:** scoped threads, channels and atomics from the standard library. No global mutable state.
+- **Determinism:** our own seeded random number generator; a single-threaded search is bit-for-bit reproducible.
+
+### 6.7 Workspace layout
+
+| Crate | Contents | `unsafe` |
+|---|---|---|
+| `calvin-core` | Board, pieces, moves, move generation, position text format | Forbidden |
+| `calvin-search` | Alpha-beta, transposition table, time management | Forbidden |
+| `calvin` (binary) | UCI front-end, `bench` | Forbidden |
+| `kira-net` | Network definition and inference | Forbidden |
+| `kira-datagen` | Self-play game generator | Forbidden |
+| `kira-train` | CPU reference trainer, optimiser, export | Forbidden |
+| `kira-cuda` | GPU kernels and bindings | Permitted, registered, quarantined |
+| `levy` | Testing harness | Forbidden |
+| `milton` (later, if built) | Endgame tablebase generator and prober | Forbidden |
+| `xtask` | Project automation in Rust, no shell scripts | Forbidden |
+
+## 7. Testing
+
+**Everything has tests where a test is possible, CI enforces it, and git hooks catch problems before CI does.**
+
+### 7.1 Rules
+
+- **No code without tests.** A change that adds or alters behaviour includes its tests in the same commit.
+- **Coverage floor, enforced in CI.** Starting numbers: 95% for `calvin-core` (the rules of chess, where a bug is silent and fatal) and 90% for the workspace overall, to be adjusted once real code exists.
+- **Coverage ratchet.** Coverage may not go down from one commit to the next.
+- **Mutation testing.** A scheduled job plants small bugs and reports any that no test catches. Survivors are treated as missing tests.
+- **Every bug gets a regression test first**, written before the fix.
+- **Where a test is not possible, say so in the code**, as a registered deviation. Known cases: GPU kernels on machines without a GPU, and timing-dependent clock handling.
+- **Tests are deterministic.** Fixed seeds, no dependence on wall-clock time or machine speed.
+
+### 7.2 Kinds of test
+
+- **Unit, integration and doc tests.** Every documentation example is compiled and run.
+- **Move-count (perft) suite** as the correctness oracle for the rules.
+- **Property-based tests** with our own generator: make-then-unmake returns the identical position; text forms round-trip; incremental network state equals a from-scratch recomputation; hash keys match a from-scratch hash.
+- **Forced-checkmate positions** from our own generator, for the search.
+- **Fuzzing** of the two parsers that receive outside input (UCI commands and position strings).
+- **Debug assertions** on internal invariants, active in all test builds.
+- **Miri** on the safe crates; **thread sanitiser** on the multi-threaded search.
+- **GPU-versus-CPU agreement tests** for every kernel, run on this machine.
+- **Documentation:** every public item documented; the documentation build has no warnings.
+
+### 7.3 One definition of "passes"
+
+Every check is a subcommand of the project's own `xtask` tool. The hooks and CI call the same subcommands, so "passes locally" and "passes in CI" cannot drift apart.
+
+### 7.4 Git hooks
+
+Hooks live in a committed `.githooks/` directory, switched on by `cargo xtask install-hooks`. No external hook framework.
+
+| Hook | Runs | Budget |
+|---|---|---|
+| `pre-commit` | Format check, Clippy at deny level, unit and doc tests for the crates touched, licence-header check, deviation-register check, no stray debug output | Under a minute |
+| `commit-msg` | Commit message format; `bench` fingerprint present when engine behaviour changes | Instant |
+| `pre-push` | Everything CI's main job runs: full tests, perft suite, documentation build, dependency checks, coverage floor and ratchet | A few minutes |
+
+Hooks can be bypassed locally, so CI stays the authority. Branch protection on the main branch requires every CI job to pass.
+
+### 7.5 CI checks
+
+Required on every push:
+
+- format check; Clippy at deny level; documentation build;
+- tests on Linux, Windows and macOS; minimum-supported-version build;
+- builds for each CPU level (baseline, AVX2, AVX-512, ARM64);
+- coverage floor and ratchet;
+- `cargo-deny`; licence-header check; deviation-register check;
+- Miri job; fuzz smoke run; thread-sanitiser job;
+- `bench` fingerprint matches the number declared in the commit message;
+- a short sanity match against the previous build (catches crashes, illegal moves, time losses);
+- the engine's dependency tree contains no crate that permits `unsafe`;
+- the vectorisation check from 6.3.
+
+Scheduled, because they are slow: mutation testing, long fuzzing runs, GPU agreement tests on the self-hosted runner.
+
+Release workflow: tagged, signed binaries with the network built in.
+
+## 8. Measuring strength
+
+- **SPRT** (sequential probability ratio test) is the gate. New plays old until a statistical test accepts or rejects the change, using as few games as possible. No change merges on intuition.
+- **What is gated:** every search change, every new Kira network, every speed-based deviation.
+- **Runner: fastchess.** It is the match manager Stockfish's testing network uses. An exact released version is pinned and recorded with every result. Levy drives it and never referees games itself.
+- **Standard settings:** community-standard time controls (a short one of roughly 8 seconds plus 0.08 per move, a long one of roughly 40 plus 0.4), each opening played twice with colours swapped, conventional adjudication thresholds. Fixed node counts per move for early work, when changes are large and resolve in few games.
+- **Test openings:** a standard published opening set, pinned to an exact version and named with every result. Which set, and its terms for redistribution, to be settled when Levy is built; if it cannot be redistributed, the repository records where to obtain it and its checksum.
+- **Levy's job:** queue and schedule matches so testing and data generation never overlap on the six cores; record every result with its full context. It is written as a worker that takes a job and returns a result file, so it can run on other machines later.
+- **Levy stays thin.** OpenBench is the community-standard framework for running and publishing SPRT tests. The path is Levy on this machine now, and a standard OpenBench instance once results are published or more machines join. This needs a `bench` command and a build entry point OpenBench can call.
+- **Parameter tuning:** automated tuning of search constants once the search is feature-complete.
+- **Absolute rating:** periodic matches against engines of known rating, including Stockfish with a handicap at first so the result is informative. Later, rating-list submission and a Lichess bot account.
+- Hosted CI runners are too noisy for Elo measurement. Real SPRT runs happen on our own hardware.
+
+## 9. Community trust
+
+**Where a choice is between doing something our own way and doing it the way the computer-chess community already trusts, the trusted way wins.**
+
+**Precedence (decided 2026-12-19): when trust conflicts with the sourcing rules, trust wins.** The first case was test openings (5.1). The working reading of how far this goes, to be corrected by David if wrong: it applies to things used around the engine, such as test tools and test data, which never enter the engine or its training. It does not reach into zero knowledge: nothing external is used to produce what Kira learns.
+
+- **AI assistance is stated plainly at the top of the README.** First thing a reader sees. The same statement goes in release notes and any rating-list or tournament submission. Commits written by the assistant carry a co-author line.
+- **No "clean room" claim.** Public wording describes what was done and points to `PROVENANCE.md`.
+- **Reproducible claims.** Every strength figure comes with the runner version, exact command, opening set, time control, hardware, both engine versions and the full game records.
+- **The `bench` fingerprint** in every commit that changes behaviour.
+- **Everything published:** source, every Kira network, the training data or the seed to regenerate it, and the test logs.
+- **Provenance, deviations and performance logs are public.**
+- **Play by the lists' rules.** Read each rating list's or tournament's originality and disclosure rules before submitting, and state how Calvin meets them.
+- **Modest claims.** Report what was measured, with error bars, and say what was not tested.
+
+### 9.1 README opening (approved by David 2026-12-19)
+
+> **Calvin is written with an AI assistant.** The code in this repository is written by Claude, an AI model made by Anthropic, under the direction of David Moore, who sets the goals and makes the design decisions.
+>
+> Calvin is given the rules of chess and nothing else. Its evaluation is learned entirely from games it plays against itself, starting from random numbers. No code or data from other chess engines is copied into it, and `PROVENANCE.md` records the paper or description each technique was implemented from.
+>
+> We do not call this a clean-room implementation. The AI model was trained on public text, which includes open-source chess engines, so that claim could not be verified.
+
+## 10. Interface
+
+**UCI is the only protocol needed.** Every chess application and test tool speaks it.
+
+- Commands: `uci`, `isready`, `ucinewgame`, `position`, `go` (clock, depth, nodes, move time, infinite), `stop`, `quit`.
+- Options: `Hash`, `Threads`, `MultiPV`, `Move Overhead`; later `UCI_Chess960` and `Ponder`.
+- Also: a `bench` command that searches fixed positions and prints a node count, used as the behavioural fingerprint of each commit.
+
+## 11. Repository and CI infrastructure
+
+- **Repository:** public from the first commit, on David's personal github.com account, named `calvin`.
+- **Hosted runners** for everything that does not need the GPU.
+- **This machine as a self-hosted runner, restricted to David's own commits.** A public repository with a self-hosted runner is a known risk, since a careless workflow would run a stranger's pull request on this desktop. Required safeguards:
+  - Runner jobs trigger only on pushes to the main branch, on a schedule, or manually. Never on pull-request events.
+  - The repository's approval-before-running setting for outside contributors is at its strictest level.
+  - The runner runs under a dedicated, unprivileged Windows account with no access to David's files, and only while GPU tests are wanted.
+  - Fallback: drop the runner, run the GPU tests locally from the pre-push hook, and publish the logs.
+
+## 12. Compute
+
+### 12.1 The machine
+
+- **CPU:** Intel i5-9500, 6 cores, 6 threads. AVX2, no AVX-512.
+- **GPU:** NVIDIA GTX 1060, 6 GB.
+- **OS:** Windows 10.
+
+What follows. All figures are rough estimates to be replaced by measurements.
+
+- **Milestones 1 and 2 are comfortably within reach.**
+- **Testing is the tightest constraint.** About five games run at once. An SPRT of several thousand games takes most of a day, so expect one or two tested changes per day.
+- **Data generation is CPU-bound and shares the same cores.** Tens of millions of positions a day: plenty for the first small networks, far short of the billions top networks train on.
+- **The GPU is fine for training NNUE-sized networks**, in hours per run. It is too small for large transformer networks.
+- **Testing, data generation and David's own use compete.** Long jobs run overnight; Levy's scheduler keeps them from overlapping.
+- **AVX-512 builds cannot be verified on this machine.**
+
+**Ceiling.** One six-core desktop will take Calvin well past any human player and, with patience, to a respectable rating-list entry. The upper rungs are bound by cores, not ideas.
+
+### 12.2 CUDA version
+
+**Pin CUDA Toolkit 12.9 with NVIDIA's 580 driver branch.** The GTX 1060 is a Pascal-generation card; CUDA 13.0 removed the ability to compile for it, and NVIDIA's guidance for these cards is toolkit 12.9 with driver branch 580, the last branch that supports them.
+
+- The pin goes in the build configuration and the README. The build refuses a toolkit it was not written for.
+- Our kernels use only basic CUDA features, so nothing we need is missing.
+- On a newer card the kernels should compile unchanged; the agreement tests would confirm it.
+- To confirm when the trainer is designed: the exact 12.9 patch release and the minimum driver version it needs.
+
+### 12.3 Cloud compute: an optional later lever
+
+David may rent cloud services to speed things up. Not a commitment.
+
+- **Helps most:** self-play data generation and SPRT testing, both CPU-bound and cleanly divisible.
+- **Helps less:** training NNUE-sized networks, which the local GPU handles.
+- **Free to prepare for now:** the data generator and Levy are workers that take a job and return a result file, deterministic from a seed, so remote results can be spot-checked locally.
+- **Constraint:** a single timed SPRT should not mix machine types. Fixed-node tests have no such limit.
+- **Cost control:** short-lived interruptible instances suit this work. Set a budget before the first rental.
+
+## 13. Decision log
+
+All decided 2026-12-19.
+
+1. Language: Rust.
+2. Approach: alpha-beta search with NNUE evaluation, written from scratch.
+3. Names: Calvin (engine), Kira (evaluation), Levy (testing harness), Milton (tablebases), Scruffles (reserved).
+4. Training data: self-generated only. No external datasets, networks or tables.
+5. Sourcing: no external chess code or data; ideas from published descriptions only. General tooling, a match runner, other engines as opponents, published move counts and the UCI specification are allowed.
+6. Clean room is an internal standard, not a public claim.
+7. Syzygy tablebases excluded as external data.
+8. Kira's trainer: our own, no framework; CPU reference first, then CUDA.
+9. Zero knowledge: no hand-written evaluation; rules built in; piece values used by the search are learned too.
+10. Major milestone 1: completes a game in real chess software (Cute Chess and Arena).
+11. Major milestone 2: a single win against David, rated 1385.
+12. Build order: training pipeline before playing strength.
+13. Rust standards: exemplar-grade, safe, stable-only.
+14. Deviations only with no alternative; each registered in `DEVIATIONS.md` and at the code site.
+15. `unsafe` pre-approved in four places: array lookups, shared transposition table, vector inference, GPU binding.
+16. In the first three, a measured speed loss qualifies, and "measured" means passing an SPRT match against the safe version.
+17. GPU binding quarantined in `kira-cuda`; additional GPL permission for NVIDIA's libraries, scoped to that crate.
+18. Testing first-class: tests with every change, coverage gate, hooks, CI enforcement.
+19. Community trust is a top priority; all trust practices in section 9 adopted.
+20. AI assistance stated at the top of the README.
+21. Match runner: fastchess, driven by Levy. Levy never referees.
+22. Repository: `calvin`, public, David's personal github.com account, copyright David Moore, GPL-3.0-or-later.
+23. This machine as a self-hosted CI runner, own commits only, with safeguards.
+24. CUDA Toolkit 12.9 with driver branch 580.
+25. Defaults: coverage floors start at 95% and 90%; overflow checks on in shipped builds until measured; develop on Windows with Linux and macOS in CI; AI co-author line on commits.
+26. Cloud compute: optional, undecided.
+27. README opening wording approved (section 9.1).
+28. Test harness uses standard published opening sets. Training data still starts only from our own generated positions.
+29. Precedence: when community trust conflicts with the sourcing rules, trust wins.
+
+Decided 2026-12-19, during build step 1:
+
+30. Commits to this repository use David's private GitHub email address, set in the repository's own git configuration.
+31. Windows builds use Microsoft's compiler tools (the Visual Studio Build Tools), which the CUDA toolkit will need later anyway.
+
+## 14. Open items
+
+None of these blocks build steps 1 to 4.
+
+2. **Which standard opening set** Levy uses, and its redistribution terms: settle when Levy is built.
+3. **How far trust's precedence reaches** (section 9): the working reading is harness-side only; confirm with David if a case arises that touches the engine or training.
+4. **Coverage floors:** revisit once real code exists.
+5. **Overflow checks in shipped builds:** revisit with a measurement.
+6. **Exact CUDA 12.9 patch release and driver version:** confirm at trainer design time.
+7. **Which vendor intrinsics need `unsafe`:** check official documentation if the vector-inference deviation is ever attempted.
+8. **Yardstick for the Stockfish goal** (2.1) is proposed, not agreed. It does not matter for a long time.
+9. **Choices made while building step 1, for David to confirm or change:**
+   - The minimum supported Rust version is 1.100, the same release the toolchain is pinned to.
+   - Calvin advertises only options that do something. `Hash`, `Threads`, `MultiPV` and `Move Overhead` (section 10) arrive with the search in build step 2.
+   - Calvin has an extra option, `Random Seed`, so that a random game can be repeated.
+   - A position that no game could produce in piece numbers is refused, as is one whose castling or en passant field does not fit the board.
+   - Commit messages follow the form in `CONTRIBUTING.md`.
+   - The fuzz run is our own seeded one, because the usual Rust fuzzer needs a nightly compiler and third-party code.
+   - The wording of the additional permission for `kira-cuda` (5.3) waits until that crate exists.
+10. **Checks from section 7.5 that wait for the code they check:** thread sanitiser (multi-threaded search), `bench` fingerprint and the match against the previous build (build step 2), the vectorisation check (build step 3). Mutation testing needs a tool that is not installed yet.
+
+## Appendix A. Alternatives considered
+
+### Languages
+
+- **C++** is the default in the field. Its main advantage is easy reuse of existing engine code, which our sourcing rules exclude.
+- **Zig** is viable but has no top-tier engine and is pre-1.0.
+- **Esoteric languages:** a 2026 study (Acher and Jézéquel) had coding agents build 34 chess engines in 17 languages including COBOL, LaTeX and Brainfuck. They all work, but language still decides performance.
+- **Why Rust:** proven at the top (Reckless, Viridithas and Monty are Rust); the same machine code as C++ in the hot paths; one language for engine, data tooling and trainer; simple build and CI tooling.
+
+### Approaches
+
+- **Fork an existing engine.** Day-one parity, but excluded by the sourcing rules, unrankable as an original engine, and Stockfish's own testing has already mined it.
+- **Tree search with a large network on GPU (the AlphaZero and Lc0 style).** Plays differently from Stockfish, but Lc0 has years of distributed training behind it, and the networks are too large for this machine's GPU.
+- **Research bets on top of the chosen approach**, kept as later options, all long shots:
+  - a fast network at the leaves plus a larger one consulted sparingly near the root;
+  - learned models replacing hand-shaped search formulas;
+  - new evaluation inputs and training targets, where small projects have led before;
+  - distilling a search-free model as a move-ordering teacher.
+
+### Match runners
+
+| Runner | Standing | Notes |
+|---|---|---|
+| **fastchess** (chosen) | Match manager for Stockfish's testing network, per its wiki | MIT-licensed; built for many concurrent short games |
+| **cutechess-cli** | The long-standing reference | More timing overhead at very short time controls; upstream maintenance looked slow in 2026, not confirmed from the repository |
+| **c-chess-cli** | Smaller, used by some engine authors | Maintenance status not checked |
+
+## Sources
+
+- [Stockfish claims its 19th TCEC title, defeating Reckless](https://www.chessdom.com/stockfish-claims-its-19th-tcec-title-defeating-reckless-in-the-superfinal/) · [Reckless breaks a duopoly](https://www.chessdom.com/reckless-breaks-a-duopoly-in-a-historic-computer-chess-shake-up/)
+- [Stockfish 18 release](https://stockfishchess.org/blog/2026/stockfish-18/) · [Stockfish 19 release](https://stockfishchess.org/blog/2026/stockfish-19/)
+- [Reckless repository](https://github.com/codedeliveryservice/Reckless) · [Reckless 0.5.0 notes](https://chessengines.blogspot.com/2024/02/chess-engine-reckless-050.html) · [Monty](https://github.com/jw1912/monty)
+- [Fishtest wiki: running fastchess](https://official-stockfish.github.io/docs/fishtest-wiki/Running-Fastchess.html) · [fastchess repository](https://github.com/Disservin/fastchess) · [Chess Programming Wiki: fastchess](https://chessprogramming.org/Fast-chess)
+- [OpenBench overview](https://github.com/AndyGrant/OpenBench/wiki/Overview) · [Engine testing guide](https://dannyhammer.github.io/engine-testing-guide/print.html)
+- [NVIDIA: GPU architecture support for CUDA developers](https://developer.nvidia.com/blog/navigating-gpu-architecture-support-a-guide-for-nvidia-cuda-developers) · [Tom's Hardware: CUDA dropping Pascal](https://www.tomshardware.com/pc-components/gpus/nvidia-to-drop-cuda-support-for-maxwell-pascal-and-volta-gpus-with-the-next-major-toolkit-release) · [Tom's Hardware: the 580 driver branch](https://www.tomshardware.com/pc-components/gpu-drivers/nvidia-to-axe-maxwell-pascal-and-volta-gpus-with-end-of-driver-support-580-series-drivers-will-be-the-last-to-support-gtx-900-and-1000-cards)
+- [std::simd documentation (nightly-only)](https://doc.rust-lang.org/std/simd/index.html) · [std::arch documentation](https://doc.rust-lang.org/std/arch/) · [Rust 1.85.0 (2024 edition)](https://blog.rust-lang.org/2025/02/20/Rust-1.85.0/)
+- [Arena Chess GUI (AUR package, upstream playwitharena.de)](https://aur.archlinux.org/packages/arena-chess-gui)
+- [Do programming languages still matter to your AI coding agent teammate? (arXiv 2606.13763)](https://arxiv.org/pdf/2606.13763)
+- [Chessformer (arXiv 2605.19091)](https://arxiv.org/html/2605.19091) · [Grandmaster-level chess without search (arXiv 2402.04494)](https://arxiv.org/html/2402.04494v2)

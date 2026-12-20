@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: 2026 David Moore
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Settings for cargo-deny, which checks every dependency. There are none yet.
+
+[licenses]
+allow = ["GPL-3.0-or-later"]
+
+[bans]
+multiple-versions = "deny"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

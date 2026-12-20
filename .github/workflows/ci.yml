@@ -1,0 +1,113 @@
+# SPDX-FileCopyrightText: 2026 David Moore
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  GH_TOKEN: ${{ github.token }}
+
+# Every job runs on GitHub's own machines. Rust comes from the rustup that is
+# already on them, which installs the version in rust-toolchain.toml.
+jobs:
+  checks:
+    name: All checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install cargo-llvm-cov and cargo-deny
+        run: |
+          cd "$RUNNER_TEMP"
+          gh release download v0.9.4 --repo taiki-e/cargo-llvm-cov \
+            --pattern cargo-llvm-cov-x86_64-unknown-linux-musl.tar.gz
+          gh release download 0.22.3 --repo EmbarkStudios/cargo-deny \
+            --pattern cargo-deny-0.22.3-x86_64-unknown-linux-musl.tar.gz
+          sha256sum --check <<'END'
+          bbb821cd0a04d712d80a667724b86139373fdf534e51cdbf158ece6d90613267  cargo-llvm-cov-x86_64-unknown-linux-musl.tar.gz
+          f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c  cargo-deny-0.22.3-x86_64-unknown-linux-musl.tar.gz
+          END
+          tar xzf cargo-llvm-cov-x86_64-unknown-linux-musl.tar.gz -C ~/.cargo/bin cargo-llvm-cov
+          tar xzf cargo-deny-0.22.3-x86_64-unknown-linux-musl.tar.gz -C ~/.cargo/bin \
+            --strip-components 1 cargo-deny-0.22.3-x86_64-unknown-linux-musl/cargo-deny
+      - run: cargo xtask ci
+      - name: Check the newest commit message
+        if: github.event_name == 'push'
+        run: |
+          git log -1 --format=%B > "$RUNNER_TEMP/message"
+          cargo xtask commit-msg "$RUNNER_TEMP/message"
+
+  test:
+    name: Tests on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: cargo xtask test
+
+  oldest-rust:
+    name: Oldest supported Rust
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install 1.100.0 --profile minimal
+      - run: cargo +1.100.0 build --workspace --locked
+
+  cpu-levels:
+    name: Build for ${{ matrix.cpu }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cpu: x86-64, os: ubuntu-24.04 }
+          - { cpu: x86-64-v3, os: ubuntu-24.04 }
+          - { cpu: x86-64-v4, os: ubuntu-24.04 }
+          - { cpu: generic, os: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: cargo build --release --locked --package calvin
+        env:
+          RUSTFLAGS: -C target-cpu=${{ matrix.cpu }}
+
+  miri:
+    name: Miri
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install nightly-2026-12-01 --profile minimal --component miri,rust-src
+      # Miri is far slower than a normal run, so the long random tests are left out.
+      - run: >-
+          cargo +nightly-2026-12-01 miri test --locked --package calvin-core --lib --
+          --skip random --skip lookups_match --skip lines_between
+
+  self-play:
+    name: Self-play
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install fastchess
+        run: |
+          mkdir "$RUNNER_TEMP/fastchess" && cd "$RUNNER_TEMP/fastchess"
+          gh release download v1.8.3-alpha --repo Disservin/fastchess \
+            --pattern fastchess-linux-x86-64.tar
+          echo "7ab4879eda78de88f210d87c04c65f9ea274d20e18d4f1745c6a3ddd8ef35d7e  fastchess-linux-x86-64.tar" \
+            | sha256sum --check
+          tar xf fastchess-linux-x86-64.tar
+          program=$(find "$PWD" -type f -name fastchess)
+          chmod +x "$program"
+          echo "FASTCHESS=$program" >> "$GITHUB_ENV"
+      - run: cargo xtask self-play 40

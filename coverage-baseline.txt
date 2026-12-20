@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: 2026 David Moore
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Lines covered by tests, in hundredths of a percent. Coverage may not fall
+# below these. Written by `cargo xtask coverage --update`.
+calvin-core 9959
+workspace 9528
