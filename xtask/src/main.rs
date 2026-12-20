@@ -6,6 +6,7 @@
 //! The git hooks and CI both call these tasks, so "passes here" and "passes
 //! in CI" mean the same thing.
 
+mod cloud;
 mod commit_message;
 mod coverage;
 mod dependencies;
@@ -53,6 +54,11 @@ git hooks
 
 tools
   find-magics     search for magic numbers and write them to calvin-core
+
+rented servers (OVHcloud project calvin-dev; none lives over 12 hours)
+  cloud status    every server, and when each will be deleted
+  cloud reap      delete every server past its deadline or 12 hours old
+  cloud down      delete every server and wait until OVH confirms
 ";
 
 /// Why a task failed.
@@ -156,6 +162,9 @@ fn run(arguments: &[&str]) -> TaskResult {
             problems(commit_message::problems(&message))?;
             fingerprint::check_commit(&message)
         }
+        ["cloud", "status"] => cloud::status(&mut cloud::Program::new()),
+        ["cloud", "reap"] => cloud::reap(&mut cloud::Program::new()),
+        ["cloud", "down"] => cloud::down(&mut cloud::Program::new()),
         ["find-magics"] => shell::write(
             "crates/calvin-core/src/magic_numbers.rs",
             &magics::source_file(),

@@ -117,6 +117,8 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - Searches limited by positions, as in training and network matches, also keep an unfinished depth's move now, so future rounds play slightly differently from past ones. Searches to a fixed depth, and so the `bench` fingerprint, are unchanged. A fixed time per move is now used in full.
 - Fast games only; the gain at five minutes is not measured. Results in `results/time-management-2026-12-20.txt`.
 
+**Cloud servers, first part of the tooling, 2026-12-20.** `cargo xtask cloud status`, `reap` and `down` list and delete servers in the OVH project calvin-dev through OVH's own `ovhcloud` program. Nothing creates servers yet. The safeguards are in section 12.3; tested against a pretend OVH and against the real, empty project.
+
 **Major milestone 2 is met, 2026-12-20.** Calvin checkmated David in Cute Chess, with the network from the single round of learning in build step 3. The time control was not recorded.
 
 ## 3. Architecture
@@ -457,6 +459,17 @@ David may rent cloud services to speed things up. Not a commitment.
 - **Constraint:** a single timed SPRT should not mix machine types. Fixed-node tests have no such limit.
 - **Cost control:** short-lived interruptible instances suit this work. Set a budget before the first rental.
 
+**Decided 2026-12-20** (decision 26): OVH Public Cloud, project calvin-dev, driven through OVH's official `ovhcloud` program; C3-64 servers (32 virtual cores, 64 GB) by default, at $0.8616 an hour on 2026-12-20, billed by the hour; a spending alert by email at $50 a month, set on the project. A server costs money for as long as it exists, even switched off; only deleting it stops the charges, and OVH offers no hard spending cap. So no server may be forgotten, with safeguards that work independently of each other:
+
+1. **Every server in the project lives at most 12 hours,** whatever made it, and a server's name carries its own, shorter deadline (`calvin-until-20261220T1930Z`). `cargo xtask cloud reap` deletes whatever is past either. Done.
+2. **`cargo xtask cloud down`** deletes everything and waits until OVH confirms. Done.
+3. **The server deletes itself** at its deadline and when its job ends, with a key that can only list and delete servers in the project. Not built yet.
+4. **A scheduled GitHub workflow runs `reap` every 30 minutes,** independent of this computer and of the server, with its own list-and-delete key stored as a GitHub secret. Not built yet.
+5. **`cargo xtask cloud up`** will offer only approved sizes, billed by the hour, one server at a time to begin with; it will state the price and the most a run can cost and ask first, and refuse to start if the GitHub workflow is not active. The tool never locks a server (a lock blocks deletion) and never switches one to monthly billing. Not built yet.
+6. **Before the first C3-64,** a trial on the smallest size proves that each of the self-delete timer, the workflow and `down` deletes a server on its own.
+
+David chose OVH, the program, the project, the server size and the budget; the safeguards are Claude's proposal, which David approved. Never put a server's address, an email address or a key in the repository.
+
 ## 13. Decision log
 
 All decided 2026-12-19.
@@ -486,7 +499,7 @@ All decided 2026-12-19.
 23. This machine as a self-hosted CI runner, own commits only, with safeguards.
 24. CUDA Toolkit 12.9 with driver branch 580.
 25. Defaults: coverage floors start at 95% and 90%; overflow checks on in shipped builds until measured; develop on Windows with Linux and macOS in CI; AI co-author line on commits.
-26. Cloud compute: optional, undecided.
+26. Cloud compute (decided 2026-12-20, was undecided): OVH Public Cloud through OVH's official `ovhcloud` program, project calvin-dev, C3-64 servers by default, a $50-a-month spending alert, no server living over 12 hours. Details in section 12.3.
 27. README opening wording approved (section 9.1).
 28. Test harness uses standard published opening sets. Training data still starts only from our own generated positions.
 29. Precedence: when community trust conflicts with the sourcing rules, trust wins.
@@ -546,6 +559,7 @@ None of these blocks build steps 1 to 4.
       - Expected for an engine that learns everything from its own games: chasing a bare king gives it little to learn from.
       - Published remedies: endgame tables (Milton), training games started from endgames, more training. Training games from endgames is already queued.
     - **Nothing here calls for a change of course.**
+13. **Cloud tooling still to build** (section 12.3): the server's own deletion, the GitHub workflow and its key, `cloud up`, and the trial on the smallest size. The OVH program is installed outside the repository, in `calvin-tools`; `cloud` tasks find it on the `PATH` or through the `OVHCLOUD` variable.
 
 ## Appendix A. Alternatives considered
 
