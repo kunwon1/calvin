@@ -6,7 +6,7 @@
 use crate::{TaskError, TaskResult, problems, shell};
 
 /// The crates the shipped engine may contain. All of them forbid `unsafe`.
-const ENGINE_CRATES: [&str; 2] = ["calvin", "calvin-core"];
+const ENGINE_CRATES: [&str; 4] = ["calvin", "calvin-core", "calvin-search", "kira-net"];
 
 /// Checks licences and advisories, then what goes into the engine itself.
 pub fn check() -> TaskResult {

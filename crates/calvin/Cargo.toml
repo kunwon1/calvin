@@ -13,6 +13,8 @@ publish.workspace = true
 
 [dependencies]
 calvin-core.workspace = true
+calvin-search.workspace = true
+kira-net.workspace = true
 
 [lints]
 workspace = true

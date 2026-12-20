@@ -5,8 +5,10 @@
 
 use std::error::Error;
 use std::fmt;
+use std::time::Duration;
 
-use calvin_core::{FenError, MoveText, ParseMoveError, Position};
+use calvin_core::{Colour, FenError, MoveText, ParseMoveError, Position};
+use calvin_search::{Clock, Limits, TimeBudget};
 
 /// A command from the chess program.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,14 +34,96 @@ pub enum Command {
         moves: Vec<MoveText>,
     },
     /// Choose a move.
-    Go {
-        /// Do not answer until told to stop.
-        infinite: bool,
-    },
+    Go(GoParameters),
     /// Stop thinking and answer now.
     Stop,
     /// Exit.
     Quit,
+    /// Measure yourself. Not part of UCI, but customary.
+    Bench,
+}
+
+/// What may follow `go`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GoParameters {
+    /// White's remaining time.
+    pub white_time: Option<Duration>,
+    /// Black's remaining time.
+    pub black_time: Option<Duration>,
+    /// What White's clock gains after each move.
+    pub white_increment: Duration,
+    /// What Black's clock gains after each move.
+    pub black_increment: Duration,
+    /// Moves until more time is given.
+    pub moves_to_go: Option<u32>,
+    /// Think for exactly this long.
+    pub move_time: Option<Duration>,
+    /// Look this many moves by either side ahead.
+    pub depth: Option<u8>,
+    /// Look at this many positions.
+    pub nodes: Option<u64>,
+    /// Do not answer until told to stop.
+    pub infinite: bool,
+}
+
+impl GoParameters {
+    fn parse<'a>(mut words: impl Iterator<Item = &'a str>) -> Result<Self, CommandError> {
+        let mut parameters = Self::default();
+        while let Some(word) = words.next() {
+            let mut number = || {
+                let text = words.next().ok_or(CommandError::Number)?;
+                text.parse::<i64>().map_err(|_| CommandError::Number)
+            };
+            // Clocks can be overdrawn; that leaves no time, not less than none.
+            let time = |number: i64| Duration::from_millis(u64::try_from(number).unwrap_or(0));
+            match word {
+                "wtime" => parameters.white_time = Some(time(number()?)),
+                "btime" => parameters.black_time = Some(time(number()?)),
+                "winc" => parameters.white_increment = time(number()?),
+                "binc" => parameters.black_increment = time(number()?),
+                "movetime" => parameters.move_time = Some(time(number()?)),
+                "movestogo" => parameters.moves_to_go = u32::try_from(number()?).ok(),
+                "depth" => {
+                    let depth = number()?.clamp(1, u8::MAX.into());
+                    parameters.depth = u8::try_from(depth).ok();
+                }
+                "nodes" => parameters.nodes = Some(u64::try_from(number()?).unwrap_or(0)),
+                "infinite" => parameters.infinite = true,
+                _ => {}
+            }
+        }
+        Ok(parameters)
+    }
+
+    /// Whether the search goes on until told to stop. It also does if nothing
+    /// was said about when it should end.
+    pub(crate) fn is_infinite(&self) -> bool {
+        let clocks = self.white_time.or(self.black_time).or(self.move_time);
+        self.infinite || clocks.is_none() && self.depth.is_none() && self.nodes.is_none()
+    }
+
+    /// The limits for a search on behalf of `side`.
+    pub(crate) fn limits(&self, side: Colour, overhead: Duration, lines: usize) -> Limits {
+        let (remaining, increment) = match side {
+            Colour::White => (self.white_time, self.white_increment),
+            Colour::Black => (self.black_time, self.black_increment),
+        };
+        let clock = remaining.map(|remaining| {
+            let clock = Clock {
+                remaining,
+                increment,
+                moves_to_go: self.moves_to_go,
+            };
+            clock.budget(overhead)
+        });
+        let fixed = self.move_time.map(|time| TimeBudget::fixed(time, overhead));
+        Limits {
+            depth: self.depth,
+            nodes: self.nodes,
+            time: fixed.or(clock).filter(|_| !self.infinite),
+            lines,
+        }
+    }
 }
 
 /// Why a command could not be understood.
@@ -53,6 +137,8 @@ pub enum CommandError {
     Move(ParseMoveError),
     /// `setoption` did not name an option.
     OptionName,
+    /// A word after `go` needs a number and did not get one.
+    Number,
 }
 
 impl fmt::Display for CommandError {
@@ -62,6 +148,7 @@ impl fmt::Display for CommandError {
             Self::Fen(error) => write!(f, "bad position: {error}"),
             Self::Move(error) => write!(f, "bad move: {error}"),
             Self::OptionName => f.write_str("expected name after setoption"),
+            Self::Number => f.write_str("expected a number"),
         }
     }
 }
@@ -71,7 +158,7 @@ impl Error for CommandError {
         match self {
             Self::Fen(error) => Some(error),
             Self::Move(error) => Some(error),
-            Self::PositionKind | Self::OptionName => None,
+            Self::PositionKind | Self::OptionName | Self::Number => None,
         }
     }
 }
@@ -105,11 +192,10 @@ impl Command {
                 "ucinewgame" => Self::UciNewGame,
                 "setoption" => parse_option(words)?,
                 "position" => parse_position(words)?,
-                "go" => Self::Go {
-                    infinite: words.any(|word| word == "infinite"),
-                },
+                "go" => Self::Go(GoParameters::parse(words)?),
                 "stop" => Self::Stop,
                 "quit" => Self::Quit,
+                "bench" => Self::Bench,
                 _ => continue,
             };
             return Ok(Some(command));
@@ -161,13 +247,71 @@ mod tests {
             ("stop", Command::Stop),
             ("quit", Command::Quit),
             ("nonsense words stop", Command::Stop),
-            ("go wtime 100 btime 100", Command::Go { infinite: false }),
-            ("go infinite", Command::Go { infinite: true }),
+            ("bench", Command::Bench),
         ] {
             assert_eq!(Command::parse(line), Ok(Some(command)), "{line}");
         }
         assert_eq!(Command::parse(""), Ok(None));
         assert_eq!(Command::parse("hello there"), Ok(None));
+    }
+
+    fn go(line: &str) -> GoParameters {
+        match Command::parse(line) {
+            Ok(Some(Command::Go(parameters))) => parameters,
+            other => panic!("{line}: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn go_reads_every_parameter() {
+        let ms = Duration::from_millis;
+        assert_eq!(
+            go("go wtime 1 btime 2 winc 3 binc 4 movestogo 5 depth 6 nodes 7 movetime 8 infinite"),
+            GoParameters {
+                white_time: Some(ms(1)),
+                black_time: Some(ms(2)),
+                white_increment: ms(3),
+                black_increment: ms(4),
+                moves_to_go: Some(5),
+                depth: Some(6),
+                nodes: Some(7),
+                move_time: Some(ms(8)),
+                infinite: true,
+            }
+        );
+        assert_eq!(go("go wtime -20").white_time, Some(Duration::ZERO));
+        assert_eq!(go("go depth 0").depth, Some(1));
+        assert_eq!(go("go depth 1000").depth, Some(255));
+        for line in ["go depth", "go wtime x", "go nodes depth 3"] {
+            assert_eq!(Command::parse(line), Err(CommandError::Number), "{line}");
+        }
+    }
+
+    #[test]
+    fn go_without_an_end_is_infinite() {
+        assert!(go("go").is_infinite());
+        assert!(go("go infinite depth 3").is_infinite());
+        for line in ["go depth 3", "go nodes 3", "go movetime 3", "go btime 3"] {
+            assert!(!go(line).is_infinite(), "{line}");
+        }
+    }
+
+    #[test]
+    fn each_side_uses_its_own_clock() {
+        let parameters = go("go wtime 60000 btime 6000 binc 100");
+        let target = |side| {
+            let limits = parameters.limits(side, Duration::ZERO, 1);
+            limits.time.map(|time| time.target)
+        };
+        assert_eq!(target(Colour::White), Some(Duration::from_millis(2000)));
+        assert_eq!(target(Colour::Black), Some(Duration::from_millis(250)));
+        let fixed = go("go movetime 70 wtime 5").limits(Colour::White, Duration::ZERO, 1);
+        assert_eq!(
+            fixed.time.map(|time| time.limit),
+            Some(Duration::from_millis(70))
+        );
+        let endless = go("go infinite wtime 5").limits(Colour::White, Duration::ZERO, 1);
+        assert_eq!(endless.time, None);
     }
 
     #[test]

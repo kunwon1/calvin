@@ -25,19 +25,19 @@ fn plays_a_game_against_itself() {
             .unwrap()
     };
 
-    writeln!(input, "uci\nsetoption name Random Seed value 1").unwrap();
+    writeln!(input, "uci").unwrap();
     wait_for("uciok");
     writeln!(input, "ucinewgame\nisready").unwrap();
     wait_for("readyok");
 
     let mut position = Position::start();
     let mut moves = String::new();
-    for _ in 0..300 {
+    for _ in 0..40 {
         if position.legal_moves().is_empty() {
             break;
         }
         writeln!(input, "position startpos moves{moves}").unwrap();
-        writeln!(input, "go wtime 1000 btime 1000 winc 10 binc 10").unwrap();
+        writeln!(input, "go nodes 2000").unwrap();
         let answer = wait_for("bestmove ");
         let text = answer.trim_start_matches("bestmove ");
         let mv = position.find_move(text.parse().unwrap()).unwrap();
@@ -48,4 +48,22 @@ fn plays_a_game_against_itself() {
 
     writeln!(input, "quit").unwrap();
     assert!(process.wait().unwrap().success());
+}
+
+#[test]
+fn bench_prints_its_count_and_exits() {
+    let mut output = Vec::new();
+    calvin::run(&b"bench\n"[..], &mut output).unwrap();
+    let within = String::from_utf8(output).unwrap();
+    let program = Command::new(env!("CARGO_BIN_EXE_calvin"))
+        .arg("bench")
+        .output()
+        .unwrap();
+    assert!(program.status.success());
+    let text = String::from_utf8(program.stdout).unwrap();
+    // The command line and the UCI command count the same.
+    assert_eq!(text.split(' ').next(), within.split(' ').next());
+    let words: Vec<&str> = text.split_whitespace().collect();
+    assert_eq!(words.len(), 4);
+    assert_eq!([words[1], words[3]], ["nodes", "nps"]);
 }

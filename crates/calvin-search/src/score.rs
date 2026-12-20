@@ -1,0 +1,133 @@
+// SPDX-FileCopyrightText: 2026 David Moore
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Scores: how good a position is for the player to move.
+
+use std::ops::Neg;
+
+/// The furthest from the starting position a search may look, in moves by
+/// either side.
+pub const MAX_PLY: u8 = 200;
+
+/// How good a position is for the player to move.
+///
+/// A score is either an evaluation, which is an opinion, or a forced
+/// checkmate, which is a fact. Every checkmate outranks every evaluation, and
+/// a quick checkmate outranks a slow one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Score(i16);
+
+impl Score {
+    /// A drawn game.
+    pub const DRAW: Self = Self(0);
+    /// Better than any score a position can have.
+    pub const INFINITE: Self = Self(32_001);
+
+    /// The player to move has been checkmated.
+    const MATED_NOW: i16 = -32_000;
+    /// Anything below this is a checkmate, anything from here up is not.
+    const LOWEST_EVALUATION: i16 = -30_000;
+
+    /// An evaluation, brought into the range evaluations may have.
+    #[must_use]
+    pub fn evaluation(value: i32) -> Self {
+        let highest = i32::from(-Self::LOWEST_EVALUATION);
+        Self(i16::try_from(value.clamp(-highest, highest)).unwrap_or(0))
+    }
+
+    /// The player to move is checkmated, this many moves by either side after
+    /// the position the search began from.
+    #[must_use]
+    pub fn mated_at(ply: u8) -> Self {
+        Self(Self::MATED_NOW + i16::from(ply))
+    }
+
+    /// The score as a number.
+    #[must_use]
+    pub const fn value(self) -> i16 {
+        self.0
+    }
+
+    /// The score that [`value`](Self::value) gave this number for.
+    #[must_use]
+    pub(crate) const fn from_value(value: i16) -> Self {
+        Self(value)
+    }
+
+    /// If this is a forced checkmate, how many moves by either side away it is.
+    #[must_use]
+    pub const fn plies_to_mate(self) -> Option<u16> {
+        let distance = self.0.abs_diff(0);
+        if distance > Self::LOWEST_EVALUATION.unsigned_abs() {
+            Some(Self::MATED_NOW.unsigned_abs().saturating_sub(distance))
+        } else {
+            None
+        }
+    }
+
+    /// The score as it should be stored with a position `ply` moves into the
+    /// search: a checkmate is then counted from that position.
+    pub(crate) fn relative_to(self, ply: u8) -> Self {
+        self.shifted(i16::from(ply))
+    }
+
+    /// Undoes [`relative_to`](Self::relative_to) for a position found `ply`
+    /// moves into the search.
+    pub(crate) fn seen_from(self, ply: u8) -> Self {
+        self.shifted(-i16::from(ply))
+    }
+
+    /// Moves a checkmate closer by some plies. Evaluations do not change.
+    const fn shifted(self, plies: i16) -> Self {
+        if self.plies_to_mate().is_none() {
+            self
+        } else if self.0 > 0 {
+            Self(self.0 + plies)
+        } else {
+            Self(self.0 - plies)
+        }
+    }
+}
+
+impl Neg for Score {
+    type Output = Self;
+
+    fn neg(self) -> Self {
+        Self(-self.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn checkmates_outrank_evaluations() {
+        let best = Score::evaluation(i32::MAX);
+        assert!(-Score::mated_at(MAX_PLY) > best);
+        assert!(Score::mated_at(MAX_PLY) < -best);
+        assert!(Score::INFINITE > -Score::mated_at(0));
+        assert_eq!(best.plies_to_mate(), None);
+        assert_eq!(Score::evaluation(i32::MIN), -best);
+        assert_eq!(Score::evaluation(12).value(), 12);
+    }
+
+    #[test]
+    fn quick_checkmates_outrank_slow_ones() {
+        assert!(-Score::mated_at(1) > -Score::mated_at(3));
+        assert!(Score::mated_at(2) < Score::mated_at(4));
+        assert_eq!(Score::mated_at(4).plies_to_mate(), Some(4));
+        assert_eq!((-Score::mated_at(3)).plies_to_mate(), Some(3));
+    }
+
+    #[test]
+    fn stored_checkmates_count_from_their_own_position() {
+        for score in [Score::mated_at(7), -Score::mated_at(7)] {
+            let stored = score.relative_to(5);
+            assert_eq!(stored.plies_to_mate(), Some(2));
+            assert_eq!(stored.seen_from(5), score);
+            assert_eq!(stored.seen_from(1).plies_to_mate(), Some(3));
+        }
+        assert_eq!(Score::evaluation(9).relative_to(5), Score::evaluation(9));
+    }
+}

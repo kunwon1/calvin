@@ -55,12 +55,11 @@ pub fn git(arguments: &[&str]) -> TaskResult {
     execute("git", arguments)
 }
 
-/// Builds the documentation, treating warnings as errors.
-pub fn document() -> TaskResult {
-    let arguments = ["doc", "--workspace", "--no-deps", "--locked"];
-    let mut command = command("cargo", &arguments);
-    command.env("RUSTDOCFLAGS", "-D warnings");
-    finish(command, describe("cargo", &arguments))
+/// Runs cargo with an environment variable set.
+pub fn cargo_with(variable: &str, value: &str, arguments: &[&str]) -> TaskResult {
+    let mut command = command("cargo", arguments);
+    command.env(variable, value);
+    finish(command, describe("cargo", arguments))
 }
 
 /// Runs a program and returns what it prints.

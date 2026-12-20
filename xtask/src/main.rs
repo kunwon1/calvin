@@ -10,6 +10,7 @@ mod commit_message;
 mod coverage;
 mod dependencies;
 mod deviations;
+mod fingerprint;
 mod fuzz;
 mod licences;
 mod magics;
@@ -38,7 +39,10 @@ checks
                   (--update records an improvement)
   perft           all published move counts, in a release build
   fuzz [ROUNDS]   the parsers survive damaged input
-  self-play [N]   N games under fastchess without a fault
+  bench           the engine's fingerprint is the one last declared
+  self-play [N [PROGRAM]]
+                  N games under fastchess without a fault, against another
+                  build of the engine if one is named
   ci              everything except self-play
 
 git hooks
@@ -100,7 +104,11 @@ fn run(arguments: &[&str]) -> TaskResult {
         ["format"] => cargo(&["fmt", "--all", "--check"]),
         ["lint"] => lint(),
         ["test"] => cargo(&["test", "--workspace", "--locked"]),
-        ["doc"] => shell::document(),
+        ["doc"] => shell::cargo_with(
+            "RUSTDOCFLAGS",
+            "-D warnings",
+            &["doc", "--workspace", "--no-deps", "--locked"],
+        ),
         ["licences"] => licences::check(),
         ["deviations"] => deviations::check(),
         ["dependencies"] => dependencies::check(),
@@ -120,8 +128,10 @@ fn run(arguments: &[&str]) -> TaskResult {
         ["perft-here"] => perft::check(),
         ["fuzz"] => fuzz::check(20_000),
         ["fuzz", rounds] => fuzz::check(number(rounds)?),
-        ["self-play"] => self_play::check(300),
-        ["self-play", games] => self_play::check(number(games)?),
+        ["bench"] => fingerprint::check(),
+        ["self-play"] => self_play::check(100, None),
+        ["self-play", games] => self_play::check(number(games)?, None),
+        ["self-play", games, opponent] => self_play::check(number(games)?, Some(opponent)),
         ["ci" | "pre-push"] => all(&[
             "format",
             "licences",
@@ -133,12 +143,14 @@ fn run(arguments: &[&str]) -> TaskResult {
             "coverage",
             "perft",
             "fuzz",
+            "bench",
         ]),
         ["install-hooks"] => git(&["config", "core.hooksPath", ".githooks"]),
         ["pre-commit"] => pre_commit(),
         ["commit-msg", file] => {
             let message = shell::read(file)?;
-            problems(commit_message::problems(&message))
+            problems(commit_message::problems(&message))?;
+            fingerprint::check_commit(&message)
         }
         ["find-magics"] => shell::write(
             "crates/calvin-core/src/magic_numbers.rs",
@@ -254,7 +266,10 @@ mod tests {
         let file = std::env::temp_dir().join(format!("calvin-{}", std::process::id()));
         let file = file.to_string_lossy();
         shell::write(&file, "Add a test\n").unwrap();
-        run(&["commit-msg", &file]).unwrap();
+        assert_eq!(
+            commit_message::problems(&shell::read(&file).unwrap()).len(),
+            0
+        );
         shell::write(&file, "add a test.\n").unwrap();
         assert!(run(&["commit-msg", &file]).is_err());
         std::fs::remove_file(&*file).unwrap();

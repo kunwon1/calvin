@@ -17,10 +17,10 @@ Every check is a `cargo xtask` task. The hooks and CI run the same tasks, so a c
 | When | What runs |
 |---|---|
 | Before a commit | Format, licence headers, deviation register, lint, tests for the crates you changed |
-| Commit message | Its form |
-| Before a push | `cargo xtask ci`: all of the above, plus every test, documentation, dependencies, coverage, the full move-count suite and the fuzz run |
+| Commit message | Its form, and the engine's fingerprint if the commit touches the engine |
+| Before a push | `cargo xtask ci`: all of the above, plus every test, documentation, dependencies, coverage, the full move-count suite, the fuzz run and the fingerprint |
 
-`cargo xtask self-play` plays games under [fastchess](https://github.com/Disservin/fastchess) and fails if any ends in a crash, an illegal move or lost time. It needs fastchess on the `PATH` or named by the `FASTCHESS` variable.
+`cargo xtask self-play` plays games under [fastchess](https://github.com/Disservin/fastchess) and fails if any ends in a crash, an illegal move or lost time. Name another build of the engine to play against that instead of itself. It needs fastchess on the `PATH` or named by the `FASTCHESS` variable.
 
 ## Rules
 
@@ -34,5 +34,5 @@ Every check is a `cargo xtask` task. The hooks and CI run the same tasks, so a c
 
 - The first line starts with a capital letter, has at most 72 characters and no full stop at the end.
 - The second line is empty.
-- Once the engine can search, a commit that changes how it plays carries a line `Bench: <node count>`.
+- A commit that changes how the engine plays carries a line `Bench: <number>`. The number is the engine's fingerprint: how many positions `calvin bench` looks at. If it is missing or wrong, the hook says what it should be.
 - Commits written with an AI assistant carry a `Co-Authored-By` line that says so.

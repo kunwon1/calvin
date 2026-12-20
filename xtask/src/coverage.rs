@@ -20,7 +20,10 @@ const FLOORS: [(&str, &str, u64); 2] = [
 /// Measures coverage and compares it with the floors and the last record.
 pub fn check(update: bool) -> TaskResult {
     let arguments = ["llvm-cov", "--workspace", "--locked", "--lcov"];
-    shell::cargo(&[&arguments[..], &["--output-path", REPORT]].concat())?;
+    // Counting every step makes the search ten times slower. The checkmate
+    // test runs no line that others do not, and the `test` task runs it.
+    let skipped = ["--", "--skip", "finds_every_forced_checkmate"];
+    shell::cargo(&[&arguments[..], &["--output-path", REPORT], &skipped].concat())?;
     let report = shell::read(REPORT)?.replace('\\', "/");
     let baseline = shell::read(BASELINE)?;
 

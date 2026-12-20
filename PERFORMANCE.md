@@ -2,6 +2,13 @@
 
 Speed measurements, including what the project's safety rules cost. Each entry names the machine, the build and the command, so it can be repeated.
 
+## 2026-12-19: search, first version
+
+`calvin bench` looks at 713,388 positions at about 620,000 a second, on one thread. Each evaluation is worked out from scratch; updating it move by move comes in build step 3.
+
+- **Machine:** Intel i5-9500, Windows 10. A single run with other programs running.
+- **Build:** Rust 1.100.1, release profile, no CPU-specific options.
+
 ## 2026-12-19: move generation, first version
 
 Counting move sequences (perft) with fully safe code, bounds checks and overflow checks on. The last move of each sequence is counted without being played.

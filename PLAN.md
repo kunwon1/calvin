@@ -1,6 +1,6 @@
 # Calvin — project plan
 
-*Consolidated 2026-12-19 from the planning conversation of the same day. Status: build step 1 is written; see section 2.4. Nothing has been created on GitHub.*
+*Consolidated 2026-12-19 from the planning conversation of the same day. Status: build steps 1 and 2 are written; see section 2.4. The repository is public on GitHub.*
 
 ## 1. Summary
 
@@ -78,7 +78,16 @@ The conventional approach will not reach 60%, because it is what Stockfish alrea
 - 1,000 games against itself under fastchess v1.8.3-alpha at 8 seconds plus 0.08 per move: no illegal moves, crashes or lost games on time. Command: `cargo xtask self-play 1000`.
 - All published move counts in the suite match, to depth 5 or 6.
 - `DEVIATIONS.md` is empty.
-- Not yet run: the CI workflows, which need the repository to exist on GitHub. Linux and macOS are therefore untested.
+- Published at https://github.com/kunwon1/calvin. All ten CI jobs pass, including tests on Linux, Windows and macOS.
+- Not yet done: branch protection on `main` (7.4), and the first run of the weekly scheduled workflow.
+
+**Build step 2, 2026-12-19: written and checked on David's machine.**
+
+- Alpha-beta search with iterative deepening, a transposition table, an exchange search at the leaves, time management and `bench`. Kira is a network of random numbers behind a plug-in interface.
+- The search gives exactly the score of a search without shortcuts, and finds every forced checkmate in one to three moves from our own generator.
+- 100 games against itself under fastchess at 8 seconds plus 0.08 per move: no illegal moves, crashes or losses on time. Against the random mover of build step 1, at 2 seconds plus 0.02: 40 wins in 40 games, all by checkmate. That shows the search works, not how strong it is.
+- At 2 seconds plus 0.02, with five games at once on this PC, about 1 game in 100 is still lost on time (2 in the last 200, none in the 100 before). Single moves then arrive up to 0.2 seconds late. On a quiet machine Calvin was never more than about 9 milliseconds late, so the likely cause is the busy PC.
+- A finding: without piece values, following every capture at the leaves takes millions of positions when many pieces face each other. Calvin follows only recaptures after the first capture. Learned piece values (section 4, build step 5) may allow something better.
 
 ## 3. Architecture
 
@@ -470,13 +479,15 @@ None of these blocks build steps 1 to 4.
 8. **Yardstick for the Stockfish goal** (2.1) is proposed, not agreed. It does not matter for a long time.
 9. **Choices made while building step 1, for David to confirm or change:**
    - The minimum supported Rust version is 1.100, the same release the toolchain is pinned to.
-   - Calvin advertises only options that do something. `Hash`, `Threads`, `MultiPV` and `Move Overhead` (section 10) arrive with the search in build step 2.
-   - Calvin has an extra option, `Random Seed`, so that a random game can be repeated.
+   - `Threads` is offered but can only be 1 until build step 6.
+   - The option `Random Seed` from build step 1 is gone, because Calvin no longer picks moves at random.
+   - `bench` searches positions from our own random games, so no outside positions enter the engine.
+   - The self-play check starts from random openings of our own, because Calvin always plays the same from the same position. Strength tests will use a published set, as decided.
    - A position that no game could produce in piece numbers is refused, as is one whose castling or en passant field does not fit the board.
    - Commit messages follow the form in `CONTRIBUTING.md`.
    - The fuzz run is our own seeded one, because the usual Rust fuzzer needs a nightly compiler and third-party code.
    - The wording of the additional permission for `kira-cuda` (5.3) waits until that crate exists.
-10. **Checks from section 7.5 that wait for the code they check:** thread sanitiser (multi-threaded search), `bench` fingerprint and the match against the previous build (build step 2), the vectorisation check (build step 3). Mutation testing needs a tool that is not installed yet.
+10. **Checks from section 7.5 that wait for the code they check:** thread sanitiser (multi-threaded search, build step 6) and the vectorisation check (build step 3). Mutation testing needs a tool that is not installed yet.
 
 ## Appendix A. Alternatives considered
 

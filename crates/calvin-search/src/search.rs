@@ -1,0 +1,568 @@
+// SPDX-FileCopyrightText: 2026 David Moore
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The search itself.
+//!
+//! Alpha-beta search, run again and again with one more move of depth each
+//! time. Where the depth runs out, exchanges are still played out, because
+//! stopping in the middle of one would evaluate a position nobody would leave
+//! alone.
+
+use std::mem;
+use std::time::{Duration, Instant};
+
+use calvin_core::{Move, MoveKind, MoveList, Position, Square};
+
+use crate::game::Game;
+use crate::limits::Limits;
+use crate::score::{MAX_PLY, Score};
+use crate::stop::StopSignal;
+use crate::table::{Bound, Entry, TranspositionTable, brief};
+
+/// The deepest a search goes when nothing else ends it.
+const MAX_DEPTH: u8 = 100;
+
+/// How many positions to look at between glances at the clock.
+const NODES_PER_GLANCE: u64 = 1024;
+
+/// Something that has an opinion on how good a position is.
+pub trait Evaluator {
+    /// How good the position is for the player to move. Higher is better.
+    fn evaluate(&self, position: &Position) -> i32;
+}
+
+impl<F: Fn(&Position) -> i32> Evaluator for F {
+    fn evaluate(&self, position: &Position) -> i32 {
+        self(position)
+    }
+}
+
+/// A sequence of best moves, and how good it is for the player to move.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Line {
+    /// How good the line is.
+    pub score: Score,
+    /// The moves, as far as they are known. Never empty.
+    pub moves: Vec<Move>,
+}
+
+/// What a search knows after completing a depth.
+#[derive(Clone, Debug)]
+pub struct Report<'a> {
+    /// How many moves by either side were looked ahead.
+    pub depth: u8,
+    /// How many positions have been looked at so far.
+    pub nodes: u64,
+    /// How long the search has taken so far.
+    pub time: Duration,
+    /// The best lines, best first.
+    pub lines: &'a [Line],
+}
+
+/// What a search found.
+#[derive(Clone, Debug)]
+pub struct Outcome {
+    /// The best lines of the last depth completed, best first. Empty if the
+    /// search was stopped before completing any.
+    pub lines: Vec<Line>,
+    /// How many positions were looked at.
+    pub nodes: u64,
+    /// A legal move to fall back on, if there are any.
+    fallback: Option<Move>,
+}
+
+impl Outcome {
+    /// The move to play. `None` only if there are no legal moves.
+    #[must_use]
+    pub fn best_move(&self) -> Option<Move> {
+        let best = self.lines.first().and_then(|line| line.moves.first());
+        best.copied().or(self.fallback)
+    }
+}
+
+/// Everything a search needs besides the position.
+#[derive(Debug)]
+pub struct Search<'a, E> {
+    evaluator: &'a E,
+    table: &'a TranspositionTable,
+    stop: &'a StopSignal,
+}
+
+impl<'a, E: Evaluator> Search<'a, E> {
+    /// Prepares a search.
+    #[must_use]
+    pub const fn new(
+        evaluator: &'a E,
+        table: &'a TranspositionTable,
+        stop: &'a StopSignal,
+    ) -> Self {
+        Self {
+            evaluator,
+            table,
+            stop,
+        }
+    }
+
+    /// Searches until a limit is reached or the signal to stop is given.
+    ///
+    /// Calls `report` after each depth. Without a time limit or a stop signal,
+    /// the same game, limits and table contents give the same outcome.
+    pub fn run(
+        &self,
+        game: &Game,
+        limits: &Limits,
+        mut report: impl FnMut(&Report<'_>),
+    ) -> Outcome {
+        self.table.start_search();
+        let mut worker = Worker {
+            search: self,
+            limits,
+            start: Instant::now(),
+            game: game.clone(),
+            nodes: 0,
+            lines: vec![Vec::new(); usize::from(MAX_PLY) + 1],
+        };
+        let root_moves = game.position().legal_moves();
+        let mut best: Vec<Line> = Vec::new();
+        if !root_moves.is_empty() {
+            for depth in 1..=limits.depth.unwrap_or(MAX_DEPTH).min(MAX_DEPTH) {
+                let Some(lines) = worker.best_lines(depth, &root_moves, &best) else {
+                    break;
+                };
+                best = lines;
+                report(&Report {
+                    depth,
+                    nodes: worker.nodes,
+                    time: worker.start.elapsed(),
+                    lines: &best,
+                });
+                if worker.is_done(depth, &root_moves, &best) {
+                    break;
+                }
+            }
+        }
+        Outcome {
+            lines: best,
+            nodes: worker.nodes,
+            fallback: root_moves.first().copied(),
+        }
+    }
+}
+
+/// The state of a running search.
+///
+/// Methods that search return `None` if they were interrupted.
+struct Worker<'a, E> {
+    search: &'a Search<'a, E>,
+    limits: &'a Limits,
+    start: Instant,
+    game: Game,
+    nodes: u64,
+    /// For each ply, the best moves found from there on.
+    lines: Vec<Vec<Move>>,
+}
+
+impl<E: Evaluator> Worker<'_, E> {
+    /// Whether there is no point in searching deeper.
+    fn is_done(&self, depth: u8, root_moves: &[Move], best: &[Line]) -> bool {
+        // A checkmate within the depth searched cannot be improved on.
+        let settled = best.iter().all(|line| {
+            let mate = line.score.plies_to_mate();
+            mate.is_some_and(|plies| plies <= u16::from(depth))
+        });
+        // The next depth takes longer than all the others together, so it is
+        // not worth starting in the second half of the time.
+        let late = self
+            .limits
+            .time
+            .is_some_and(|time| root_moves.len() == 1 || self.start.elapsed() >= time.target / 2);
+        settled || late
+    }
+
+    /// The best lines from the starting position at one depth.
+    fn best_lines(
+        &mut self,
+        depth: u8,
+        root_moves: &[Move],
+        previous: &[Line],
+    ) -> Option<Vec<Line>> {
+        let mut order: Vec<Move> = previous
+            .iter()
+            .filter_map(|line| line.moves.first().copied())
+            .collect();
+        for &mv in root_moves {
+            if !order.contains(&mv) {
+                order.push(mv);
+            }
+        }
+        let mut found = Vec::new();
+        while found.len() < self.limits.lines.max(1) && !order.is_empty() {
+            let line = self.best_line(depth, &order)?;
+            order.retain(|mv| line.moves.first() != Some(mv));
+            found.push(line);
+        }
+        // Within one depth, a later line can come out ahead of an earlier one
+        // because the table knew more by then.
+        found.sort_by_key(|line| -line.score);
+        Some(found)
+    }
+
+    /// The best line that starts with one of the given moves.
+    fn best_line(&mut self, depth: u8, moves: &[Move]) -> Option<Line> {
+        self.count_node()?;
+        let mut best = Line {
+            score: -Score::INFINITE,
+            moves: Vec::new(),
+        };
+        for &mv in moves {
+            let score = self.try_move(mv, depth - 1, 0, best.score, Score::INFINITE)?;
+            if score > best.score {
+                self.extend_line(mv, 0);
+                best.score = score;
+                best.moves.clone_from(&self.lines[0]);
+            }
+        }
+        Some(best)
+    }
+
+    /// The score of playing `mv` at `ply`, for the player who plays it.
+    fn try_move(
+        &mut self,
+        mv: Move,
+        depth: u8,
+        ply: u8,
+        alpha: Score,
+        beta: Score,
+    ) -> Option<Score> {
+        let undo = self.game.play(mv);
+        let reply = self.node(depth, ply + 1, -beta, -alpha);
+        self.game.take_back(mv, undo);
+        reply.map(|score| -score)
+    }
+
+    /// The score of the current position.
+    ///
+    /// The answer is exact between `alpha` and `beta`. At or below `alpha` it
+    /// means "no better than this", at or above `beta` "no worse than this":
+    /// in both cases the players would avoid this position, so nobody needs
+    /// to know more.
+    fn node(&mut self, depth: u8, ply: u8, mut alpha: Score, beta: Score) -> Option<Score> {
+        if depth == 0 || ply >= MAX_PLY {
+            return self.settle(ply, alpha, beta, None);
+        }
+        self.count_node()?;
+        self.lines[usize::from(ply)].clear();
+        if self.game.is_draw(ply) {
+            return Some(Score::DRAW);
+        }
+
+        let key = self.game.position().key();
+        let known = self.search.table.find(key);
+        if let Some(entry) = known.filter(|entry| entry.depth >= depth) {
+            let score = entry.score.seen_from(ply);
+            let decides = match entry.bound {
+                Bound::Exact => true,
+                Bound::Lower => score >= beta,
+                Bound::Upper => score <= alpha,
+            };
+            if decides {
+                return Some(score);
+            }
+        }
+
+        let moves = self.game.position().legal_moves();
+        if moves.is_empty() {
+            return Some(self.score_without_moves(ply));
+        }
+        let mut best = -Score::INFINITE;
+        let mut best_move = 0;
+        let mut bound = Bound::Upper;
+        for mv in in_order(&moves, known.map_or(0, |entry| entry.best)) {
+            let score = self.try_move(mv, depth - 1, ply, alpha, beta)?;
+            if score > best {
+                best = score;
+                best_move = brief(mv);
+            }
+            if score >= beta {
+                bound = Bound::Lower;
+                break;
+            }
+            if score > alpha {
+                alpha = score;
+                bound = Bound::Exact;
+                self.extend_line(mv, ply);
+            }
+        }
+        let entry = Entry {
+            best: best_move,
+            score: best.relative_to(ply),
+            depth,
+            bound,
+        };
+        self.search.table.store(key, entry);
+        Some(best)
+    }
+
+    /// The score of the current position once exchanges have been played out.
+    ///
+    /// The player to move may capture or promote, or leave things as they are
+    /// and take the evaluation. In check there is no leaving things as they
+    /// are, so every move is tried.
+    ///
+    /// The first capture may be any. After it, only captures on `exchange` are
+    /// tried, the square where the last move landed. Following every capture
+    /// everywhere takes millions of positions when many pieces face each
+    /// other. The usual cure is to skip captures that lose material, but that
+    /// takes knowing what pieces are worth, and nobody has told us.
+    fn settle(
+        &mut self,
+        ply: u8,
+        mut alpha: Score,
+        beta: Score,
+        exchange: Option<Square>,
+    ) -> Option<Score> {
+        self.count_node()?;
+        self.lines[usize::from(ply)].clear();
+        if self.game.is_draw(ply) {
+            return Some(Score::DRAW);
+        }
+        let position = self.game.position();
+        let moves = position.legal_moves();
+        if moves.is_empty() {
+            return Some(self.score_without_moves(ply));
+        }
+        let in_check = position.in_check();
+        let evaluation = Score::evaluation(self.search.evaluator.evaluate(position));
+        if ply >= MAX_PLY {
+            return Some(evaluation);
+        }
+        let mut best = if in_check {
+            -Score::INFINITE
+        } else {
+            evaluation
+        };
+        if best >= beta {
+            return Some(best);
+        }
+        alpha = alpha.max(best);
+        let is_tried = |mv: &Move| {
+            let in_exchange = exchange.is_none_or(|square| square == mv.to());
+            in_check || is_forcing(*mv) && in_exchange
+        };
+        for mv in in_order(&moves, 0).filter(is_tried) {
+            let undo = self.game.play(mv);
+            let reply = self.settle(ply + 1, -beta, -alpha, Some(mv.to()));
+            self.game.take_back(mv, undo);
+            let score = -reply?;
+            best = best.max(score);
+            if score >= beta {
+                break;
+            }
+            if score > alpha {
+                alpha = score;
+                self.extend_line(mv, ply);
+            }
+        }
+        Some(best)
+    }
+
+    /// Checkmate or stalemate.
+    fn score_without_moves(&self, ply: u8) -> Score {
+        if self.game.position().in_check() {
+            Score::mated_at(ply)
+        } else {
+            Score::DRAW
+        }
+    }
+
+    /// Records that the best line at `ply` is `mv` and then the best line of
+    /// the next ply.
+    fn extend_line(&mut self, mv: Move, ply: u8) {
+        let ply = usize::from(ply);
+        let mut line = mem::take(&mut self.lines[ply]);
+        line.clear();
+        line.push(mv);
+        line.extend(self.lines.get(ply + 1).into_iter().flatten());
+        self.lines[ply] = line;
+    }
+
+    /// Counts a position, or returns `None` if it is time to stop.
+    fn count_node(&mut self) -> Option<()> {
+        if self.limits.nodes.is_some_and(|most| self.nodes >= most) {
+            return None;
+        }
+        if self.nodes.is_multiple_of(NODES_PER_GLANCE) {
+            let time = self.limits.time;
+            let out_of_time = time.is_some_and(|time| self.start.elapsed() >= time.limit);
+            if out_of_time || self.search.stop.is_given() {
+                return None;
+            }
+        }
+        self.nodes += 1;
+        Some(())
+    }
+}
+
+/// The moves in the order to try them: the one remembered as best, then those
+/// that capture or promote, then the rest.
+///
+/// The order changes how long a search takes, not what is true. It uses no
+/// opinion on what the pieces are worth.
+fn in_order(moves: &MoveList, remembered: u16) -> impl Iterator<Item = Move> {
+    let is_remembered = move |mv: &Move| brief(*mv) == remembered;
+    let rest = move |forcing: bool| {
+        moves
+            .iter()
+            .copied()
+            .filter(move |mv| !is_remembered(mv) && is_forcing(*mv) == forcing)
+    };
+    let first = moves.iter().copied().filter(is_remembered);
+    first.chain(rest(true)).chain(rest(false))
+}
+
+/// Whether a move changes which pieces are on the board.
+const fn is_forcing(mv: Move) -> bool {
+    matches!(
+        mv.kind(),
+        MoveKind::Capture | MoveKind::EnPassant | MoveKind::Promotion(_)
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::limits::TimeBudget;
+
+    /// An evaluator with opinions that mean nothing but never change.
+    fn arbitrary(position: &Position) -> i32 {
+        let [low, high, ..] = position.key().value().to_le_bytes();
+        i32::from(i16::from_le_bytes([low, high])) / 64
+    }
+
+    fn search(text: &str, limits: &Limits) -> Outcome {
+        let table = TranspositionTable::new(1).unwrap();
+        let stop = StopSignal::default();
+        let game = Game::new(text.parse().unwrap());
+        Search::new(&arbitrary, &table, &stop).run(&game, limits, |_| {})
+    }
+
+    const MIDDLEGAME: &str = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
+
+    #[test]
+    fn every_move_is_tried_once_in_order() {
+        let position: Position = MIDDLEGAME.parse().unwrap();
+        let moves = position.legal_moves();
+        let remembered = *moves.last().unwrap();
+        let ordered: Vec<Move> = in_order(&moves, brief(remembered)).collect();
+        assert_eq!(ordered.len(), moves.len());
+        assert_eq!(ordered[0], remembered);
+        assert!(moves.iter().all(|mv| ordered.contains(mv)));
+        let forcing = ordered[1..].iter().map(|&mv| is_forcing(mv));
+        assert!(forcing.is_sorted_by_key(|forcing| !forcing));
+    }
+
+    #[test]
+    fn finished_games_have_no_best_move() {
+        let mated = search("R5k1/5ppp/8/8/8/8/8/4K3 b - - 0 1", &Limits::depth(3));
+        assert_eq!(mated.best_move(), None);
+        assert_eq!(mated.nodes, 0);
+    }
+
+    #[test]
+    fn node_limit_is_exact_and_still_gives_a_move() {
+        for nodes in [0, 1, 500, 20_000] {
+            let limits = Limits {
+                nodes: Some(nodes),
+                ..Limits::default()
+            };
+            let outcome = search(MIDDLEGAME, &limits);
+            assert_eq!(outcome.nodes, nodes);
+            assert!(outcome.best_move().is_some());
+        }
+    }
+
+    #[test]
+    fn no_time_at_all_still_gives_a_move() {
+        let limits = Limits {
+            time: Some(TimeBudget::fixed(Duration::ZERO, Duration::ZERO)),
+            ..Limits::default()
+        };
+        assert!(search(MIDDLEGAME, &limits).best_move().is_some());
+    }
+
+    #[test]
+    fn stop_signal_ends_an_endless_search() {
+        let table = TranspositionTable::new(1).unwrap();
+        let stop = StopSignal::default();
+        let game = Game::new(MIDDLEGAME.parse().unwrap());
+        let mut depths = 0;
+        let outcome =
+            Search::new(&arbitrary, &table, &stop).run(&game, &Limits::default(), |report| {
+                depths = report.depth;
+                if report.depth == 2 {
+                    stop.give();
+                }
+            });
+        assert_eq!(depths, 2);
+        assert_eq!(outcome.lines.len(), 1);
+    }
+
+    #[test]
+    fn searches_repeat_exactly() {
+        let first = search(MIDDLEGAME, &Limits::depth(4));
+        let second = search(MIDDLEGAME, &Limits::depth(4));
+        assert_eq!(first.lines, second.lines);
+        assert_eq!(first.nodes, second.nodes);
+    }
+
+    #[test]
+    fn lines_are_legal_different_and_sorted() {
+        let limits = Limits {
+            lines: 3,
+            ..Limits::depth(3)
+        };
+        let outcome = search(MIDDLEGAME, &limits);
+        assert_eq!(outcome.lines.len(), 3);
+        assert!(outcome.lines.is_sorted_by_key(|line| -line.score));
+        let mut firsts = Vec::new();
+        for line in &outcome.lines {
+            let mut position: Position = MIDDLEGAME.parse().unwrap();
+            for &mv in &line.moves {
+                assert!(position.legal_moves().contains(&mv));
+                position.make(mv);
+            }
+            assert!(!firsts.contains(&line.moves[0]));
+            firsts.push(line.moves[0]);
+        }
+    }
+
+    #[test]
+    fn more_lines_than_moves_is_fine() {
+        let limits = Limits {
+            lines: 100,
+            ..Limits::depth(2)
+        };
+        let outcome = search("7k/8/8/8/8/8/r7/7K w - - 0 1", &limits);
+        assert_eq!(outcome.lines.len(), 1);
+    }
+
+    #[test]
+    fn takes_a_draw_over_a_loss() {
+        // White is far behind, as this evaluator sees it, but can repeat.
+        let behind = |position: &Position| match position.side_to_move() {
+            calvin_core::Colour::White => -500,
+            calvin_core::Colour::Black => 500,
+        };
+        let table = TranspositionTable::new(1).unwrap();
+        let stop = StopSignal::default();
+        let mut game = Game::new("6k1/8/8/8/8/8/r7/5K1R w - - 0 1".parse().unwrap());
+        for text in [
+            "h1h2", "a2a1", "f1g2", "a1a2", "g2f1", "a2a1", "f1g2", "a1a2",
+        ] {
+            let mv = game.position().find_move(text.parse().unwrap()).unwrap();
+            game.play(mv);
+        }
+        let outcome = Search::new(&behind, &table, &stop).run(&game, &Limits::depth(3), |_| {});
+        assert_eq!(outcome.lines[0].score, Score::DRAW);
+    }
+}

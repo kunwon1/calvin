@@ -7,11 +7,27 @@ name = "calvin"
 version = "0.1.0"
 dependencies = [
  "calvin-core",
+ "calvin-search",
+ "kira-net",
 ]
 
 [[package]]
 name = "calvin-core"
 version = "0.1.0"
+
+[[package]]
+name = "calvin-search"
+version = "0.1.0"
+dependencies = [
+ "calvin-core",
+]
+
+[[package]]
+name = "kira-net"
+version = "0.1.0"
+dependencies = [
+ "calvin-core",
+]
 
 [[package]]
 name = "xtask"

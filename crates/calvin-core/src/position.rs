@@ -182,6 +182,22 @@ impl Position {
         found & self.pieces_of(colour)
     }
 
+    /// Whether neither side has the pieces to give checkmate, however badly the
+    /// other plays. The rules call this a dead position, and it is a draw.
+    ///
+    /// Covers a lone king against a king with at most one knight or bishop,
+    /// and any number of bishops that all stand on squares of one colour.
+    #[must_use]
+    pub fn has_insufficient_material(&self) -> bool {
+        const DARK: Bitboard = Bitboard::from_bits(0xAA55_AA55_AA55_AA55);
+        let of = |kind: PieceKind| self.kinds[kind as usize];
+        let (knights, bishops) = (of(PieceKind::Knight), of(PieceKind::Bishop));
+        let others = of(PieceKind::Pawn) | of(PieceKind::Rook) | of(PieceKind::Queen);
+        let one_colour = (bishops & DARK).is_empty() || (bishops & !DARK).is_empty();
+        others.is_empty()
+            && (!(knights | bishops).has_several() || knights.is_empty() && one_colour)
+    }
+
     /// The legal move that `text` names, if there is one.
     #[must_use]
     pub fn find_move(&self, text: MoveText) -> Option<Move> {
@@ -370,18 +386,21 @@ impl Position {
 
     /// Whether every redundant part of the position agrees with the rest.
     pub(crate) fn is_consistent(&self) -> bool {
-        let board_agrees = Square::ALL.into_iter().all(|square| {
-            Colour::ALL.into_iter().all(|colour| {
-                PieceKind::ALL.into_iter().all(|kind| {
-                    let here = self.piece_on(square) == Some(Piece { colour, kind });
-                    self.pieces(colour, kind).contains(square) == here
-                })
-            })
-        });
+        let mut kinds = [Bitboard::EMPTY; 6];
+        let mut colours = [Bitboard::EMPTY; 2];
+        for square in Square::ALL {
+            if let Some(piece) = self.piece_on(square) {
+                kinds[piece.kind as usize] |= square.into();
+                colours[piece.colour as usize] |= square.into();
+            }
+        }
         let kings_agree = Colour::ALL
             .into_iter()
             .all(|colour| self.pieces(colour, PieceKind::King) == self.king(colour).into());
-        board_agrees && kings_agree && self.key == self.computed_key()
+        kinds == self.kinds
+            && colours == self.colours
+            && kings_agree
+            && self.key == self.computed_key()
     }
 }
 
@@ -478,6 +497,26 @@ mod tests {
         assert_eq!(position.to_string(), "1R2k3/8/8/8/8/8/8/4K3 b - - 0 1");
         assert!(position.in_check());
         assert_eq!(position.checkers(), Square::B8.into());
+    }
+
+    #[test]
+    fn dead_positions() {
+        for (text, dead) in [
+            ("4k3/8/8/8/8/8/8/4K3 w - - 0 1", true),
+            ("4k3/8/8/8/8/8/8/4KN2 w - - 0 1", true),
+            ("4k3/8/8/8/8/8/8/4KB2 w - - 0 1", true),
+            // Bishops on f1 and c8 are both on light squares; on f8, dark.
+            ("2b1k3/8/8/8/8/8/8/4KB2 w - - 0 1", true),
+            ("4kb2/8/8/8/8/8/8/4KB2 w - - 0 1", false),
+            ("4k3/8/8/8/8/8/8/4KNN1 w - - 0 1", false),
+            ("4kn2/8/8/8/8/8/8/4KB2 w - - 0 1", false),
+            ("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1", false),
+            ("4k3/8/8/8/8/8/8/R3K3 w - - 0 1", false),
+            ("4k3/8/8/8/8/8/8/Q3K3 w - - 0 1", false),
+        ] {
+            let position: Position = text.parse().unwrap();
+            assert_eq!(position.has_insufficient_material(), dead, "{text}");
+        }
     }
 
     #[test]

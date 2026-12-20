@@ -8,7 +8,7 @@ We do not call this a clean-room implementation. The AI model was trained on pub
 
 ## Where it stands
 
-Calvin knows the rules and can play a complete game in a chess program. **It does not think yet:** it plays a random legal move. Search and the learned evaluation come next. The evaluation described above is the design, not something that exists today.
+Calvin knows the rules, looks ahead and manages its clock. **It has not learned anything yet:** its evaluation is a network of random numbers, so it finds checkmates that are within its reach and otherwise plays without a purpose. The generator of self-play games and the trainer come next. The learning described above is the design, not something that exists today.
 
 [`PLAN.md`](PLAN.md) has the goals, the design and the order of work.
 
@@ -26,7 +26,12 @@ Add `target/release/calvin` (`calvin.exe` on Windows) to your chess program as a
 
 | Option | Meaning |
 |---|---|
-| `Random Seed` | Any number other than 0 makes the choice of moves repeatable. With 0, the default, every run is different. |
+| `Hash` | Memory for remembering positions already searched, in megabytes. |
+| `Threads` | Always 1 for now. |
+| `MultiPV` | How many of the best lines to show. |
+| `Move Overhead` | Time to allow for delivering a move, in milliseconds. |
+
+`calvin bench` searches a fixed set of positions and prints how many it looked at and how fast.
 
 ## Working on it
 

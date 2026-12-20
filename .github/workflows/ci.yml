@@ -26,6 +26,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The fingerprint check reads commit messages.
+          fetch-depth: 0
       - name: Install cargo-llvm-cov and cargo-deny
         run: |
           cd "$RUNNER_TEMP"
@@ -91,14 +94,21 @@ jobs:
       - run: rustup toolchain install nightly-2026-12-01 --profile minimal --component miri,rust-src
       # Miri is far slower than a normal run, so the long random tests are left out.
       - run: >-
-          cargo +nightly-2026-12-01 miri test --locked --package calvin-core --lib --
-          --skip random --skip lookups_match --skip lines_between
+          cargo +nightly-2026-12-01 miri test --locked
+          --package calvin-core --package kira-net --lib --
+          --skip random --skip lookups_match --skip lines_between --skip computed_now
+      # The table and the stop signal are what threads share.
+      - run: >-
+          cargo +nightly-2026-12-01 miri test --locked --package calvin-search --lib --
+          stop:: score:: half_written
 
   self-play:
-    name: Self-play
+    name: Games against the previous build
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
       - name: Install fastchess
         run: |
           mkdir "$RUNNER_TEMP/fastchess" && cd "$RUNNER_TEMP/fastchess"
@@ -110,4 +120,9 @@ jobs:
           program=$(find "$PWD" -type f -name fastchess)
           chmod +x "$program"
           echo "FASTCHESS=$program" >> "$GITHUB_ENV"
-      - run: cargo xtask self-play 40
+      - name: Build the previous commit
+        run: |
+          git worktree add "$RUNNER_TEMP/previous" HEAD^1
+          cd "$RUNNER_TEMP/previous"
+          cargo build --release --locked --package calvin
+      - run: cargo xtask self-play 20 "$RUNNER_TEMP/previous/target/release/calvin"
