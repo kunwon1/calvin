@@ -21,12 +21,19 @@ use kira_net::Network;
 
 use engine::Engine;
 
-/// The seed of the network Calvin plays with until there is a trained one.
-const NETWORK_SEED: u64 = 1;
+/// The best network so far. Learning rounds put new ones in this folder, and
+/// the tests make sure that this is always the newest.
+const BEST_NETWORK: &[u8] = include_bytes!("../../../networks/kira-9.kira");
+
+/// The network learning starts from: random numbers, always the same ones.
+fn random_network() -> Network {
+    Network::random(1)
+}
 
 /// The network Calvin plays with unless told otherwise.
-fn first_network() -> Network {
-    Network::random(NETWORK_SEED)
+fn built_in_network() -> Network {
+    // The tests load this very file, so there is never a need to fall back.
+    Network::from_bytes(BEST_NETWORK).unwrap_or_else(|_| random_network())
 }
 
 /// Runs the engine until the input ends or says `quit`.
@@ -70,6 +77,26 @@ mod tests {
         let mut output = Vec::new();
         run(input, &mut output).unwrap();
         String::from_utf8(output).unwrap()
+    }
+
+    #[test]
+    fn the_best_network_is_built_in() {
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../networks");
+        let number = |path: &std::path::Path| -> Option<u32> {
+            path.file_stem()?
+                .to_str()?
+                .strip_prefix("kira-")?
+                .parse()
+                .ok()
+        };
+        let newest = std::fs::read_dir(folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .max_by_key(|path| number(path))
+            .unwrap();
+        assert_eq!(std::fs::read(newest).unwrap(), BEST_NETWORK);
+        assert!(Network::from_bytes(BEST_NETWORK).is_ok());
+        assert_ne!(built_in_network(), random_network());
     }
 
     #[test]

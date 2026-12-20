@@ -9,13 +9,13 @@ use std::time::{Duration, Instant};
 use calvin_core::{Position, Rng};
 use calvin_search::{Game, Limits, Search, StopSignal, TranspositionTable};
 
-use crate::first_network;
+use crate::built_in_network;
 
 /// How many positions to search, each from a random game of its own.
 const POSITIONS: u32 = 16;
 
 /// How deep to search each one.
-const DEPTH: u8 = 4;
+const DEPTH: u8 = 5;
 
 /// What [`bench()`] measured.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,7 +47,7 @@ pub fn bench() -> BenchResult {
 }
 
 fn measure(depth: u8) -> BenchResult {
-    let kira = first_network();
+    let kira = built_in_network();
     let stop = StopSignal::default();
     let start = Instant::now();
     let nodes = (0..POSITIONS)

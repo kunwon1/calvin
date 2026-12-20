@@ -18,11 +18,13 @@ The code is written by an AI model. The sources named here are the published ori
 | Searching one move deeper each time (iterative deepening) | `search.rs` | David Slate and Lawrence Atkin, "Chess 4.5: The Northwestern University Chess Program" (1977) |
 | Playing out exchanges at the end of the depth (quiescence search) | `search.rs` | Claude Shannon, "Programming a Computer for Playing Chess" (1950). Following only recaptures is a known restriction, described on the Chess Programming Wiki, "Quiescence Search"; the exact rule is our own |
 | Transposition table | `table.rs` | Richard Greenblatt, Donald Eastlake and Stephen Crocker, "The Greenblatt Chess Program" (1967) |
+| Remembering recurring positions separately | `game.rs` | Our own fix for a problem described by Murray Campbell, "The Graph-History Interaction: On Ignoring Position History" (1985). It covers the common case, not all of it |
 | Sharing the table without locks | `table.rs` | Robert Hyatt and Timothy Mann, "A Lock-less Transposition Table Implementation for Parallel Search Chess Engines" (2002) |
 | Network with two views of the board | `kira-net` | Yu Nasu, "Efficiently Updatable Neural-Network-based Evaluation Functions for Computer Shogi" (2018) |
 | Learning from self-play, starting from random numbers | `kira-datagen`, `kira-train` | David Silver and others, "Mastering Chess and Shogi by Self-Play with a General Reinforcement Learning Algorithm" (2017), for the idea. The network and the search are different |
 | Training on quiet positions from games | `kira-datagen` | Common practice, described on the Chess Programming Wiki, "NNUE" |
 | Gradients by backpropagation | `kira-train/src/model.rs` | David Rumelhart, Geoffrey Hinton and Ronald Williams, "Learning Representations by Back-propagating Errors" (1986) |
+| Results that fade with distance | `kira-train/src/example.rs` | Common in reinforcement learning as discounting: Richard Sutton and Andrew Barto, "Reinforcement Learning: An Introduction" |
 | Adam optimiser | `kira-train/src/adam.rs` | Diederik Kingma and Jimmy Ba, "Adam: A Method for Stochastic Optimization" (2014), including its suggested constants |
 | Talking to chess programs | `calvin` | The Universal Chess Interface specification |
 | Counting moves to check the rules (perft) | `perft.rs` | Chess Programming Wiki, "Perft" |

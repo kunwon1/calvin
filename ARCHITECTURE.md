@@ -31,6 +31,7 @@ There are no third-party crates.
 - **At the end of the depth, exchanges are played out.** The first capture may be any; after it, only captures on the square where the last move landed. The usual way to keep this step small is to skip captures that lose material, which takes piece values, and Calvin has none until it learns them.
 - **Moves are ordered** by one rule: the move remembered from an earlier search first, then captures and promotions, then the rest. Order affects speed, not results.
 - **`TranspositionTable`** remembers searched positions. Its entries are pairs of atomic integers, and a pair whose halves come from different writes does not match any position, so threads can share it without locks or `unsafe`.
+- **A position that has already come up in the game is remembered separately** from its first time. The board is the same, but a draw by repetition is one step closer, and a score from the first time would hide that.
 - **`Score`** keeps evaluations and checkmates apart, so no evaluation can outrank a checkmate.
 - **`Clock::budget`** shares out the time left. No move may use more than an eighth of what is left, so the clock recovers instead of running dry. The constants are our own first guesses.
 
@@ -44,17 +45,18 @@ A network with two views of the board, one from each player's side, 64 numbers i
 - **Weights are limited in size**, and a network that exceeds the limits is refused. That is why the sums cannot overflow, and why they can leave out the overflow check that would keep the compiler from using vector instructions. `cargo xtask vectorised` checks that it does use them.
 - **A network file** holds a version, the size of the hidden layer and the weights.
 
-Until a trained network has earned its place, the built-in one is random numbers from a fixed seed.
+The best network from `networks/` is built into Calvin. A test makes sure it is the newest.
 
 ## kira-datagen
 
 - **A game** starts with eight or nine random moves, then Calvin plays both sides with a fixed number of positions for each move. The rules decide who won.
-- **A record** is 32 bytes: the position, what the search thought of it and how the game ended for the player to move. Positions in check, or where the best move captures or promotes, are left out, because the board alone does not show how those stand.
+- **A record** is 32 bytes: the position, what the search thought of it, how the game ended for the player to move and how many moves away the end was. Positions in check, or where the best move captures or promotes, are left out, because the board alone does not show how those stand.
 - **A job** is a network, a seed and some numbers. The same job gives the same file on any machine with any number of threads.
 
 ## kira-train
 
 - **`Model`** is the network in floating point. `Model::add_gradient` works out how the error changes with every weight. Its test nudges the weights one at a time and measures what happens.
+- **`Lessons`** says what to teach: a mix of the search's score and the result of the game. The result fades a little with every move the game still took, so a win soon is worth more than a win far off.
 - **`train`** goes through the positions in random order in batches, moves the weights with the Adam method, and keeps the network from the epoch that did best on games kept aside.
 - **`export`** rounds the weights to the integers `kira-net` uses. The program reports how much that changes evaluations.
 
@@ -71,7 +73,9 @@ Bad input never stops the engine. It is reported as an `info string` line and le
 ## levy
 
 - **`run_round`** is one round of learning: the best network so far plays games against itself, a new one is trained on them and on the last few rounds' games, and the two play a match. Only a new network that wins the match is kept.
-- **`play`** hands the match to fastchess, which plays the games and decides. Levy only reads the decision. A single crash, illegal move or loss on time spoils the match.
+- **`play`** hands the match to fastchess, which plays the games and decides. Levy only reads the decision. A single crash, illegal move or loss on time spoils the match, and so does a network the engine cannot load.
+- **`Endings`** counts how the games of a match ended, and how many draws came from a lead.
+- **`finishing`** lets a network play queen against king and rook against king, which are always won, and counts how often it does win.
 - **`networks/`** holds every network that won its place. **`results/`** holds a text file for every round, kept or not, with everything needed to repeat it.
 
 ## How it is tested

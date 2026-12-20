@@ -8,7 +8,7 @@ We do not call this a clean-room implementation. The AI model was trained on pub
 
 ## Where it stands
 
-Calvin knows the rules, looks ahead and manages its clock. **It still plays with a network of random numbers,** so it finds checkmates that are within its reach and otherwise plays without a purpose. The generator of self-play games and the trainer exist and work. Repeating that loop until the network is worth playing with is the next step.
+Calvin knows the rules, looks ahead and manages its clock. Its evaluation is a small network that has been through ten rounds of learning from its own games, starting from random numbers. **It is still early:** its strength has not been measured against other engines, and it does not always finish won endgames.
 
 [`PLAN.md`](PLAN.md) has the goals, the design and the order of work.
 

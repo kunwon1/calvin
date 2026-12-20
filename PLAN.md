@@ -95,7 +95,19 @@ The conventional approach will not reach 60%, because it is what Stockfish alrea
 - The first round: 6,000 games by the random network gave 688,058 positions, and training on them took seconds. At 20,000 positions a move, the trained network beat the random one by 99 games to 1.
 - From results alone, the trained network ranks the pieces queen, rook, bishop, knight, pawn. In its own units, taking one off the starting board is worth 105, 89, 47, 43 and 40.
 - The trainer handles about 1.2 million positions a second on this processor, several times the target in 3.3 for the graphics card. With networks this small, generating games is the bottleneck, not training. Proposal: leave the CUDA port until training time is a real problem.
-- The built-in network is still the random one. Replacing it is the business of build step 4, where a network must win an SPRT match first.
+- The built-in network was still the random one. Build step 4 replaced it.
+
+**Build step 4, begun 2026-12-20.**
+
+- Levy runs learning rounds. The first eight gave seven networks that won their matches. They are in `archive/`, because their lessons were spoiled by two faults, found after David noticed an odd draw:
+  - Calvin gave away won games by repetition, because a score remembered from the first time a position came up hid the coming draw. In the match of round 7, about one game in seven was a lead given away.
+  - Calvin could not finish won endgames, and those draws taught Kira that a queen or rook against a bare king is doubtful.
+- Five ways to fix the first were measured over 2,000 games each, at 10,000 positions a move, against the engine as it was. Remembering recurring positions separately gained 11 Elo (± 7) and cut draws by repetition from a lead from 149 to 12. Not remembering any score that rests on a repetition lost 8 (± 7), not trusting the table in the first two moves changed nothing measurable (−6 ± 9), not trusting it at all lost 23 (± 10), and separate memory near the fifty-move limit changed nothing (0 ± 3).
+- Letting results fade by 0.2% for every move still to go gained 42 Elo (± 19) over 1,000 games, from the same training games.
+- Every round now records how its games ended and how often the new network finishes won endgames.
+The ten new rounds gave nine networks that won their matches. The best, kira-9, is built into Calvin.
+- **Retraining has not shown a gain in strength.** At 10,000 positions a move, on the fixed engine, kira-9 scored 51.9% against the old kira-7 over 1,000 games: +13 Elo, ± 19. Both series levelled off at about the same strength, which suggests that something else is the limit: the size of the network (64 hidden numbers) or the number of games in a round (6,000). Not tested yet.
+- Won endgames are finished more often than by the old networks, but not steadily: over the ten rounds, a rook against a bare king was won between 24 and 99 times in 100.
 
 **Major milestone 2 is met, 2026-12-20.** Calvin checkmated David in Cute Chess, with the network from the single round of learning in build step 3. The time control was not recorded.
 
@@ -479,6 +491,7 @@ Decided 2026-12-19, during build step 1:
 Decided 2026-12-20:
 
 32. Test matches start from the published opening set `8moves_v3` (34,700 balanced openings of eight moves, CC0). It is kept in the repository under `openings/`.
+33. After the repetition fault, learning started again from random numbers. Decided by David.
 
 ## 14. Open items
 
@@ -500,6 +513,7 @@ None of these blocks build steps 1 to 4.
    - Commit messages follow the form in `CONTRIBUTING.md`.
    - The fuzz run is our own seeded one, because the usual Rust fuzzer needs a nightly compiler and third-party code.
    - The wording of the additional permission for `kira-cuda` (5.3) waits until that crate exists.
+11. **Finishing won endgames** is better but not solved. If more rounds do not cure it: start some training games from endgames, or build Milton.
 10. **Checks from section 7.5 that wait for the code they check:** thread sanitiser (multi-threaded search, build step 6). Mutation testing needs a tool that is not installed yet.
 
 ## Appendix A. Alternatives considered

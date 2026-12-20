@@ -18,7 +18,7 @@ use kira_net::Network;
 
 use crate::bench::{bench, per_second};
 use crate::command::{Command, GoParameters};
-use crate::first_network;
+use crate::{built_in_network, random_network};
 
 /// The sizes of hash table on offer, in megabytes.
 const HASH: RangeInclusive<usize> = 1..=4096;
@@ -63,7 +63,7 @@ impl<'scope, 'env, W: Write + Send> Engine<'scope, 'env, W> {
             scope,
             output,
             game: Game::new(Position::start()),
-            kira: Arc::new(first_network()),
+            kira: Arc::new(built_in_network()),
             table: Arc::new(table),
             lines: *LINES.start(),
             overhead: Duration::from_millis(DEFAULT_OVERHEAD),
@@ -178,9 +178,9 @@ impl<'scope, 'env, W: Write + Send> Engine<'scope, 'env, W> {
     /// learning started from.
     fn load_network(&mut self, path: &str) -> Result<(), String> {
         let network = if path.is_empty() || path == "<empty>" {
-            first_network()
+            built_in_network()
         } else if path == "<random>" {
-            Network::random(1)
+            random_network()
         } else {
             let bytes = fs::read(path).map_err(|error| format!("{path}: {error}"))?;
             Network::from_bytes(&bytes).map_err(|error| format!("{path}: {error}"))?

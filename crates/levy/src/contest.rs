@@ -115,6 +115,10 @@ pub fn play(contest: &Contest) -> Result<Verdict, LevyError> {
             network.map_or(Path::new(RANDOM), |path| path),
         )?;
     }
+    run_fastchess(contest)
+}
+
+fn run_fastchess(contest: &Contest) -> Result<Verdict, LevyError> {
     // fastchess adds to a record that exists.
     fs::write(&contest.record, "").map_err(LevyError::about(&contest.record))?;
     let folder = contest.record.parent().unwrap_or(Path::new("."));
@@ -240,6 +244,24 @@ mod tests {
             }),
             Err(LevyError::Network(_))
         ));
+    }
+
+    #[test]
+    fn a_runner_that_fails_or_is_missing_is_an_error() {
+        let run = |runner: &str| {
+            let record = format!("levy-{runner}-{}.pgn", std::process::id());
+            let contest = Contest {
+                runner: runner.into(),
+                record: std::env::temp_dir().join(record),
+                ..contest()
+            };
+            let error = run_fastchess(&contest).unwrap_err();
+            fs::remove_file(&contest.record).unwrap();
+            error
+        };
+        assert!(matches!(run("git"), LevyError::Runner(_)));
+        let missing = run("no-such-runner");
+        assert!(missing.to_string().starts_with("no-such-runner"));
     }
 
     #[test]
