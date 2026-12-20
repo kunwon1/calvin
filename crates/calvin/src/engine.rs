@@ -174,10 +174,13 @@ impl<'scope, 'env, W: Write + Send> Engine<'scope, 'env, W> {
     }
 
     /// Plays with the network in a file from now on, or with the built-in one
-    /// if no file is named.
+    /// if no file is named. `<random>` means the one of random numbers that
+    /// learning started from.
     fn load_network(&mut self, path: &str) -> Result<(), String> {
         let network = if path.is_empty() || path == "<empty>" {
             first_network()
+        } else if path == "<random>" {
+            Network::random(1)
         } else {
             let bytes = fs::read(path).map_err(|error| format!("{path}: {error}"))?;
             Network::from_bytes(&bytes).map_err(|error| format!("{path}: {error}"))?

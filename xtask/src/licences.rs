@@ -45,7 +45,8 @@ fn is_covered(reuse: &str, file: &str) -> bool {
     file == "LICENSE"
         || file.starts_with("LICENSES/")
         || reuse.contains(&format!("\"{file}\""))
-        || (extension == "md" && reuse.contains("\"**.md\""))
+        || (!extension.is_empty() && reuse.contains(&format!("\"**.{extension}\"")))
+        || (file.starts_with("results/") && reuse.contains("\"results/**\""))
 }
 
 #[cfg(test)]
@@ -66,6 +67,8 @@ mod tests {
         let reuse = "path = [\"Cargo.lock\", \"**.md\", \"a.rs\"]";
         assert!(is_covered(reuse, "Cargo.lock"));
         assert!(is_covered(reuse, "docs/a.md"));
+        assert!(!is_covered(reuse, "networks/a.kira"));
+        assert!(!is_covered(reuse, "results/a.txt"));
         assert!(is_covered(reuse, "LICENSE"));
         assert!(!is_covered(reuse, "a.rs"));
         assert!(!is_covered(reuse, "Cargo.toml"));

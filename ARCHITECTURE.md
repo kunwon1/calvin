@@ -10,6 +10,7 @@ This describes the code as it is. [`PLAN.md`](PLAN.md) section 3 describes where
 | `calvin` | The engine program: talks to chess programs and puts the parts together | All of the above |
 | `kira-datagen` | Plays Calvin against itself and writes down positions and results | `calvin-core`, `calvin-search`, `kira-net` |
 | `kira-train` | Finds the weights that best predict the results | `calvin-core`, `kira-datagen`, `kira-net` |
+| `levy` | Runs matches between networks and whole learning rounds; not part of the engine | `kira-datagen`, `kira-net`, `kira-train` |
 | `xtask` | Project automation; not part of the engine | `calvin`, `calvin-core` |
 
 There are no third-party crates.
@@ -66,6 +67,12 @@ Each search has its own thread, so the engine can answer `isready` and obey `sto
 Bad input never stops the engine. It is reported as an `info string` line and leaves the state unchanged.
 
 `bench` searches fixed positions, taken from our own random games, to a fixed depth. The number of positions it looks at is the engine's fingerprint: see `CONTRIBUTING.md`.
+
+## levy
+
+- **`run_round`** is one round of learning: the best network so far plays games against itself, a new one is trained on them and on the last few rounds' games, and the two play a match. Only a new network that wins the match is kept.
+- **`play`** hands the match to fastchess, which plays the games and decides. Levy only reads the decision. A single crash, illegal move or loss on time spoils the match.
+- **`networks/`** holds every network that won its place. **`results/`** holds a text file for every round, kept or not, with everything needed to repeat it.
 
 ## How it is tested
 

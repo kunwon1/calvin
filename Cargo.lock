@@ -50,6 +50,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "levy"
+version = "0.1.0"
+dependencies = [
+ "kira-datagen",
+ "kira-net",
+ "kira-train",
+]
+
+[[package]]
 name = "xtask"
 version = "0.1.0"
 dependencies = [

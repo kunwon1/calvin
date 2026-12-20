@@ -97,6 +97,8 @@ The conventional approach will not reach 60%, because it is what Stockfish alrea
 - The trainer handles about 1.2 million positions a second on this processor, several times the target in 3.3 for the graphics card. With networks this small, generating games is the bottleneck, not training. Proposal: leave the CUDA port until training time is a real problem.
 - The built-in network is still the random one. Replacing it is the business of build step 4, where a network must win an SPRT match first.
 
+**Major milestone 2 is met, 2026-12-20.** Calvin checkmated David in Cute Chess, with the network from the single round of learning in build step 3. The time control was not recorded.
+
 ## 3. Architecture
 
 ### 3.1 Calvin: the engine
@@ -474,11 +476,14 @@ Decided 2026-12-19, during build step 1:
 30. Commits to this repository use David's private GitHub email address, set in the repository's own git configuration.
 31. Windows builds use Microsoft's compiler tools (the Visual Studio Build Tools), which the CUDA toolkit will need later anyway.
 
+Decided 2026-12-20:
+
+32. Test matches start from the published opening set `8moves_v3` (34,700 balanced openings of eight moves, CC0). It is kept in the repository under `openings/`.
+
 ## 14. Open items
 
 None of these blocks build steps 1 to 4.
 
-2. **Which standard opening set** Levy uses, and its redistribution terms: settle when Levy is built.
 3. **How far trust's precedence reaches** (section 9): the working reading is harness-side only; confirm with David if a case arises that touches the engine or training.
 4. **Coverage floors:** revisit once real code exists.
 5. **Overflow checks in shipped builds:** revisit with a measurement.
