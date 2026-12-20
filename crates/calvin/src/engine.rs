@@ -4,6 +4,7 @@
 //! What the engine does with each command.
 
 use std::fmt::Write as _;
+use std::fs;
 use std::io::{self, Write};
 use std::ops::{ControlFlow, RangeInclusive};
 use std::panic;
@@ -13,10 +14,11 @@ use std::time::Duration;
 
 use calvin_core::{MoveText, Position};
 use calvin_search::{Game, Report, Score, Search, StopSignal, TranspositionTable};
+use kira_net::Network;
 
-use crate::Kira;
 use crate::bench::{bench, per_second};
 use crate::command::{Command, GoParameters};
+use crate::first_network;
 
 /// The sizes of hash table on offer, in megabytes.
 const HASH: RangeInclusive<usize> = 1..=4096;
@@ -33,9 +35,9 @@ const DEFAULT_OVERHEAD: u64 = 10;
 /// thread of their own, so that `stop` and `isready` get through meanwhile.
 pub(crate) struct Engine<'scope, 'env, W> {
     scope: &'scope Scope<'scope, 'env>,
-    kira: &'env Kira,
     output: &'env Mutex<W>,
     game: Game,
+    kira: Arc<Network>,
     table: Arc<TranspositionTable>,
     lines: usize,
     overhead: Duration,
@@ -54,15 +56,14 @@ impl<'scope, 'env, W: Write + Send> Engine<'scope, 'env, W> {
     /// An engine at the start of a game.
     pub(crate) fn new(
         scope: &'scope Scope<'scope, 'env>,
-        kira: &'env Kira,
         output: &'env Mutex<W>,
     ) -> io::Result<Self> {
         let table = TranspositionTable::new(DEFAULT_HASH).map_err(io::Error::other)?;
         Ok(Self {
             scope,
-            kira,
             output,
             game: Game::new(Position::start()),
+            kira: Arc::new(first_network()),
             table: Arc::new(table),
             lines: *LINES.start(),
             overhead: Duration::from_millis(DEFAULT_OVERHEAD),
@@ -165,10 +166,26 @@ impl<'scope, 'env, W: Write + Send> Engine<'scope, 'env, W> {
                 }
                 None => Some(refused()),
             },
+            "evalfile" => self.load_network(value).err(),
             "threads" => (value != "1").then(refused),
             _ => Some(format!("no option named {name}")),
         };
         problem.map_or(Ok(()), |problem| self.complain(&problem))
+    }
+
+    /// Plays with the network in a file from now on, or with the built-in one
+    /// if no file is named.
+    fn load_network(&mut self, path: &str) -> Result<(), String> {
+        let network = if path.is_empty() || path == "<empty>" {
+            first_network()
+        } else {
+            let bytes = fs::read(path).map_err(|error| format!("{path}: {error}"))?;
+            Network::from_bytes(&bytes).map_err(|error| format!("{path}: {error}"))?
+        };
+        self.kira = Arc::new(network);
+        // What the table remembers are the old network's opinions.
+        self.table.clear();
+        Ok(())
     }
 
     /// Moves to a new position, or stays put if any of the moves is illegal.
@@ -190,11 +207,11 @@ impl<'scope, 'env, W: Write + Send> Engine<'scope, 'env, W> {
         let limits = parameters.limits(side, self.overhead, self.lines);
         let infinite = parameters.is_infinite();
         let stop = Arc::new(StopSignal::default());
-        let (kira, output) = (self.kira, self.output);
+        let (kira, output) = (self.kira.clone(), self.output);
         let (game, table, signal) = (self.game.clone(), self.table.clone(), stop.clone());
         let thread = self.scope.spawn(move || {
             let mut result = Ok(());
-            let search = Search::new(kira, &table, &signal);
+            let search = Search::new(&*kira, &table, &signal);
             let outcome = search.run(&game, &limits, |report| {
                 if result.is_ok() {
                     result = say(output, &describe(report));
@@ -234,6 +251,7 @@ option name Hash type spin default {DEFAULT_HASH} min {} max {}
 option name Threads type spin default 1 min 1 max 1
 option name MultiPV type spin default {} min {} max {}
 option name Move Overhead type spin default {DEFAULT_OVERHEAD} min {} max {}
+option name EvalFile type string default <empty>
 uciok",
         env!("CARGO_PKG_VERSION"),
         env!("CARGO_PKG_AUTHORS"),
@@ -420,6 +438,27 @@ mod tests {
             "ucinewgame",
         ]);
         assert_eq!(quiet, "");
+    }
+
+    #[test]
+    fn plays_with_the_network_it_is_given() {
+        let path = std::env::temp_dir().join(format!("calvin-{}.kira", std::process::id()));
+        fs::write(&path, Network::random(77).to_bytes()).unwrap();
+        let load = format!("setoption name EvalFile value {}", path.display());
+        let given = answers(&[&load, "go nodes 3000"]);
+        let scores = |text: &str| -> Vec<String> {
+            let words = text.split(' ').map(str::to_string);
+            words.skip_while(|word| word != "score").take(3).collect()
+        };
+        assert_ne!(scores(&given), scores(&answers(&["go nodes 3000"])));
+        // An empty name goes back to the network it began with.
+        let back = answers(&[&load, "setoption name EvalFile value", "go nodes 3000"]);
+        assert_eq!(scores(&back), scores(&answers(&["go nodes 3000"])));
+
+        fs::write(&path, "rubbish").unwrap();
+        assert!(answers(&[&load]).contains("not a Kira network"));
+        fs::remove_file(&path).unwrap();
+        assert!(answers(&[&load]).starts_with("info string error: "));
     }
 
     #[test]

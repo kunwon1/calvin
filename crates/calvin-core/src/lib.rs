@@ -42,7 +42,7 @@ pub use fen::FenError;
 pub use moves::{Move, MoveKind, MoveList, MoveText, ParseMoveError};
 pub use perft::perft;
 pub use piece::{Colour, Piece, PieceKind, PromotionPiece};
-pub use position::{Position, Undo};
+pub use position::{Change, Position, Undo};
 pub use rng::Rng;
 pub use square::{File, ParseSquareError, Rank, Square};
 pub use zobrist::Key;

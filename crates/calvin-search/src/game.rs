@@ -41,6 +41,13 @@ impl Game {
         self.keys.pop();
     }
 
+    /// Whether the rules make this a draw, though there may be legal moves:
+    /// by repetition, the fifty-move rule or insufficient material.
+    #[must_use]
+    pub fn is_drawn(&self) -> bool {
+        self.is_draw(0)
+    }
+
     /// Whether the position counts as a draw `ply` moves into a search.
     ///
     /// The rules ask for three occurrences. Inside a search, two are enough:
@@ -95,7 +102,7 @@ mod tests {
         assert!(game.is_draw(4));
         assert!(!game.is_draw(3));
         play(&mut game, "g1f3 g8f6 f3g1 f6g8");
-        assert!(game.is_draw(0));
+        assert!(game.is_drawn());
     }
 
     #[test]

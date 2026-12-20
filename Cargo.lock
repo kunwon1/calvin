@@ -23,10 +23,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "kira-datagen"
+version = "0.1.0"
+dependencies = [
+ "calvin-core",
+ "calvin-search",
+ "kira-net",
+]
+
+[[package]]
 name = "kira-net"
 version = "0.1.0"
 dependencies = [
  "calvin-core",
+ "calvin-search",
+]
+
+[[package]]
+name = "kira-train"
+version = "0.1.0"
+dependencies = [
+ "calvin-core",
+ "calvin-search",
+ "kira-datagen",
+ "kira-net",
 ]
 
 [[package]]

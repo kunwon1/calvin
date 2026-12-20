@@ -6,8 +6,10 @@ This describes the code as it is. [`PLAN.md`](PLAN.md) section 3 describes where
 |---|---|---|
 | `calvin-core` | The rules of chess | Nothing |
 | `calvin-search` | Looking ahead: search, transposition table, time management | `calvin-core` |
-| `kira-net` | Kira, the evaluation network | `calvin-core` |
+| `kira-net` | Kira, the evaluation network, and its files | `calvin-core`, `calvin-search` |
 | `calvin` | The engine program: talks to chess programs and puts the parts together | All of the above |
+| `kira-datagen` | Plays Calvin against itself and writes down positions and results | `calvin-core`, `calvin-search`, `kira-net` |
+| `kira-train` | Finds the weights that best predict the results | `calvin-core`, `kira-datagen`, `kira-net` |
 | `xtask` | Project automation; not part of the engine | `calvin`, `calvin-core` |
 
 There are no third-party crates.
@@ -24,7 +26,7 @@ There are no third-party crates.
 ## calvin-search
 
 - **`Search::run`** searches one move deep, then two, and so on until a limit is reached, so there is always an answer ready. Each round is an alpha-beta search.
-- **`Evaluator`** is the plug for an evaluation: one method that gives a number for a position. The search does not depend on Kira.
+- **`Evaluator`** is the plug for an evaluation. It can keep notes on each position, so that after a move it only works out what changed. The search does not depend on Kira.
 - **At the end of the depth, exchanges are played out.** The first capture may be any; after it, only captures on the square where the last move landed. The usual way to keep this step small is to skip captures that lose material, which takes piece values, and Calvin has none until it learns them.
 - **Moves are ordered** by one rule: the move remembered from an earlier search first, then captures and promotions, then the rest. Order affects speed, not results.
 - **`TranspositionTable`** remembers searched positions. Its entries are pairs of atomic integers, and a pair whose halves come from different writes does not match any position, so threads can share it without locks or `unsafe`.
@@ -35,7 +37,25 @@ The search is deterministic: without a time limit, the same position, limits and
 
 ## kira-net
 
-A network with two views of the board, one from each player's side, 32 numbers in its hidden layer for each view, and one output. All arithmetic is on integers. For now its weights are random numbers from a fixed seed, and it works out every position from scratch.
+A network with two views of the board, one from each player's side, 64 numbers in its hidden layer for each view, and one output. All arithmetic is on integers.
+
+- **`Network::look`** works out both views from nothing; **`Network::follow`** updates them for a move, which changes at most four inputs; **`Network::judge`** turns them into an evaluation.
+- **Weights are limited in size**, and a network that exceeds the limits is refused. That is why the sums cannot overflow, and why they can leave out the overflow check that would keep the compiler from using vector instructions. `cargo xtask vectorised` checks that it does use them.
+- **A network file** holds a version, the size of the hidden layer and the weights.
+
+Until a trained network has earned its place, the built-in one is random numbers from a fixed seed.
+
+## kira-datagen
+
+- **A game** starts with eight or nine random moves, then Calvin plays both sides with a fixed number of positions for each move. The rules decide who won.
+- **A record** is 32 bytes: the position, what the search thought of it and how the game ended for the player to move. Positions in check, or where the best move captures or promotes, are left out, because the board alone does not show how those stand.
+- **A job** is a network, a seed and some numbers. The same job gives the same file on any machine with any number of threads.
+
+## kira-train
+
+- **`Model`** is the network in floating point. `Model::add_gradient` works out how the error changes with every weight. Its test nudges the weights one at a time and measures what happens.
+- **`train`** goes through the positions in random order in batches, moves the weights with the Adam method, and keeps the network from the epoch that did best on games kept aside.
+- **`export`** rounds the weights to the integers `kira-net` uses. The program reports how much that changes evaluations.
 
 ## calvin
 
@@ -54,5 +74,8 @@ Bad input never stops the engine. It is reported as an `info string` line and le
 - **Random games** check that taking back a move restores the position exactly and that text forms survive a round trip.
 - **A search without shortcuts** in `calvin-search/tests/minimax.rs` tries every move, and alpha-beta must give exactly the same score.
 - **Forced checkmates** from our own random positions, confirmed by a separate solver, must be found in exactly the right number of moves with an evaluation that wants to lose.
+- **Updated views** must equal views worked out from nothing after every move of random games.
+- **Gradients** must match the measured change in the error.
+- **A miniature round of learning** goes from games to a network that plays.
 - **A fuzz run** feeds damaged positions and commands to the parsers.
 - **Games against the previous build** under an independent referee catch crashes, illegal moves and lost time.

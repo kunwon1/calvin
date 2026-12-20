@@ -8,7 +8,7 @@ We do not call this a clean-room implementation. The AI model was trained on pub
 
 ## Where it stands
 
-Calvin knows the rules, looks ahead and manages its clock. **It has not learned anything yet:** its evaluation is a network of random numbers, so it finds checkmates that are within its reach and otherwise plays without a purpose. The generator of self-play games and the trainer come next. The learning described above is the design, not something that exists today.
+Calvin knows the rules, looks ahead and manages its clock. **It still plays with a network of random numbers,** so it finds checkmates that are within its reach and otherwise plays without a purpose. The generator of self-play games and the trainer exist and work. Repeating that loop until the network is worth playing with is the next step.
 
 [`PLAN.md`](PLAN.md) has the goals, the design and the order of work.
 
@@ -30,8 +30,20 @@ Add `target/release/calvin` (`calvin.exe` on Windows) to your chess program as a
 | `Threads` | Always 1 for now. |
 | `MultiPV` | How many of the best lines to show. |
 | `Move Overhead` | Time to allow for delivering a move, in milliseconds. |
+| `EvalFile` | A network to play with instead of the built-in one. |
 
 `calvin bench` searches a fixed set of positions and prints how many it looked at and how fast.
+
+## Teaching it
+
+One round of learning is to play games and train on them:
+
+```
+cargo run --release -p kira-datagen -- out=round1.data games=6000 seed=1
+cargo run --release -p kira-train -- data=round1.data out=round1.kira
+```
+
+Then set the option `EvalFile` to `round1.kira`. For the next round, give the generator `network=round1.kira`. The same seeds give the same data on any machine, and the same network on the same machine.
 
 ## Working on it
 

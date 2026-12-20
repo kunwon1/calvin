@@ -1,6 +1,6 @@
 # Calvin — project plan
 
-*Consolidated 2026-12-19 from the planning conversation of the same day. Status: build steps 1 and 2 are written; see section 2.4. The repository is public on GitHub.*
+*Consolidated 2026-12-19 from the planning conversation of the same day. Status: build steps 1 to 3 are written; see section 2.4. The repository is public on GitHub.*
 
 ## 1. Summary
 
@@ -88,6 +88,14 @@ The conventional approach will not reach 60%, because it is what Stockfish alrea
 - 100 games against itself under fastchess at 8 seconds plus 0.08 per move: no illegal moves, crashes or losses on time. Against the random mover of build step 1, at 2 seconds plus 0.02: 40 wins in 40 games, all by checkmate. That shows the search works, not how strong it is.
 - At 2 seconds plus 0.02, with five games at once on this PC, about 1 game in 100 is still lost on time (2 in the last 200, none in the 100 before). Single moves then arrive up to 0.2 seconds late. On a quiet machine Calvin was never more than about 9 milliseconds late, so the likely cause is the busy PC.
 - A finding: without piece values, following every capture at the leaves takes millions of positions when many pieces face each other. Calvin follows only recaptures after the first capture. Learned piece values (section 4, build step 5) may allow something better.
+
+**Build step 3, 2026-12-20: written and checked on David's machine. One full loop has run.**
+
+- Kira is updated move by move, networks are files, and Calvin loads one through the option `EvalFile`.
+- The first round: 6,000 games by the random network gave 688,058 positions, and training on them took seconds. At 20,000 positions a move, the trained network beat the random one by 99 games to 1.
+- From results alone, the trained network ranks the pieces queen, rook, bishop, knight, pawn. In its own units, taking one off the starting board is worth 105, 89, 47, 43 and 40.
+- The trainer handles about 1.2 million positions a second on this processor, several times the target in 3.3 for the graphics card. With networks this small, generating games is the bottleneck, not training. Proposal: leave the CUDA port until training time is a real problem.
+- The built-in network is still the random one. Replacing it is the business of build step 4, where a network must win an SPRT match first.
 
 ## 3. Architecture
 
@@ -487,7 +495,7 @@ None of these blocks build steps 1 to 4.
    - Commit messages follow the form in `CONTRIBUTING.md`.
    - The fuzz run is our own seeded one, because the usual Rust fuzzer needs a nightly compiler and third-party code.
    - The wording of the additional permission for `kira-cuda` (5.3) waits until that crate exists.
-10. **Checks from section 7.5 that wait for the code they check:** thread sanitiser (multi-threaded search, build step 6) and the vectorisation check (build step 3). Mutation testing needs a tool that is not installed yet.
+10. **Checks from section 7.5 that wait for the code they check:** thread sanitiser (multi-threaded search, build step 6). Mutation testing needs a tool that is not installed yet.
 
 ## Appendix A. Alternatives considered
 

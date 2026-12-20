@@ -18,6 +18,7 @@ mod perft;
 mod self_play;
 mod shell;
 mod source;
+mod vectorised;
 
 use std::fmt;
 use std::io::{self, Write};
@@ -39,6 +40,7 @@ checks
                   (--update records an improvement)
   perft           all published move counts, in a release build
   fuzz [ROUNDS]   the parsers survive damaged input
+  vectorised      Kira's busiest loops use vector instructions
   bench           the engine's fingerprint is the one last declared
   self-play [N [PROGRAM]]
                   N games under fastchess without a fault, against another
@@ -128,6 +130,7 @@ fn run(arguments: &[&str]) -> TaskResult {
         ["perft-here"] => perft::check(),
         ["fuzz"] => fuzz::check(20_000),
         ["fuzz", rounds] => fuzz::check(number(rounds)?),
+        ["vectorised"] => vectorised::check(),
         ["bench"] => fingerprint::check(),
         ["self-play"] => self_play::check(100, None),
         ["self-play", games] => self_play::check(number(games)?, None),
@@ -143,6 +146,7 @@ fn run(arguments: &[&str]) -> TaskResult {
             "coverage",
             "perft",
             "fuzz",
+            "vectorised",
             "bench",
         ]),
         ["install-hooks"] => git(&["config", "core.hooksPath", ".githooks"]),

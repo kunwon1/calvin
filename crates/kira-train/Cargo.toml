@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 David Moore
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "kira-train"
+description = "Trains Kira on the processor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+calvin-core.workspace = true
+kira-datagen.workspace = true
+kira-net.workspace = true
+
+[dev-dependencies]
+calvin-search.workspace = true
+
+[lints]
+workspace = true

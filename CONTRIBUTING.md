@@ -18,7 +18,7 @@ Every check is a `cargo xtask` task. The hooks and CI run the same tasks, so a c
 |---|---|
 | Before a commit | Format, licence headers, deviation register, lint, tests for the crates you changed |
 | Commit message | Its form, and the engine's fingerprint if the commit touches the engine |
-| Before a push | `cargo xtask ci`: all of the above, plus every test, documentation, dependencies, coverage, the full move-count suite, the fuzz run and the fingerprint |
+| Before a push | `cargo xtask ci`: all of the above, plus every test, documentation, dependencies, coverage, the full move-count suite, the fuzz run, the vector instructions and the fingerprint |
 
 `cargo xtask self-play` plays games under [fastchess](https://github.com/Disservin/fastchess) and fails if any ends in a crash, an illegal move or lost time. Name another build of the engine to play against that instead of itself. It needs fastchess on the `PATH` or named by the `FASTCHESS` variable.
 

@@ -97,6 +97,7 @@ jobs:
           cargo +nightly-2026-12-01 miri test --locked
           --package calvin-core --package kira-net --lib --
           --skip random --skip lookups_match --skip lines_between --skip computed_now
+          --skip changes_describe --skip following_moves
       # The table and the stop signal are what threads share.
       - run: >-
           cargo +nightly-2026-12-01 miri test --locked --package calvin-search --lib --

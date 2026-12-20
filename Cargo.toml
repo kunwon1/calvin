@@ -16,6 +16,7 @@ publish = false
 [workspace.dependencies]
 calvin-core = { path = "crates/calvin-core" }
 calvin-search = { path = "crates/calvin-search" }
+kira-datagen = { path = "crates/kira-datagen" }
 kira-net = { path = "crates/kira-net" }
 
 # The single lint table for every crate. Exceptions follow PLAN.md section 6.1.

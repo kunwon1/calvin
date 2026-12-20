@@ -11,7 +11,7 @@
 use std::mem;
 use std::time::{Duration, Instant};
 
-use calvin_core::{Move, MoveKind, MoveList, Position, Square};
+use calvin_core::{Move, MoveKind, MoveList, Position, Square, Undo};
 
 use crate::game::Game;
 use crate::limits::Limits;
@@ -26,13 +26,32 @@ const MAX_DEPTH: u8 = 100;
 const NODES_PER_GLANCE: u64 = 1024;
 
 /// Something that has an opinion on how good a position is.
+///
+/// It may keep notes on a position, so that after a move it only has to work
+/// out what changed. One that has no use for notes can be a plain function.
 pub trait Evaluator {
-    /// How good the position is for the player to move. Higher is better.
-    fn evaluate(&self, position: &Position) -> i32;
+    /// The notes on one position.
+    type State;
+
+    /// The notes on a position, worked out from nothing.
+    fn start(&self, position: &Position) -> Self::State;
+
+    /// The notes after a move, given those before it. `position` is the one
+    /// the move is about to be played in.
+    fn play(&self, state: &Self::State, position: &Position, mv: Move) -> Self::State;
+
+    /// How good a position is for the player to move. Higher is better.
+    fn evaluate(&self, state: &Self::State, position: &Position) -> i32;
 }
 
 impl<F: Fn(&Position) -> i32> Evaluator for F {
-    fn evaluate(&self, position: &Position) -> i32 {
+    type State = ();
+
+    fn start(&self, _: &Position) {}
+
+    fn play(&self, (): &(), _: &Position, _: Move) {}
+
+    fn evaluate(&self, (): &(), position: &Position) -> i32 {
         self(position)
     }
 }
@@ -119,6 +138,7 @@ impl<'a, E: Evaluator> Search<'a, E> {
             limits,
             start: Instant::now(),
             game: game.clone(),
+            state: self.evaluator.start(game.position()),
             nodes: 0,
             lines: vec![Vec::new(); usize::from(MAX_PLY) + 1],
         };
@@ -152,11 +172,13 @@ impl<'a, E: Evaluator> Search<'a, E> {
 /// The state of a running search.
 ///
 /// Methods that search return `None` if they were interrupted.
-struct Worker<'a, E> {
+struct Worker<'a, E: Evaluator> {
     search: &'a Search<'a, E>,
     limits: &'a Limits,
     start: Instant,
     game: Game,
+    /// The evaluator's notes on the current position.
+    state: E::State,
     nodes: u64,
     /// For each ply, the best moves found from there on.
     lines: Vec<Vec<Move>>,
@@ -234,10 +256,22 @@ impl<E: Evaluator> Worker<'_, E> {
         alpha: Score,
         beta: Score,
     ) -> Option<Score> {
-        let undo = self.game.play(mv);
+        let before = self.play(mv);
         let reply = self.node(depth, ply + 1, -beta, -alpha);
-        self.game.take_back(mv, undo);
+        self.take_back(mv, before);
         reply.map(|score| -score)
+    }
+
+    /// Plays a move. Returns what is needed to take it back.
+    fn play(&mut self, mv: Move) -> (Undo, E::State) {
+        let evaluator = self.search.evaluator;
+        let state = evaluator.play(&self.state, self.game.position(), mv);
+        (self.game.play(mv), mem::replace(&mut self.state, state))
+    }
+
+    fn take_back(&mut self, mv: Move, (undo, state): (Undo, E::State)) {
+        self.game.take_back(mv, undo);
+        self.state = state;
     }
 
     /// The score of the current position.
@@ -332,7 +366,7 @@ impl<E: Evaluator> Worker<'_, E> {
             return Some(self.score_without_moves(ply));
         }
         let in_check = position.in_check();
-        let evaluation = Score::evaluation(self.search.evaluator.evaluate(position));
+        let evaluation = Score::evaluation(self.search.evaluator.evaluate(&self.state, position));
         if ply >= MAX_PLY {
             return Some(evaluation);
         }
@@ -350,9 +384,9 @@ impl<E: Evaluator> Worker<'_, E> {
             in_check || is_forcing(*mv) && in_exchange
         };
         for mv in in_order(&moves, 0).filter(is_tried) {
-            let undo = self.game.play(mv);
+            let before = self.play(mv);
             let reply = self.settle(ply + 1, -beta, -alpha, Some(mv.to()));
-            self.game.take_back(mv, undo);
+            self.take_back(mv, before);
             let score = -reply?;
             best = best.max(score);
             if score >= beta {

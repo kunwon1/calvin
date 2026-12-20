@@ -17,8 +17,6 @@ use std::ops::ControlFlow;
 use std::sync::Mutex;
 use std::thread;
 
-use calvin_core::Position;
-use calvin_search::Evaluator;
 use kira_net::Network;
 
 use engine::Engine;
@@ -26,20 +24,9 @@ use engine::Engine;
 /// The seed of the network Calvin plays with until there is a trained one.
 const NETWORK_SEED: u64 = 1;
 
-/// Kira, in the form the search can use.
-#[derive(Debug)]
-struct Kira(Network);
-
-impl Kira {
-    fn new() -> Self {
-        Self(Network::random(NETWORK_SEED))
-    }
-}
-
-impl Evaluator for Kira {
-    fn evaluate(&self, position: &Position) -> i32 {
-        self.0.evaluate(position)
-    }
+/// The network Calvin plays with unless told otherwise.
+fn first_network() -> Network {
+    Network::random(NETWORK_SEED)
 }
 
 /// Runs the engine until the input ends or says `quit`.
@@ -59,10 +46,9 @@ impl Evaluator for Kira {
 /// in the input itself is an error: what makes no sense is reported to the
 /// chess program and otherwise ignored.
 pub fn run(mut input: impl BufRead, output: impl Write + Send) -> io::Result<()> {
-    let kira = Kira::new();
     let output = Mutex::new(output);
     thread::scope(|scope| {
-        let mut engine = Engine::new(scope, &kira, &output)?;
+        let mut engine = Engine::new(scope, &output)?;
         let mut line = Vec::new();
         loop {
             line.clear();

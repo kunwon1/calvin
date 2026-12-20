@@ -32,6 +32,17 @@ pub struct Position {
     pub(crate) key: Key,
 }
 
+/// A piece that appears on a square, or disappears from it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Change {
+    /// The piece.
+    pub piece: Piece,
+    /// The square.
+    pub square: Square,
+    /// Whether the piece appears. Otherwise it disappears.
+    pub appears: bool,
+}
+
 /// What [`Position::unmake`] needs to take a move back.
 #[derive(Clone, Copy, Debug)]
 pub struct Undo {
@@ -205,6 +216,41 @@ impl Position {
             .iter()
             .copied()
             .find(|mv| mv.text() == text)
+    }
+
+    /// What a legal move would change on the board. At most four things.
+    pub fn changes(&self, mv: Move) -> impl Iterator<Item = Change> + use<> {
+        let us = self.side;
+        let (from, to) = (mv.from(), mv.to());
+        let appears = |kind, square| Change {
+            piece: Piece { colour: us, kind },
+            square,
+            appears: true,
+        };
+        let disappears = |square| {
+            self.piece_on(square).map(|piece| Change {
+                piece,
+                square,
+                appears: false,
+            })
+        };
+        let kind = match mv.kind() {
+            MoveKind::Promotion(promotion) => Some(promotion.kind()),
+            _ => self.piece_on(from).map(|piece| piece.kind),
+        };
+        let (other, rook) = match mv.kind() {
+            MoveKind::EnPassant => (disappears(from.with_file_of(to)), None),
+            MoveKind::Castle(side) => {
+                let path = side.path(us);
+                let arrival = appears(PieceKind::Rook, path.king_over);
+                (disappears(path.rook_from), Some(arrival))
+            }
+            _ => (disappears(to), None),
+        };
+        let arrival = kind.map(|kind| appears(kind, to));
+        [disappears(from), other, arrival, rook]
+            .into_iter()
+            .flatten()
     }
 
     /// Plays a move.
@@ -439,6 +485,32 @@ mod tests {
             while let Some((before, mv, undo)) = history.pop() {
                 position.unmake(mv, undo);
                 assert_eq!(position, before);
+            }
+        }
+    }
+
+    #[test]
+    fn changes_describe_the_move() {
+        let mut rng = Rng::new(13);
+        for _ in 0..60 {
+            let mut position = Position::start();
+            for _ in 0..200 {
+                let moves = position.legal_moves();
+                let Some(&mv) = rng.choose(&moves) else {
+                    break;
+                };
+                let mut board = position.board;
+                for change in position.changes(mv) {
+                    let before = if change.appears {
+                        None
+                    } else {
+                        Some(change.piece)
+                    };
+                    assert_eq!(board[change.square as usize], before, "{mv} in {position}");
+                    board[change.square as usize] = change.appears.then_some(change.piece);
+                }
+                position.make(mv);
+                assert_eq!(board, position.board, "{mv} to {position}");
             }
         }
     }
