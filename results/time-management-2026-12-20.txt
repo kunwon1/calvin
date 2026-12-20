@@ -1,0 +1,24 @@
+Time management fix, 2026-12-20. Matches under fastchess v1.8.3-alpha on David's PC
+(i5-9500, Windows 10), five games at once, Hash 16, kira-9 built into both sides,
+openings 8moves_v3.pgn in random order (seed 11), colours swapped, 200 pairs each.
+"old" is commit 8c891b1; "new" is the working tree with the fix; "nogrowth" is the
+fix without the rule that a depth is started only if it is expected to finish.
+
+new vs old, 6+0
+Elo: 32.23 +/- 27.54, nElo: 40.16 +/- 34.05
+Games: 400, Wins: 177, Losses: 140, Draws: 83, Points: 218.5 (54.62 %)
+Ptnml(0-2): [19, 24, 90, 35, 32]
+Losses on time: old 4, new 0
+
+new vs old, 4+0.04
+Elo: 26.11 +/- 30.00, nElo: 29.82 +/- 34.05
+Games: 400, Wins: 180, Losses: 150, Draws: 70, Points: 215.0 (53.75 %)
+Losses on time: old 3, new 0
+
+new vs nogrowth, 6+0
+Elo: 136.97 +/- 33.50, nElo: 154.76 +/- 34.05
+Games: 400, Wins: 242, Losses: 92, Draws: 66, Points: 275.0 (68.75 %)
+Ptnml(0-2): [12, 14, 59, 42, 73]
+Losses on time: nogrowth 51, new 0
+
+Least time new had left in any 6+0 game: 0.019 s, after 185 moves.

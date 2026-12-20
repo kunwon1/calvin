@@ -109,6 +109,14 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - **Retraining has not shown a gain in strength.** At 10,000 positions a move, on the fixed engine, kira-9 scored 51.9% against the old kira-7 over 1,000 games: +13 Elo, ± 19. Both series levelled off at about the same strength, which suggests that something else is the limit: the size of the network (64 hidden numbers) or the number of games in a round (6,000). Not tested yet.
 - Won endgames are finished more often than by the old networks, but not steadily: over the ten rounds, a rook against a bare king was won between 24 and 99 times in 100.
 
+**Time management fixed, 2026-12-20,** after David saw White take 37 seconds over its first move in a five-minute game, and later lose a won game by playing without looking once its time ran low.
+- Three faults: Calvin started depths it could not finish, threw away an unfinished depth entirely (74% of the thinking in a five-minute game), and with 10 milliseconds or less left played the first legal move unsearched.
+- The fix: an unfinished depth's best move counts; a depth is started only if it is expected to finish, at five times the last; one move may use at most twice its share (was four times), so a five-minute game's first move takes at most 20 seconds; and one depth is always searched.
+- New against old, 400 games each, kira-9 on both sides: at 6 seconds a game, +32 Elo ± 28; at 4 seconds plus 0.04 a move, +26 ± 30. The old version lost 7 games on time, the new one none.
+- Without the rule about starting depths, the new version scored 31% against the full fix over 400 games, 51 of its losses on time: the rule matters mostly for keeping time on the clock.
+- Searches limited by positions, as in training and network matches, also keep an unfinished depth's move now, so future rounds play slightly differently from past ones. Searches to a fixed depth, and so the `bench` fingerprint, are unchanged. A fixed time per move is now used in full.
+- Fast games only; the gain at five minutes is not measured. Results in `results/time-management-2026-12-20.txt`.
+
 **Major milestone 2 is met, 2026-12-20.** Calvin checkmated David in Cute Chess, with the network from the single round of learning in build step 3. The time control was not recorded.
 
 ## 3. Architecture
@@ -515,6 +523,29 @@ None of these blocks build steps 1 to 4.
    - The wording of the additional permission for `kira-cuda` (5.3) waits until that crate exists.
 11. **Finishing won endgames** is better but not solved. If more rounds do not cure it: start some training games from endgames, or build Milton.
 10. **Checks from section 7.5 that wait for the code they check:** thread sanitiser (multi-threaded search, build step 6). Mutation testing needs a tool that is not installed yet.
+12. **Notes against published research, recorded 2026-12-20 at David's request, to take up or drop when the time comes.** Written from memory, not from sources looked up that day: check names, years and claims before quoting any of them, and log any source actually read in `PROVENANCE.md`. Reading papers and articles is allowed (5.1); reading other engines' code is not.
+    - **Time management** (the 2026-12-20 fix):
+      - Using the best move from an unfinished depth is standard practice, and safe for the reason in the code: the previous best move is searched first.
+      - Not starting a depth that will not finish is a standard idea; engines usually predict it from the last depth, as Calvin does.
+      - Most engines keep two limits, a soft one (start no new depth after it) and a hard one (stop now). Calvin folds them into one limit plus the prediction.
+      - The usual published guess for moves still to play is 30 to 40; Calvin uses 30.
+      - Calvin's depths take about 5 times as long as the one before; strong engines are nearer 2, thanks to pruning. Measure `GROWTH` again after build step 5.
+      - Not done yet, and the obvious next step: spend less time when the best move stays the same depth after depth, and more when the score drops suddenly. Add one piece at a time, each gated by a match.
+      - Usual early reference, unchecked: Robert Hyatt's articles on using search time, 1980s; the Chess Programming Wiki summarises the practice.
+      - Open: on a clock with no increment, each move may still take a fifteenth of whatever is left, so nothing in the code guarantees a minimum late in a very long game. Measured in the 6-second test games: the least Calvin had left was 0.019 seconds, after 185 moves, and it lost no game on time in 800. Scaled to five minutes that is about a second. With no increment every scheme runs out eventually; revisit if games are lost on time.
+    - **Repetition** (the fix in build step 4):
+      - The problem is known as the graph history interaction: a remembered score depends on how the position was reached, and the table does not record that. Identified in the mid-1980s; a full solution was published by Breuker and others in the 1990s (unchecked). Most engines accept a cheap partial fix, because the full one costs speed.
+      - Calvin's fix is one such partial fix: positions that already came up in the game are remembered separately. It can still happen within the search itself. The gain was measured (+11 ± 7 Elo, far fewer leads drawn); what is left of the problem was not.
+      - The variants that did worse, which threw remembered scores away more broadly, fit what is known.
+      - Revisit if strong positions still end in repetition draws, or when the search changes in build step 5.
+    - **Fading results in training:**
+      - Mixing the game's result with the search's score is standard practice for this kind of network.
+      - Letting the result count for less far from the end of the game follows research on learning from delayed outcomes: Sutton's TD(λ), 1988; KnightCap's TDLeaf(λ) applied it to chess from its own games, 1998 (both unchecked).
+      - Calvin's rate of 0.998 a move and its +42 ± 19 Elo are our own. Revisit the rate when the network or the amount of data changes.
+    - **Finishing won endgames:**
+      - Expected for an engine that learns everything from its own games: chasing a bare king gives it little to learn from.
+      - Published remedies: endgame tables (Milton), training games started from endgames, more training. Training games from endgames is already queued.
+    - **Nothing here calls for a change of course.**
 
 ## Appendix A. Alternatives considered
 

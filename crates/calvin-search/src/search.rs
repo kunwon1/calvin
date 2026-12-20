@@ -65,7 +65,7 @@ pub struct Line {
     pub moves: Vec<Move>,
 }
 
-/// What a search knows after completing a depth.
+/// What a search knows after a depth, or after the part of one it had time for.
 #[derive(Clone, Debug)]
 pub struct Report<'a> {
     /// How many moves by either side were looked ahead.
@@ -81,8 +81,8 @@ pub struct Report<'a> {
 /// What a search found.
 #[derive(Clone, Debug)]
 pub struct Outcome {
-    /// The best lines of the last depth completed, best first. Empty if the
-    /// search was stopped before completing any.
+    /// The best lines found, best first. Empty only if there are no legal
+    /// moves, or if a limit on positions left no room to look at one.
     pub lines: Vec<Line>,
     /// How many positions were looked at.
     pub nodes: u64,
@@ -140,23 +140,28 @@ impl<'a, E: Evaluator> Search<'a, E> {
             game: game.clone(),
             state: self.evaluator.start(game.position()),
             nodes: 0,
+            has_answer: false,
             lines: vec![Vec::new(); usize::from(MAX_PLY) + 1],
         };
         let root_moves = game.position().legal_moves();
         let mut best: Vec<Line> = Vec::new();
         if !root_moves.is_empty() {
             for depth in 1..=limits.depth.unwrap_or(MAX_DEPTH).min(MAX_DEPTH) {
-                let Some(lines) = worker.best_lines(depth, &root_moves, &best) else {
-                    break;
-                };
-                best = lines;
-                report(&Report {
-                    depth,
-                    nodes: worker.nodes,
-                    time: worker.start.elapsed(),
-                    lines: &best,
-                });
-                if worker.is_done(depth, &root_moves, &best) {
+                let began = worker.start.elapsed();
+                let (lines, complete) = worker.best_lines(depth, &root_moves, &best);
+                let time = worker.start.elapsed();
+                if complete || lines != best {
+                    best = lines;
+                    report(&Report {
+                        depth,
+                        nodes: worker.nodes,
+                        time,
+                        lines: &best,
+                    });
+                }
+                worker.has_answer = true;
+                let last = time.saturating_sub(began);
+                if !complete || worker.is_done(depth, &root_moves, &best, time, last) {
                     break;
                 }
             }
@@ -171,7 +176,7 @@ impl<'a, E: Evaluator> Search<'a, E> {
 
 /// The state of a running search.
 ///
-/// Methods that search return `None` if they were interrupted.
+/// Methods that score a position return `None` if they were interrupted.
 struct Worker<'a, E: Evaluator> {
     search: &'a Search<'a, E>,
     limits: &'a Limits,
@@ -180,34 +185,47 @@ struct Worker<'a, E: Evaluator> {
     /// The evaluator's notes on the current position.
     state: E::State,
     nodes: u64,
+    /// Whether there is a move to play. Until then, time does not count.
+    has_answer: bool,
     /// For each ply, the best moves found from there on.
     lines: Vec<Vec<Move>>,
 }
 
 impl<E: Evaluator> Worker<'_, E> {
-    /// Whether there is no point in searching deeper.
-    fn is_done(&self, depth: u8, root_moves: &[Move], best: &[Line]) -> bool {
+    /// Whether there is no point in searching deeper, `elapsed` into the
+    /// search, when the last depth took `last`.
+    fn is_done(
+        &self,
+        depth: u8,
+        root_moves: &[Move],
+        best: &[Line],
+        elapsed: Duration,
+        last: Duration,
+    ) -> bool {
         // A checkmate within the depth searched cannot be improved on.
         let settled = best.iter().all(|line| {
             let mate = line.score.plies_to_mate();
             mate.is_some_and(|plies| plies <= u16::from(depth))
         });
-        // The next depth takes longer than all the others together, so it is
-        // not worth starting in the second half of the time.
         let late = self
             .limits
             .time
-            .is_some_and(|time| root_moves.len() == 1 || self.start.elapsed() >= time.target / 2);
-        settled || late
+            .is_some_and(|time| root_moves.len() == 1 || !time.allows_another(elapsed, last));
+        settled || late || self.search.stop.is_given()
     }
 
-    /// The best lines from the starting position at one depth.
+    /// The best lines from the starting position at one depth, and whether the
+    /// depth was completed.
+    ///
+    /// If it was not, what was found still counts. The best move so far is
+    /// searched first, so a move that beats it does so at the new depth too.
+    /// Lines that were not reached are kept as they were.
     fn best_lines(
         &mut self,
         depth: u8,
         root_moves: &[Move],
         previous: &[Line],
-    ) -> Option<Vec<Line>> {
+    ) -> (Vec<Line>, bool) {
         let mut order: Vec<Move> = previous
             .iter()
             .filter_map(|line| line.moves.first().copied())
@@ -217,34 +235,47 @@ impl<E: Evaluator> Worker<'_, E> {
                 order.push(mv);
             }
         }
-        let mut found = Vec::new();
-        while found.len() < self.limits.lines.max(1) && !order.is_empty() {
-            let line = self.best_line(depth, &order)?;
-            order.retain(|mv| line.moves.first() != Some(mv));
-            found.push(line);
+        let wanted = self.limits.lines.max(1);
+        let mut found: Vec<Line> = Vec::new();
+        let mut complete = true;
+        while complete && found.len() < wanted && !order.is_empty() {
+            let line;
+            (line, complete) = self.best_line(depth, &order);
+            if let Some(line) = line {
+                order.retain(|mv| line.moves.first() != Some(mv));
+                found.push(line);
+            }
         }
         // Within one depth, a later line can come out ahead of an earlier one
         // because the table knew more by then.
         found.sort_by_key(|line| -line.score);
-        Some(found)
+        if !complete {
+            let is_open = |line: &&Line| line.moves.first().is_some_and(|mv| order.contains(mv));
+            found.extend(previous.iter().filter(is_open).cloned());
+            found.truncate(wanted);
+        }
+        (found, complete)
     }
 
-    /// The best line that starts with one of the given moves.
-    fn best_line(&mut self, depth: u8, moves: &[Move]) -> Option<Line> {
-        self.count_node()?;
-        let mut best = Line {
-            score: -Score::INFINITE,
-            moves: Vec::new(),
-        };
+    /// The best line that starts with one of the given moves, as far as there
+    /// was time to find one, and whether every move was tried.
+    fn best_line(&mut self, depth: u8, moves: &[Move]) -> (Option<Line>, bool) {
+        let mut best: Option<Line> = None;
+        if self.count_node().is_none() {
+            return (best, false);
+        }
         for &mv in moves {
-            let score = self.try_move(mv, depth - 1, 0, best.score, Score::INFINITE)?;
-            if score > best.score {
+            let alpha = best.as_ref().map_or(-Score::INFINITE, |line| line.score);
+            let Some(score) = self.try_move(mv, depth - 1, 0, alpha, Score::INFINITE) else {
+                return (best, false);
+            };
+            if score > alpha {
                 self.extend_line(mv, 0);
-                best.score = score;
-                best.moves.clone_from(&self.lines[0]);
+                let moves = self.lines[0].clone();
+                best = Some(Line { score, moves });
             }
         }
-        Some(best)
+        (best, true)
     }
 
     /// The score of playing `mv` at `ply`, for the player who plays it.
@@ -425,7 +456,7 @@ impl<E: Evaluator> Worker<'_, E> {
         if self.limits.nodes.is_some_and(|most| self.nodes >= most) {
             return None;
         }
-        if self.nodes.is_multiple_of(NODES_PER_GLANCE) {
+        if self.has_answer && self.nodes.is_multiple_of(NODES_PER_GLANCE) {
             let time = self.limits.time;
             let out_of_time = time.is_some_and(|time| self.start.elapsed() >= time.limit);
             if out_of_time || self.search.stop.is_given() {
@@ -515,13 +546,46 @@ mod tests {
         }
     }
 
+    /// Found on 2026-12-20: with a few milliseconds left, Calvin answered
+    /// 1. e4 e5 with Ke2, the first legal move there is.
     #[test]
-    fn no_time_at_all_still_gives_a_move() {
+    fn no_time_at_all_still_gives_a_searched_move() {
         let limits = Limits {
             time: Some(TimeBudget::fixed(Duration::ZERO, Duration::ZERO)),
             ..Limits::default()
         };
-        assert!(search(MIDDLEGAME, &limits).best_move().is_some());
+        let one_ahead = search(MIDDLEGAME, &Limits::depth(1));
+        assert_eq!(search(MIDDLEGAME, &limits).lines, one_ahead.lines);
+    }
+
+    #[test]
+    fn stopped_at_once_still_gives_a_searched_move() {
+        let table = TranspositionTable::new(1).unwrap();
+        let stop = StopSignal::default();
+        stop.give();
+        let game = Game::new(MIDDLEGAME.parse().unwrap());
+        let found = Search::new(&arbitrary, &table, &stop).run(&game, &Limits::default(), |_| {});
+        assert_eq!(found.lines, search(MIDDLEGAME, &Limits::depth(1)).lines);
+    }
+
+    /// Found on 2026-12-20: three quarters of the thinking in a game went into
+    /// depths that were never finished, and all of it was thrown away.
+    #[test]
+    fn an_unfinished_depth_still_counts() {
+        let mut changes = 0;
+        for depth in 2..=4 {
+            let before = search(MIDDLEGAME, &Limits::depth(depth - 1));
+            let after = search(MIDDLEGAME, &Limits::depth(depth));
+            // Stopped one position short of finishing the depth.
+            let limits = Limits {
+                nodes: Some(after.nodes - 1),
+                ..Limits::default()
+            };
+            let cut_short = search(MIDDLEGAME, &limits);
+            assert_eq!(cut_short.best_move(), after.best_move());
+            changes += u32::from(before.best_move() != after.best_move());
+        }
+        assert!(changes > 0, "nothing to notice");
     }
 
     #[test]
@@ -567,6 +631,27 @@ mod tests {
             }
             assert!(!firsts.contains(&line.moves[0]));
             firsts.push(line.moves[0]);
+        }
+    }
+
+    #[test]
+    fn a_search_cut_short_keeps_all_its_lines() {
+        let complete = search(MIDDLEGAME, &Limits::depth(2)).nodes;
+        for nodes in (complete * 3..complete * 12).step_by(997) {
+            let limits = Limits {
+                nodes: Some(nodes),
+                lines: 3,
+                ..Limits::default()
+            };
+            let mut firsts: Vec<Move> = search(MIDDLEGAME, &limits)
+                .lines
+                .iter()
+                .map(|line| line.moves[0])
+                .collect();
+            assert_eq!(firsts.len(), 3);
+            firsts.dedup();
+            assert_eq!(firsts.len(), 3);
+            assert_ne!(firsts[0], firsts[2]);
         }
     }
 

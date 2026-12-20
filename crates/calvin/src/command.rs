@@ -299,12 +299,12 @@ mod tests {
     #[test]
     fn each_side_uses_its_own_clock() {
         let parameters = go("go wtime 60000 btime 6000 binc 100");
-        let target = |side| {
+        let limit = |side| {
             let limits = parameters.limits(side, Duration::ZERO, 1);
-            limits.time.map(|time| time.target)
+            limits.time.map(|time| time.limit)
         };
-        assert_eq!(target(Colour::White), Some(Duration::from_millis(2000)));
-        assert_eq!(target(Colour::Black), Some(Duration::from_millis(250)));
+        assert_eq!(limit(Colour::White), Some(Duration::from_millis(4000)));
+        assert_eq!(limit(Colour::Black), Some(Duration::from_millis(500)));
         let fixed = go("go movetime 70 wtime 5").limits(Colour::White, Duration::ZERO, 1);
         assert_eq!(
             fixed.time.map(|time| time.limit),

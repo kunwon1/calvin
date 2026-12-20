@@ -33,7 +33,8 @@ There are no third-party crates.
 - **`TranspositionTable`** remembers searched positions. Its entries are pairs of atomic integers, and a pair whose halves come from different writes does not match any position, so threads can share it without locks or `unsafe`.
 - **A position that has already come up in the game is remembered separately** from its first time. The board is the same, but a draw by repetition is one step closer, and a score from the first time would hide that.
 - **`Score`** keeps evaluations and checkmates apart, so no evaluation can outrank a checkmate.
-- **`Clock::budget`** shares out the time left. No move may use more than an eighth of what is left, so the clock recovers instead of running dry. The constants are our own first guesses.
+- **`Clock::budget`** shares out the time left: about twice a thirtieth of it, plus half the increment, and never more than an eighth, so the clock recovers instead of running dry. The constants are our own guesses.
+- **When to stop.** A depth is started only if it is expected to finish in time, at five times as long as the last one took; on a fixed time per move, it is always started. If time runs out in the middle of a depth, the best move found so far still counts: the previous best is searched first, so anything that beats it does so at the new depth too. Time does not count until one depth is done, so there is always a searched move.
 
 The search is deterministic: without a time limit, the same position, limits and table contents give the same result on every machine.
 

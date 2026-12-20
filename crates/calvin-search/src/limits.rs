@@ -11,7 +11,14 @@ use std::time::Duration;
 const EXPECTED_MOVES: u32 = 30;
 
 /// How far a move may overrun its share of the time. Also our own guess.
-const OVERRUN: u32 = 4;
+const OVERRUN: u32 = 2;
+
+/// How many times as long as the last depth to expect the next one to take.
+///
+/// Measured on 2026-12-20 in 25 positions from our own games: half of the
+/// depths took more than this and half less, and few were off by more than a
+/// factor of two.
+const GROWTH: u32 = 5;
 
 /// No move may use more than one part in this many of the time left, unless
 /// more time comes sooner than that. This keeps a reserve for hiccups: with
@@ -46,10 +53,10 @@ impl Limits {
 /// How long to think about one move.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TimeBudget {
-    /// The share of the clock this move should use.
-    pub target: Duration,
-    /// The most it may use.
+    /// The most this move may use.
     pub limit: Duration,
+    /// Whether time left over is of use to later moves.
+    pub saves: bool,
 }
 
 impl TimeBudget {
@@ -58,9 +65,24 @@ impl TimeBudget {
     pub fn fixed(time: Duration, overhead: Duration) -> Self {
         let time = time.saturating_sub(overhead);
         Self {
-            target: time,
             limit: time,
+            saves: false,
         }
+    }
+
+    /// Whether to start another depth after `elapsed`, when the last one took
+    /// `last`.
+    ///
+    /// Where time can be saved, a depth that is not going to be finished is
+    /// not worth starting. Where it cannot, part of a depth is better than
+    /// none.
+    pub(crate) fn allows_another(self, elapsed: Duration, last: Duration) -> bool {
+        let expected = if self.saves {
+            last.saturating_mul(GROWTH)
+        } else {
+            Duration::ZERO
+        };
+        elapsed.saturating_add(expected) < self.limit
     }
 }
 
@@ -87,8 +109,8 @@ impl Clock {
         let most = available / moves.min(RESERVE);
         let share = available / moves + self.increment / 2;
         TimeBudget {
-            target: share.min(most),
             limit: share.saturating_mul(OVERRUN).min(most),
+            saves: moves > 1,
         }
     }
 }
@@ -115,7 +137,6 @@ mod tests {
                 for moves in [None, Some(0), Some(1), Some(2), Some(40)] {
                     let budget = budget(remaining, increment, moves);
                     let available = Duration::from_millis(remaining).saturating_sub(OVERHEAD);
-                    assert!(budget.target <= budget.limit);
                     assert!(
                         budget.limit <= available,
                         "{remaining} {increment} {moves:?}"
@@ -147,13 +168,43 @@ mod tests {
     #[test]
     fn shares_the_clock_over_the_game() {
         let budget = budget(60_010, 1000, None);
-        assert_eq!(budget.target, Duration::from_millis(2500));
-        assert_eq!(budget.limit, Duration::from_millis(7500));
+        assert_eq!(budget.limit, Duration::from_secs(5));
+        assert!(budget.saves);
+    }
+
+    /// Found on 2026-12-20: on a five-minute clock the first move took 37
+    /// seconds, and nine moves took two thirds of the time.
+    #[test]
+    fn the_opening_leaves_time_for_the_rest() {
+        let mut remaining = 300_000;
+        for _ in 0..10 {
+            let used = budget(remaining, 0, None).limit;
+            assert!(used <= Duration::from_secs(20), "{used:?}");
+            remaining -= u64::try_from(used.as_millis()).unwrap();
+        }
+        assert!(remaining >= 150_000, "{remaining}");
+    }
+
+    #[test]
+    fn starts_only_what_it_expects_to_finish() {
+        let second = Duration::from_secs(1);
+        let mut budget = TimeBudget {
+            limit: 10 * second,
+            saves: true,
+        };
+        assert!(budget.allows_another(2 * second, second));
+        assert!(!budget.allows_another(2 * second, 2 * second));
+        // With nothing to save for, it uses what there is.
+        budget.saves = false;
+        assert!(budget.allows_another(9 * second, 9 * second));
+        assert!(!budget.allows_another(10 * second, second));
     }
 
     #[test]
     fn last_move_before_more_time_may_use_it_all() {
-        assert_eq!(budget(1010, 0, Some(1)).target, Duration::from_secs(1));
+        let budget = budget(1010, 0, Some(1));
+        assert_eq!(budget.limit, Duration::from_secs(1));
+        assert!(!budget.saves);
     }
 
     #[test]

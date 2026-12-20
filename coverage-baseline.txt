@@ -3,5 +3,5 @@
 #
 # Lines covered by tests, in hundredths of a percent. Coverage may not fall
 # below these. Written by `cargo xtask coverage --update`.
-calvin-core 9961
-workspace 9593
+calvin-core 9968
+workspace 9600
