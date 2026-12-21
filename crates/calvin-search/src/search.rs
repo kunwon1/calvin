@@ -338,6 +338,13 @@ impl<'a, E: Evaluator> Worker<'a, E> {
     /// in both cases the players would avoid this position, so nobody needs
     /// to know more.
     fn node(&mut self, depth: u8, ply: u8, mut alpha: Score, beta: Score) -> Option<Score> {
+        // In check there are few moves and the danger is real: look one move
+        // further.
+        let depth = if self.game.position().in_check() && ply < MAX_PLY / 2 {
+            depth.saturating_add(1)
+        } else {
+            depth
+        };
         if depth == 0 || ply >= MAX_PLY {
             return self.settle(ply, alpha, beta, None);
         }

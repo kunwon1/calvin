@@ -133,6 +133,23 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 
 **Major milestone 2 is met, 2026-12-20.** Calvin checkmated David in Cute Chess, with the network from the single round of learning in build step 3. The time control was not recorded.
 
+**Build step 5 begun, 2026-12-21: five search steps, each kept by an SPRT match.** Built and measured overnight on this computer, each against the one before at 10,000 positions a move, SPRT [0, 10]; committed one by one after the decision point (decisions 38 to 40):
+
+| Step | Elo | Games |
+|---|---|---|
+| Principal variation search | +13 ± 10 | 2,506 |
+| Killer moves and history | +46 ± 23 | 638 |
+| Null move, not with only king and pawns | +27 ± 17 | 1,052 |
+| Late move reductions | +41 ± 22 | 838 |
+| Check extension | +37 ± 20 | 796 |
+
+- At equal time, 8 s + 0.08: the first four together beat 0.2.0 by +315 ± 61 (214 games), and the check extension added +22 ± 15 (1,602 games). Gains against Calvin itself; against other engines they may well be smaller (decision 42).
+- Rejected: principal variation search at the root, with or without aspiration windows (−9 ± 14 each, about 1,870 games).
+- The forced-checkmate test now has a strict part without reductions and a part with them that allows two plies of slack (decision 38). The plain-search comparison extends in check as the search does (decision 39).
+- `bench` went from 651,154 to 495,964 positions.
+- The two-limit time management is committed too, as safe rather than a gain (decision 41).
+- Next: release 0.3.0 and move the Lichess bot to it, then learning rounds with the new search making the games (decision 40).
+
 ## 3. Architecture
 
 ### 3.1 Calvin: the engine

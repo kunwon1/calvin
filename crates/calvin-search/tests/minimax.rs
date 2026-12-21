@@ -5,9 +5,12 @@
 //!
 //! Alpha-beta leaves out moves that cannot matter. The search here leaves out
 //! nothing, so it is slow and easy to trust, and both must agree on the score.
+//! Both look one ply further from a position in check, except at the root and
+//! among the exchanges at the end of the depth (decision 39), so they search
+//! the same tree.
 
 use calvin_core::{MoveKind, Position, Rng, Square};
-use calvin_search::{Game, Limits, Score, Search, StopSignal, TranspositionTable};
+use calvin_search::{Game, Limits, MAX_PLY, Score, Search, StopSignal, TranspositionTable};
 
 /// Opinions that mean nothing but never change.
 fn arbitrary(position: &Position) -> i32 {
@@ -24,6 +27,14 @@ fn minimax(position: &mut Position, depth: u8, ply: u8, last: Option<Square>) ->
         return Score::DRAW;
     }
     let in_check = position.in_check();
+    // The check extension, as in the search: not at the root, and not among
+    // the exchanges at the end of the depth, which `last` marks.
+    let full_width = depth > 0 || last.is_none();
+    let depth = if ply > 0 && in_check && full_width && ply < MAX_PLY / 2 {
+        depth + 1
+    } else {
+        depth
+    };
     if moves.is_empty() {
         return if in_check {
             Score::mated_at(ply)
