@@ -1,0 +1,30 @@
+kira-15 against kira-9, 2026-12-21.
+
+kira-15 is the best network of learning rounds 11 to 20 (64,000 games a round, decision
+36), run on an OVH C3-64; kira-9 is the network built into Calvin 0.1.0. Same engine on
+both sides, under fastchess v1.8.3-alpha on an OVH C3-64 (32 processors, Ubuntu 24.04),
+Hash 16, openings 8moves_v3.pgn in random order (seed 15), colours swapped. About 6
+minutes of matches, about $0.15 in all.
+
+== nodes: kira15 vs kira9, nodes=10000
+Elo: 197.16 +/- 16.54, nElo: 223.34 +/- 15.23
+Games: 2000, Wins: 1433, Losses: 406, Draws: 161, Points: 1513.5 (75.67 %)
+Ptnml(0-2): [37, 33, 304, 118, 508], WL/DD Ratio: 59.80
+lost on time: 0
+== time: kira15 vs kira9, tc=6+0.06
+Elo: 259.04 +/- 41.45, nElo: 304.05 +/- 34.05
+Games: 400, Wins: 307, Losses: 54, Draws: 39, Points: 326.5 (81.62 %)
+Ptnml(0-2): [5, 4, 43, 29, 119], WL/DD Ratio: 13.33
+lost on time: 0
+
+Elo for kira-15; +/- is the 95% interval fastchess reports. The equal-position match
+played 32 games at once, the equal-time match 30.
+
+Finishing won endgames, 100 games each at 10,000 positions a move:
+  kira-15.kira queen against king 98 of 100, rook 77 of 100
+  kira-9.kira queen against king 100 of 100, rook 75 of 100
+
+Reading, modestly: against kira-9 alone, kira-15 is about 200 Elo stronger at equal
+positions and about 260 at equal time (the margin is wider there: 400 games). Gains
+measured against a single earlier network of the same engine overstate what other
+opponents would see.

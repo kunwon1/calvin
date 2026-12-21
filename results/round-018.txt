@@ -1,0 +1,19 @@
+round: 18
+decision: not better
+  Elo: -7.68 +/- 12.78, nElo: -8.36 +/- 13.91
+  LOS: 11.93 %, DrawRatio: 38.95 %, PairsRatio: 0.91
+  Games: 2398, Wins: 998, Losses: 1051, Draws: 349, Points: 1172.5 (48.89 %)
+  Ptnml(0-2): [224, 160, 467, 141, 207], WL/DD Ratio: 18.46
+  LLR: -2.98 (-101.1%) (-2.94, 2.94) [0.00, 10.00]
+  SPRT ([0.00, 10.00]) completed - H0 was accepted
+games: 2056 decided; 154 drawn by 3-fold repetition (24 from a lead); 138 drawn by fifty moves rule (47 from a lead); 52 drawn by insufficient mating material (1 from a lead); 6 drawn by stalemate (1 from a lead)
+won endgames finished: queen against king 91 of 100, rook 86 of 100
+opponent: kira-14
+data: 64000 games by kira-14, seed 18, 2000 positions a move, 58035 games decided
+trained on: 19148783 positions from the last 4 rounds
+training: TrainSettings { seed: 18, epochs: 10, batch: 4096, rate: 0.001, last_rate: 0.05, lessons: Lessons { score_share: 0.5, fade: 0.998 } }
+loss on positions kept aside: 0.47624
+match: -engine cmd=calvin name=New option.EvalFile=round-018.kira -engine cmd=calvin name=Old option.EvalFile=kira-14.kira -openings file=8moves_v3.pgn format=pgn order=random -pgnout file=round-018.pgn -srand 18 -each nodes=10000 -rounds 2000 -games 2 -repeat -concurrency 31 -sprt elo0=0 elo1=10 alpha=0.05 beta=0.05 model=logistic
+runner: fastchess alpha 1.8.3 compiled for ubuntu-22.04 20261107-d7b47e8 (CI)
+openings: openings/8moves_v3.pgn, git blob c291d996447a88f677ce32854e5057a98a36b61d
+source: git tree 0c9c4565100a18154454036075cb2c623aeea251 of crates

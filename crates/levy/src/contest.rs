@@ -106,6 +106,9 @@ impl Contest {
 /// Fails if the engine refuses a network, if fastchess fails, if its answer
 /// cannot be read, or if any game ended in a crash, an illegal move or lost
 /// time.
+///
+/// Everything fastchess says, on both its output and its error stream, is kept
+/// beside the match record with the extension `.log`.
 pub fn play(contest: &Contest) -> Result<Verdict, LevyError> {
     // An engine that cannot load its network plays on with another, and
     // fastchess does not mind. The match would then be about something else.
@@ -129,8 +132,23 @@ fn run_fastchess(contest: &Contest) -> Result<Verdict, LevyError> {
         .output()
         .map_err(LevyError::about(&contest.runner))?;
     let text = String::from_utf8_lossy(&output.stdout);
+    let complaints = String::from_utf8_lossy(&output.stderr);
+    // Everything it said, beside its record of the games, so that a match
+    // that fails can be looked into afterwards.
+    let log = contest.record.with_extension("log");
+    let everything = format!("{text}\n== what it said on its error stream ==\n{complaints}");
+    fs::write(&log, everything).map_err(LevyError::about(&log))?;
     if !output.status.success() {
-        return Err(LevyError::Runner(end_of(&text)));
+        let said = if complaints.trim().is_empty() {
+            &text
+        } else {
+            &complaints
+        };
+        return Err(LevyError::Runner(format!(
+            "{}\nall it said is in {}",
+            end_of(said),
+            log.display()
+        )));
     }
     let record = fs::read_to_string(&contest.record);
     let record = record.map_err(LevyError::about(&contest.record))?;
@@ -257,10 +275,22 @@ mod tests {
             };
             let error = run_fastchess(&contest).unwrap_err();
             fs::remove_file(&contest.record).unwrap();
-            error
+            let log = contest.record.with_extension("log");
+            let said = fs::read_to_string(&log).unwrap_or_default();
+            let _ = fs::remove_file(&log);
+            (error, said)
         };
-        assert!(matches!(run("git"), LevyError::Runner(_)));
-        let missing = run("no-such-runner");
+        // Git refuses the runner's arguments, on its error stream; that is
+        // what the error and the log must show.
+        let (error, said) = run("git");
+        assert!(matches!(error, LevyError::Runner(_)));
+        assert!(error.to_string().contains("all it said is in"), "{error}");
+        assert!(
+            said.contains("== what it said on its error stream =="),
+            "{said}"
+        );
+        assert!(said.to_lowercase().contains("unknown option"), "{said}");
+        let (missing, _) = run("no-such-runner");
         assert!(missing.to_string().starts_with("no-such-runner"));
     }
 

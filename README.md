@@ -8,9 +8,19 @@ We do not call this a clean-room implementation. The AI model was trained on pub
 
 ## Where it stands
 
-Calvin knows the rules, looks ahead and manages its clock. Its evaluation is a small network that has been through ten rounds of learning from its own games, starting from random numbers. **It is still early:** its strength has not been measured against other engines, and it does not always finish won endgames.
+Calvin knows the rules, looks ahead and manages its clock. Its evaluation is a small network that has been through twenty rounds of learning from its own games, starting from random numbers. **It is still early.** Its search has none of the pruning that strong engines rely on yet, it does not always finish won endgames, and it has not been measured on any rating list.
+
+What has been measured, against its own earlier networks only: the network built into version 0.2.0 beat the one in 0.1.0 by 197 ± 17 Elo over 2,000 games at 10,000 positions a move, and by 259 ± 41 over 400 games at 6 seconds a game. Gains measured that way overstate what other opponents would see. Every match is in [`results/`](results).
 
 [`PLAN.md`](PLAN.md) has the goals, the design and the order of work.
+
+## Releases
+
+Ready-built programs for Windows and Linux are on the [releases page](https://github.com/kunwon1/calvin/releases), each with its network built in and notes on what changed and what was measured. Versions follow [semantic versioning](https://semver.org): until 1.0, a new minor version means a new network or other change in strength.
+
+## Play it on Lichess
+
+Calvin plays on Lichess as [calvinbot9000](https://lichess.org/@/calvinbot9000), a bot account that plays the latest release and announces its version when a game starts. Anyone can challenge it to blitz or rapid, rated or casual. Its rating there is the first outside measure of its strength; it is new, so the rating is still settling.
 
 ## Running it
 
@@ -40,10 +50,10 @@ Calvin learns in rounds. The best network so far plays thousands of games agains
 
 ```
 cargo build --release
-cargo run --release -p levy -- rounds=3
+cargo run --release -p levy -- rounds=3 games=64000
 ```
 
-It needs [fastchess](https://github.com/Disservin/fastchess) on the `PATH`, or named by the `FASTCHESS` variable.
+It needs [fastchess](https://github.com/Disservin/fastchess) on the `PATH`, or named by the `FASTCHESS` variable. Since round 11, each round plays 64,000 games, which takes a few minutes on a 32-processor rented server and much longer on a desktop; [`CONTRIBUTING.md`](CONTRIBUTING.md) describes the tasks that rent one. Training gives the same network on any machine, so a round can be checked anywhere.
 
 - [`networks/`](networks) has every network that was kept. Calvin plays with any of them through the option `EvalFile`.
 - [`results/`](results) has the outcome of every round, including the failures, and how to repeat it.

@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "calvin"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "calvin-core",
  "calvin-search",
@@ -13,18 +13,18 @@ dependencies = [
 
 [[package]]
 name = "calvin-core"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "calvin-search"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "calvin-core",
 ]
 
 [[package]]
 name = "kira-datagen"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "calvin-core",
  "calvin-search",
@@ -33,7 +33,7 @@ dependencies = [
 
 [[package]]
 name = "kira-net"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "calvin-core",
  "calvin-search",
@@ -41,7 +41,7 @@ dependencies = [
 
 [[package]]
 name = "kira-train"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "calvin-core",
  "calvin-search",
@@ -51,7 +51,7 @@ dependencies = [
 
 [[package]]
 name = "levy"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "calvin-core",
  "calvin-search",
@@ -62,7 +62,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "calvin",
  "calvin-core",
