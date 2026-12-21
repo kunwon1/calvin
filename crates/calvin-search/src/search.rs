@@ -133,16 +133,7 @@ impl<'a, E: Evaluator> Search<'a, E> {
         mut report: impl FnMut(&Report<'_>),
     ) -> Outcome {
         self.table.start_search();
-        let mut worker = Worker {
-            search: self,
-            limits,
-            start: Instant::now(),
-            game: game.clone(),
-            state: self.evaluator.start(game.position()),
-            nodes: 0,
-            has_answer: false,
-            lines: vec![Vec::new(); usize::from(MAX_PLY) + 1],
-        };
+        let mut worker = Worker::new(self, limits, game);
         let root_moves = game.position().legal_moves();
         let mut best: Vec<Line> = Vec::new();
         if !root_moves.is_empty() {
@@ -189,9 +180,30 @@ struct Worker<'a, E: Evaluator> {
     has_answer: bool,
     /// For each ply, the best moves found from there on.
     lines: Vec<Vec<Move>>,
+    /// For each ply, the last two quiet moves that ended a search there.
+    killers: Vec<[u16; 2]>,
+    /// For each side and each pair of squares, how often a quiet move between
+    /// them ended a search, weighted by depth.
+    history: Vec<i32>,
 }
 
-impl<E: Evaluator> Worker<'_, E> {
+impl<'a, E: Evaluator> Worker<'a, E> {
+    /// A worker that has searched nothing yet.
+    fn new(search: &'a Search<'a, E>, limits: &'a Limits, game: &Game) -> Self {
+        Self {
+            search,
+            limits,
+            start: Instant::now(),
+            game: game.clone(),
+            state: search.evaluator.start(game.position()),
+            nodes: 0,
+            has_answer: false,
+            lines: vec![Vec::new(); usize::from(MAX_PLY) + 1],
+            killers: vec![[0; 2]; usize::from(MAX_PLY) + 1],
+            history: vec![0; 2 * 4096],
+        }
+    }
+
     /// Whether there is no point in searching deeper, `elapsed` into the
     /// search, when the last depth took `last`.
     fn is_done(
@@ -342,7 +354,8 @@ impl<E: Evaluator> Worker<'_, E> {
         let mut best = -Score::INFINITE;
         let mut best_move = 0;
         let mut bound = Bound::Upper;
-        for (tried, mv) in in_order(&moves, known.map_or(0, |entry| entry.best)).enumerate() {
+        let ordered = self.ordered(&moves, known.map_or(0, |entry| entry.best), ply);
+        for (tried, &mv) in ordered.iter().enumerate() {
             // The first move is searched in full. The others are first only
             // asked whether they beat it, which is quicker; one that does is
             // searched again in full.
@@ -362,6 +375,9 @@ impl<E: Evaluator> Worker<'_, E> {
             }
             if score >= beta {
                 bound = Bound::Lower;
+                if !is_forcing(mv) {
+                    self.remember_quiet(mv, depth, ply);
+                }
                 break;
             }
             if score > alpha {
@@ -441,6 +457,66 @@ impl<E: Evaluator> Worker<'_, E> {
             }
         }
         Some(best)
+    }
+
+    /// Where a quiet move of the side to move is counted in `history`.
+    fn history_index(&self, mv: Move) -> usize {
+        let side = usize::from(self.game.position().side_to_move() == calvin_core::Colour::Black);
+        side * 4096 + usize::from(brief(mv) & 0x0fff)
+    }
+
+    /// Remembers a quiet move that ended a search `depth` deep at `ply`.
+    fn remember_quiet(&mut self, mv: Move, depth: u8, ply: u8) {
+        let killers = &mut self.killers[usize::from(ply)];
+        if killers[0] != brief(mv) {
+            killers[1] = killers[0];
+            killers[0] = brief(mv);
+        }
+        let index = self.history_index(mv);
+        self.history[index] += i32::from(depth) * i32::from(depth);
+        // Older experience counts for less as new comes in.
+        if self.history[index] > 1 << 20 {
+            for count in &mut self.history {
+                *count /= 2;
+            }
+        }
+    }
+
+    /// The moves in the order to try them: the one remembered as best, then
+    /// those that capture or promote, then the quiet moves that ended
+    /// searches at this ply lately, then the other quiet moves, those that
+    /// ended searches most often first.
+    ///
+    /// No opinion on what the pieces are worth goes into it: only what the
+    /// search itself found.
+    fn ordered(&self, moves: &MoveList, remembered: u16, ply: u8) -> Vec<Move> {
+        let killers = self.killers[usize::from(ply)];
+        let mut quiet: Vec<(i32, Move)> = moves
+            .iter()
+            .copied()
+            .filter(|mv| brief(*mv) != remembered && !is_forcing(*mv))
+            .map(|mv| {
+                let rank = if brief(mv) == killers[0] {
+                    i32::MAX
+                } else if brief(mv) == killers[1] {
+                    i32::MAX - 1
+                } else {
+                    self.history[self.history_index(mv)]
+                };
+                (rank, mv)
+            })
+            .collect();
+        // Stable, so ties keep the order the moves were made in.
+        quiet.sort_by_key(|&(rank, _)| std::cmp::Reverse(rank));
+        let first = moves.iter().copied().filter(|mv| brief(*mv) == remembered);
+        let forcing = moves
+            .iter()
+            .copied()
+            .filter(|mv| brief(*mv) != remembered && is_forcing(*mv));
+        first
+            .chain(forcing)
+            .chain(quiet.into_iter().map(|(_, mv)| mv))
+            .collect()
     }
 
     /// Checkmate or stalemate.
@@ -536,6 +612,62 @@ mod tests {
         assert!(moves.iter().all(|mv| ordered.contains(mv)));
         let forcing = ordered[1..].iter().map(|&mv| is_forcing(mv));
         assert!(forcing.is_sorted_by_key(|forcing| !forcing));
+    }
+
+    #[test]
+    fn quiet_moves_that_ended_searches_come_first_among_the_quiet() {
+        let table = TranspositionTable::new(0).unwrap();
+        let stop = StopSignal::default();
+        let search = Search::new(&arbitrary, &table, &stop);
+        let limits = Limits::default();
+        let game = Game::new(MIDDLEGAME.parse().unwrap());
+        let mut worker = Worker::new(&search, &limits, &game);
+        let moves = game.position().legal_moves();
+        let quiet: Vec<Move> = moves
+            .iter()
+            .copied()
+            .filter(|&mv| !is_forcing(mv))
+            .collect();
+        let forcing = moves.len() - quiet.len();
+        let (last, second_last, often) = (quiet[quiet.len() - 1], quiet[quiet.len() - 2], quiet[0]);
+        // `often` ended searches but is no killer at ply 3; the other two
+        // ended the latest ones there, `last` most recently.
+        for _ in 0..3 {
+            worker.remember_quiet(often, 4, 0);
+        }
+        worker.remember_quiet(second_last, 1, 3);
+        worker.remember_quiet(last, 1, 3);
+        worker.remember_quiet(last, 1, 3);
+        let remembered = moves.iter().copied().find(|&mv| is_forcing(mv)).unwrap();
+        let ordered = worker.ordered(&moves, brief(remembered), 3);
+        assert_eq!(ordered.len(), moves.len());
+        assert!(moves.iter().all(|mv| ordered.contains(mv)));
+        assert_eq!(ordered[0], remembered);
+        assert!(ordered[1..forcing].iter().all(|&mv| is_forcing(mv)));
+        assert_eq!(ordered[forcing..forcing + 3], [last, second_last, often]);
+    }
+
+    #[test]
+    fn old_experience_fades() {
+        let table = TranspositionTable::new(0).unwrap();
+        let stop = StopSignal::default();
+        let search = Search::new(&arbitrary, &table, &stop);
+        let limits = Limits::default();
+        let game = Game::new(MIDDLEGAME.parse().unwrap());
+        let mut worker = Worker::new(&search, &limits, &game);
+        let moves = game.position().legal_moves();
+        let quiet: Vec<Move> = moves
+            .iter()
+            .copied()
+            .filter(|&mv| !is_forcing(mv))
+            .collect();
+        worker.remember_quiet(quiet[1], 10, 0);
+        for _ in 0..20_000 {
+            worker.remember_quiet(quiet[0], 20, 0);
+        }
+        let count = |mv| worker.history[worker.history_index(mv)];
+        assert!(count(quiet[0]) <= 1 << 20);
+        assert!(count(quiet[1]) < 100, "{}", count(quiet[1]));
     }
 
     #[test]

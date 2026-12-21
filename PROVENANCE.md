@@ -28,6 +28,8 @@ The code is written by an AI model. The sources named here are the published ori
 | Adam optimiser | `kira-train/src/adam.rs` | Diederik Kingma and Jimmy Ba, "Adam: A Method for Stochastic Optimization" (2014), including its suggested constants |
 | A share of the clock to aim for and a hard limit (two time limits) | `calvin-search/src/limits.rs` | Common technique, described on the Chess Programming Wiki, "Time Management" |
 | Asking later moves only whether they beat the first (principal variation search) | `search.rs` | Judea Pearl, "Scout: A Simple Game-Searching Algorithm with Proven Optimal Properties" (1980); Tony Marsland and Murray Campbell, "Parallel Search of Strongly Ordered Game Trees" (1982) |
+| Trying again first the quiet moves that ended searches at the same depth (killer moves) | `search.rs` | Common technique, described on the Chess Programming Wiki, "Killer Heuristic" |
+| Ordering quiet moves by how often they ended searches (history) | `search.rs` | Jonathan Schaeffer, "The History Heuristic" (1983) |
 | Talking to chess programs | `calvin` | The Universal Chess Interface specification |
 | Counting moves to check the rules (perft) | `perft.rs` | Chess Programming Wiki, "Perft" |
 
