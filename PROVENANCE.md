@@ -26,6 +26,7 @@ The code is written by an AI model. The sources named here are the published ori
 | Gradients by backpropagation | `kira-train/src/model.rs` | David Rumelhart, Geoffrey Hinton and Ronald Williams, "Learning Representations by Back-propagating Errors" (1986) |
 | Results that fade with distance | `kira-train/src/example.rs` | Common in reinforcement learning as discounting: Richard Sutton and Andrew Barto, "Reinforcement Learning: An Introduction" |
 | Adam optimiser | `kira-train/src/adam.rs` | Diederik Kingma and Jimmy Ba, "Adam: A Method for Stochastic Optimization" (2014), including its suggested constants |
+| A share of the clock to aim for and a hard limit (two time limits) | `calvin-search/src/limits.rs` | Common technique, described on the Chess Programming Wiki, "Time Management" |
 | Talking to chess programs | `calvin` | The Universal Chess Interface specification |
 | Counting moves to check the rules (perft) | `perft.rs` | Chess Programming Wiki, "Perft" |
 

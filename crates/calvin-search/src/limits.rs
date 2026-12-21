@@ -10,8 +10,9 @@ use std::time::Duration;
 /// Our own first guess. Build step 5 tunes it.
 const EXPECTED_MOVES: u32 = 30;
 
-/// How far a move may overrun its share of the time. Also our own guess.
-const OVERRUN: u32 = 2;
+/// How far a move may run past its share of the time, at most, when a depth
+/// started in time is still going. Our own guess, to be tested.
+const OVERRUN: u32 = 3;
 
 /// How many times as long as the last depth to expect the next one to take.
 ///
@@ -24,7 +25,7 @@ const GROWTH: u32 = 5;
 /// more time comes sooner than that. This keeps a reserve for hiccups: with
 /// little time left, moves take less than the increment and the clock
 /// recovers. Also our own guess.
-const RESERVE: u32 = 8;
+const RESERVE: u32 = 10;
 
 /// When a search must end. It also ends when told to stop.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -50,9 +51,17 @@ impl Limits {
     }
 }
 
-/// How long to think about one move.
+/// How long to think about one move: a share of the clock to aim for, and a
+/// hard limit.
+///
+/// A new depth is started only while the move is within its share and the
+/// depth is expected to end within the hard limit; the search stops at the
+/// hard limit whatever it is doing. An unfinished depth still counts, so the
+/// time between the two is not wasted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TimeBudget {
+    /// The share of the clock this move should use.
+    pub target: Duration,
     /// The most this move may use.
     pub limit: Duration,
     /// Whether time left over is of use to later moves.
@@ -65,6 +74,7 @@ impl TimeBudget {
     pub fn fixed(time: Duration, overhead: Duration) -> Self {
         let time = time.saturating_sub(overhead);
         Self {
+            target: time,
             limit: time,
             saves: false,
         }
@@ -73,16 +83,14 @@ impl TimeBudget {
     /// Whether to start another depth after `elapsed`, when the last one took
     /// `last`.
     ///
-    /// Where time can be saved, a depth that is not going to be finished is
-    /// not worth starting. Where it cannot, part of a depth is better than
-    /// none.
+    /// Where time can be saved, only within the move's share, and only if the
+    /// depth is expected to end within the hard limit. Where it cannot, part
+    /// of a depth is better than none.
     pub(crate) fn allows_another(self, elapsed: Duration, last: Duration) -> bool {
-        let expected = if self.saves {
-            last.saturating_mul(GROWTH)
-        } else {
-            Duration::ZERO
-        };
-        elapsed.saturating_add(expected) < self.limit
+        if !self.saves {
+            return elapsed < self.limit;
+        }
+        elapsed < self.target && elapsed.saturating_add(last.saturating_mul(GROWTH)) < self.limit
     }
 }
 
@@ -107,9 +115,12 @@ impl Clock {
         let available = self.remaining.saturating_sub(overhead);
         let moves = self.moves_to_go.unwrap_or(EXPECTED_MOVES).max(1);
         let most = available / moves.min(RESERVE);
-        let share = available / moves + self.increment / 2;
+        // Most of the increment comes back before the next move.
+        let share = available / moves + self.increment * 3 / 4;
+        let limit = share.saturating_mul(OVERRUN).min(most);
         TimeBudget {
-            limit: share.saturating_mul(OVERRUN).min(most),
+            target: share.min(limit),
+            limit,
             saves: moves > 1,
         }
     }
@@ -167,8 +178,12 @@ mod tests {
 
     #[test]
     fn shares_the_clock_over_the_game() {
+        // A minute and a second a move: a thirtieth of the minute and three
+        // quarters of the second to aim for, three times that at most, but
+        // never more than a tenth of what is left.
         let budget = budget(60_010, 1000, None);
-        assert_eq!(budget.limit, Duration::from_secs(5));
+        assert_eq!(budget.target, Duration::from_millis(2750));
+        assert_eq!(budget.limit, Duration::from_secs(6));
         assert!(budget.saves);
     }
 
@@ -176,24 +191,31 @@ mod tests {
     /// seconds, and nine moves took two thirds of the time.
     #[test]
     fn the_opening_leaves_time_for_the_rest() {
+        // No move may take more than 30 seconds of five minutes, however its
+        // depths turn out.
+        assert!(budget(300_000, 0, None).limit <= Duration::from_secs(30));
+        // Moves that use what they aim for leave most of the clock.
         let mut remaining = 300_000;
         for _ in 0..10 {
-            let used = budget(remaining, 0, None).limit;
-            assert!(used <= Duration::from_secs(20), "{used:?}");
+            let used = budget(remaining, 0, None).target;
             remaining -= u64::try_from(used.as_millis()).unwrap();
         }
-        assert!(remaining >= 150_000, "{remaining}");
+        assert!(remaining >= 200_000, "{remaining}");
     }
 
     #[test]
     fn starts_only_what_it_expects_to_finish() {
         let second = Duration::from_secs(1);
         let mut budget = TimeBudget {
+            target: 4 * second,
             limit: 10 * second,
             saves: true,
         };
         assert!(budget.allows_another(2 * second, second));
+        // Not when the depth is expected to run past the hard limit...
         assert!(!budget.allows_another(2 * second, 2 * second));
+        // ...nor once the move has used its share.
+        assert!(!budget.allows_another(4 * second, Duration::ZERO));
         // With nothing to save for, it uses what there is.
         budget.saves = false;
         assert!(budget.allows_another(9 * second, 9 * second));
@@ -204,6 +226,7 @@ mod tests {
     fn last_move_before_more_time_may_use_it_all() {
         let budget = budget(1010, 0, Some(1));
         assert_eq!(budget.limit, Duration::from_secs(1));
+        assert_eq!(budget.target, Duration::from_secs(1));
         assert!(!budget.saves);
     }
 
@@ -211,6 +234,7 @@ mod tests {
     fn fixed_time_allows_for_delivery() {
         let budget = TimeBudget::fixed(Duration::from_millis(100), OVERHEAD);
         assert_eq!(budget.limit, Duration::from_millis(90));
+        assert_eq!(budget.target, budget.limit);
         let short = TimeBudget::fixed(Duration::from_millis(5), OVERHEAD);
         assert_eq!(short.limit, Duration::ZERO);
     }

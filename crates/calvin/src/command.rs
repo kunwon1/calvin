@@ -299,12 +299,15 @@ mod tests {
     #[test]
     fn each_side_uses_its_own_clock() {
         let parameters = go("go wtime 60000 btime 6000 binc 100");
-        let limit = |side| {
+        let budget = |side| {
             let limits = parameters.limits(side, Duration::ZERO, 1);
-            limits.time.map(|time| time.limit)
+            limits.time.map(|time| (time.target, time.limit))
         };
-        assert_eq!(limit(Colour::White), Some(Duration::from_millis(4000)));
-        assert_eq!(limit(Colour::Black), Some(Duration::from_millis(500)));
+        let ms = Duration::from_millis;
+        // A minute for White: a thirtieth to aim for, a tenth at most.
+        assert_eq!(budget(Colour::White), Some((ms(2000), ms(6000))));
+        // Six seconds and an increment for Black: far less either way.
+        assert_eq!(budget(Colour::Black), Some((ms(275), ms(600))));
         let fixed = go("go movetime 70 wtime 5").limits(Colour::White, Duration::ZERO, 1);
         assert_eq!(
             fixed.time.map(|time| time.limit),
