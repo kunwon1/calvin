@@ -280,6 +280,9 @@ pub fn status(ovh: &mut impl Ovh) -> TaskResult {
             None => say("    no status reported yet"),
         }
     }
+    for line in up::watchdogs(ovh).report(now) {
+        say(&line);
+    }
     Ok(())
 }
 

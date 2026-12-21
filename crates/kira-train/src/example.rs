@@ -6,6 +6,8 @@
 use kira_datagen::{GameResult, Record};
 use kira_net::{LOGIT, input};
 
+use crate::math::single::{exp, pow};
+
 /// What to teach: how to turn what is known about a position into a target.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Lessons {
@@ -56,7 +58,7 @@ impl Example {
             GameResult::Draw => 0.0,
             GameResult::Win => 0.5,
         };
-        let result = 0.5 + result * lessons.fade.powf(f32::from(record.plies_left()));
+        let result = 0.5 + result * pow(lessons.fade, f32::from(record.plies_left()));
         let score = chances(f32::from(record.score()) / f32::from(LOGIT));
         Self {
             inputs,
@@ -77,7 +79,7 @@ impl Example {
 
 /// Turns the network's output into an expected result from 0 to 1.
 pub fn chances(logit: f32) -> f32 {
-    1.0 / (1.0 + (-logit).exp())
+    1.0 / (1.0 + exp(-logit))
 }
 
 #[cfg(test)]

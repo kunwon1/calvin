@@ -11,6 +11,7 @@
 mod adam;
 mod example;
 mod export;
+mod math;
 mod model;
 mod train;
 

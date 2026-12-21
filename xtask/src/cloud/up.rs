@@ -55,8 +55,8 @@ const CATALOG: &str = "https://api.us.ovhcloud.com/1.0/order/catalog/public/clou
 /// The GitHub workflow that deletes overdue servers.
 const WORKFLOW: &str = "cloud-reap.yml";
 
-/// Its last finished run must be this recent. It runs every 30 minutes, and
-/// GitHub can start scheduled runs an hour late.
+/// Its last finished run must be this recent, when the watchdog on this PC
+/// has not passed. GitHub can start scheduled runs hours late.
 const WORKFLOW_FRESH: i64 = 2 * HOUR;
 
 /// The deadline when none is asked for, and the longest allowed.
@@ -155,44 +155,130 @@ fn cost(price: u64, hours: i64) -> String {
     format!("${}.{:02}", cents / 100, cents % 100)
 }
 
-/// Fails unless the GitHub workflow that deletes overdue servers is active
-/// and its last finished run passed recently.
-fn watchdog(ovh: &mut impl Ovh) -> TaskResult {
-    let path = format!("repos/{{owner}}/{{repo}}/actions/workflows/{WORKFLOW}");
-    let state = ovh.other("gh", &["api", &path, "--jq", ".state"])?;
-    if state.trim() != "active" {
-        return Err(refuse(&format!(
-            "the GitHub workflow {WORKFLOW} is {}, not active",
-            state.trim()
-        )));
+/// Where the watchdog on this PC records its last pass, from the home folder.
+const PC_PASS: &str = "calvin-tools/watchdog/last-pass";
+
+/// It runs every 15 minutes, so an older pass means it has stopped.
+const PC_FRESH: i64 = 30 * MINUTE;
+
+/// What is known of the two watchdogs that delete overdue servers: the one on
+/// this PC, and the GitHub workflow.
+pub struct Watchdogs {
+    pc: Option<i64>,
+    active: Option<String>,
+    last: Option<(String, i64)>,
+    scheduled: Option<i64>,
+}
+
+/// The workflow's newest finished run, of one kind of event or any.
+fn last_run(ovh: &mut impl Ovh, event: Option<&str>) -> Option<(String, i64)> {
+    let mut arguments = vec!["run", "list", "--workflow", WORKFLOW, "--limit", "10"];
+    if let Some(event) = event {
+        arguments.extend(["--event", event]);
     }
-    let last = ovh.other(
-        "gh",
-        &[
-            "run",
-            "list",
-            "--workflow",
-            WORKFLOW,
-            "--limit",
-            "5",
-            "--json",
-            "status,conclusion,createdAt",
-            "--jq",
-            r#"[.[] | select(.status == "completed")][0] | .conclusion + " " + .createdAt"#,
-        ],
-    )?;
+    arguments.extend([
+        "--json",
+        "status,conclusion,createdAt",
+        "--jq",
+        r#"[.[] | select(.status == "completed")][0] | .conclusion + " " + .createdAt"#,
+    ]);
+    let last = ovh.other("gh", &arguments).ok()?;
     let mut parts = last.split_whitespace();
-    let (conclusion, when) = (parts.next(), parts.next().and_then(super::time::moment));
-    match (conclusion, when) {
-        (Some("success"), Some(when)) if ovh.now() - when <= WORKFLOW_FRESH => Ok(()),
-        (Some("success"), Some(when)) => Err(refuse(&format!(
-            "the GitHub workflow {WORKFLOW} last finished {} ago",
-            span(ovh.now() - when)
+    let conclusion = parts.next()?.to_string();
+    Some((conclusion, super::time::moment(parts.next()?)?))
+}
+
+/// Looks at both watchdogs. What cannot be read counts as not known.
+pub fn watchdogs(ovh: &mut impl Ovh) -> Watchdogs {
+    let pc = ovh.read(&at_home(PC_PASS)).ok();
+    let path = format!("repos/{{owner}}/{{repo}}/actions/workflows/{WORKFLOW}");
+    let active = ovh.other("gh", &["api", &path, "--jq", ".state"]).ok();
+    Watchdogs {
+        pc: pc.and_then(|text| super::time::moment(text.trim())),
+        active: active.map(|state| state.trim().to_string()),
+        last: last_run(ovh, None),
+        scheduled: last_run(ovh, Some("schedule")).map(|(_, when)| when),
+    }
+}
+
+impl Watchdogs {
+    fn pc_fresh(&self, now: i64) -> bool {
+        self.pc.is_some_and(|when| now - when <= PC_FRESH)
+    }
+
+    /// Why GitHub's watchdog does not count, if it does not.
+    fn github_fault(&self, now: i64) -> Option<String> {
+        match (&self.active, &self.last) {
+            (Some(state), _) if state != "active" => {
+                Some(format!("workflow is {state}, not active"))
+            }
+            (None, _) => Some("workflow could not be read".to_string()),
+            (_, Some((conclusion, when))) if conclusion != "success" => Some(format!(
+                "last run did not pass: {conclusion} {} ago",
+                span(now - when)
+            )),
+            (_, Some((_, when))) if now - when > WORKFLOW_FRESH => {
+                Some(format!("last run passed {} ago", span(now - when)))
+            }
+            (_, None) => Some("workflow has never run".to_string()),
+            _ => None,
+        }
+    }
+
+    /// Lines for people, with warnings for whatever needs looking at.
+    #[must_use]
+    pub fn report(&self, now: i64) -> Vec<String> {
+        let ago = |when: i64| format!("{} ago", span(now - when));
+        let mut lines = vec![
+            match self.pc {
+                Some(when) => format!("watchdog on this PC: last passed {}", ago(when)),
+                None => "watchdog on this PC: no pass recorded".to_string(),
+            },
+            match &self.last {
+                Some((conclusion, when)) => {
+                    format!("GitHub watchdog: last run {}, {conclusion}", ago(*when))
+                }
+                None => "GitHub watchdog: no finished run found".to_string(),
+            },
+            match self.scheduled {
+                Some(when) => format!("GitHub watchdog: last run on its schedule {}", ago(when)),
+                None => "GitHub watchdog: never run on its schedule yet".to_string(),
+            },
+        ];
+        if !self.pc_fresh(now) {
+            lines.push("WARNING: the watchdog on this PC has not passed in 30 minutes; see Task Scheduler, \"Calvin cloud watchdog\"".to_string());
+        }
+        if self
+            .scheduled
+            .is_none_or(|when| now - when > WORKFLOW_FRESH)
+        {
+            lines.push(
+                "WARNING: GitHub is not running the watchdog on its schedule; see PLAN.md 12.3"
+                    .to_string(),
+            );
+        }
+        lines
+    }
+}
+
+/// Fails unless a watchdog has passed recently: the one on this PC within
+/// 30 minutes, or the GitHub workflow, active, within 2 hours.
+fn watchdog(ovh: &mut impl Ovh) -> TaskResult {
+    let dogs = watchdogs(ovh);
+    let now = ovh.now();
+    for line in dogs.report(now) {
+        say(&line);
+    }
+    match dogs.github_fault(now) {
+        Some(fault) if !dogs.pc_fresh(now) => Err(refuse(&format!(
+            "no watchdog has passed recently: this PC's {}, and GitHub's {fault}",
+            dogs.pc
+                .map_or("has never passed".to_string(), |when| format!(
+                    "last passed {} ago",
+                    span(now - when)
+                ))
         ))),
-        _ => Err(refuse(&format!(
-            "the last run of the GitHub workflow {WORKFLOW} did not pass: {}",
-            last.trim()
-        ))),
+        _ => Ok(()),
     }
 }
 
@@ -831,7 +917,7 @@ mod tests {
             (
                 "workflow stale",
                 |ovh| ovh.answer("gh run", "success 2026-12-20T16:00:00Z\n"),
-                "last finished 3h 30m ago",
+                "last run passed 3h 30m ago",
             ),
             (
                 "price rise",
@@ -869,6 +955,86 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(error.contains("expected one image Ubuntu 24.04"), "{error}");
+    }
+
+    #[test]
+    fn either_watchdog_will_do() {
+        // The PC's watchdog passed 10 minutes ago, so GitHub's may be failing.
+        let mut ovh = ready_to_rent(EVENING);
+        ovh.answer("gh run", "failure 2026-12-20T19:00:00Z\n");
+        ovh.files
+            .push(("last-pass".to_string(), "2026-12-20T19:20:00Z".to_string()));
+        up(&mut ovh, &request(&["c3-4", "1"]).unwrap()).unwrap();
+        // Not when its last pass is over 30 minutes old.
+        let mut ovh = ready_to_rent(EVENING);
+        ovh.answer("gh run", "failure 2026-12-20T19:00:00Z\n");
+        ovh.files
+            .push(("last-pass".to_string(), "2026-12-20T18:50:00Z".to_string()));
+        let error = up(&mut ovh, &request(&[]).unwrap())
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("this PC's last passed 40m ago"), "{error}");
+    }
+
+    #[test]
+    fn the_report_warns_about_what_needs_looking_at() {
+        let mut ovh = ready_to_rent(EVENING);
+        let dogs = watchdogs(&mut ovh);
+        let report = dogs.report(EVENING).join("\n");
+        assert!(
+            report.contains("watchdog on this PC: no pass recorded"),
+            "{report}"
+        );
+        assert!(
+            report.contains("GitHub watchdog: last run 30m ago, success"),
+            "{report}"
+        );
+        assert!(
+            report.contains("last run on its schedule 30m ago"),
+            "{report}"
+        );
+        assert!(
+            report.contains("WARNING: the watchdog on this PC"),
+            "{report}"
+        );
+        assert!(
+            !report.contains("not running the watchdog on its schedule"),
+            "{report}"
+        );
+        ovh.answers.clear();
+        ovh.files
+            .push(("last-pass".to_string(), "2026-12-20T19:25:00Z".to_string()));
+        let report = watchdogs(&mut ovh).report(EVENING).join("\n");
+        assert!(report.contains("last passed 5m ago"), "{report}");
+        assert!(report.contains("no finished run found"), "{report}");
+        assert!(report.contains("never run on its schedule yet"), "{report}");
+        assert!(
+            report.contains("WARNING: GitHub is not running"),
+            "{report}"
+        );
+        assert!(
+            !report.contains("WARNING: the watchdog on this PC"),
+            "{report}"
+        );
+        let quiet = Watchdogs {
+            pc: None,
+            active: None,
+            last: None,
+            scheduled: None,
+        };
+        assert!(
+            quiet
+                .github_fault(EVENING)
+                .unwrap()
+                .contains("could not be read")
+        );
+        let never = Watchdogs {
+            pc: None,
+            active: Some("active".to_string()),
+            last: None,
+            scheduled: None,
+        };
+        assert!(never.github_fault(EVENING).unwrap().contains("never run"));
     }
 
     #[test]

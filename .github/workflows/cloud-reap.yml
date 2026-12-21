@@ -11,9 +11,12 @@
 
 name: Cloud reaper
 
+# GitHub delays or drops scheduled runs at busy times, worst on the hour and
+# half hour, so these run at 13 and 43 minutes past. A watchdog on David's
+# PC, which is always on, runs every 15 minutes as well; see PLAN.md 12.3.
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "13,43 * * * *"
   workflow_dispatch:
 
 permissions:

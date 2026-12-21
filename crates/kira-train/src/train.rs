@@ -11,6 +11,7 @@ use kira_datagen::Record;
 use crate::adam::Adam;
 use crate::example::{Example, Lessons};
 use crate::export::{most_input_weight, most_output_weight};
+use crate::math::single::pow;
 use crate::model::Model;
 
 /// Into how many parts each batch is split, one thread for each.
@@ -83,7 +84,7 @@ pub fn train(
     let steps = f32::from(settings.epochs.saturating_sub(1).max(1));
     for epoch in 0..settings.epochs {
         shuffle(&mut order, &mut rng);
-        let rate = settings.rate * settings.last_rate.powf(f32::from(epoch) / steps);
+        let rate = settings.rate * pow(settings.last_rate, f32::from(epoch) / steps);
         for batch in order.chunks(usize::from(settings.batch.max(1))) {
             let gradient = batch_gradient(&model, batch, settings.lessons);
             adam.step(&mut model, &gradient, rate);

@@ -9,6 +9,7 @@ use calvin_core::Rng;
 use kira_net::{HIDDEN, INPUTS};
 
 use crate::example::{Example, chances};
+use crate::math::double::{exp, ln_1p};
 
 type Layer = [f32; HIDDEN];
 
@@ -106,7 +107,7 @@ impl Model {
     pub fn loss(&self, example: &Example) -> f64 {
         let answer = f64::from(self.answer(example));
         // ln(1 + e^x), written so that large numbers do not overflow.
-        let softplus = answer.max(0.0) + (-answer.abs()).exp().ln_1p();
+        let softplus = answer.max(0.0) + ln_1p(exp(-answer.abs()));
         softplus - f64::from(example.target) * answer
     }
 
