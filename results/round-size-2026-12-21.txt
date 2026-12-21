@@ -1,0 +1,26 @@
+How many training games a learning round should make, 2026-12-21.
+
+One round from kira-9, as round 11 would be (seed 11, 2,000 positions a move), on an
+OVH C3-64 (32 processors), source at commit b601ac0, about 24 minutes and $0.35. Each
+size was made as its own run; each smaller file proved byte for byte the start of the
+64,000-game file. Each network was trained as a round trains (rounds 8 to 10 plus the
+new games, seed 11, 10 epochs, rate 0.001) and played kira-9 under fastchess v1.8.3-alpha,
+Hash 16, 8moves_v3.pgn in random order (seed 11), colours swapped: 1,000 pairs at 10,000
+positions a move, 32 games at once; and for two sizes 200 pairs at 6 s + 0.06 s, 30 at
+once. No game was lost on time. This computer trained the 6,000 network again from the
+same data and got the same bits (sha256 23371f28...7f40).
+
+   games  positions    equal positions     equal time   queen / rook of 100
+   6,000    468,705          -7 +/- 14                   90 /  54
+  12,000    937,118         +13 +/- 14                   96 /  50
+  24,000  1,875,180         +28 +/- 14     +34 +/- 30   100 /  44
+  48,000  3,737,225         +45 +/- 14                   99 /  61
+  64,000  4,974,242         +76 +/- 15    +142 +/- 33    96 /  64
+Elo for the new network against kira-9; +/- is the 95% interval fastchess reports.
+
+Stages, seconds: setup 18, build 23, generate 391, train 102, node-matches 320, finishing 26, time-matches 449, keep 1
+Generating 64,000 games took 160 s; training on them with rounds 8 to 10, 36 s.
+
+Reading, modestly: the gain had not levelled off by 64,000 games; the step from 48,000
+to 64,000 gained the most per game. A round of the old 6,000 games would not have beaten
+kira-9. One round of 64,000 games beat it by 142 +/- 33 Elo at equal time.
