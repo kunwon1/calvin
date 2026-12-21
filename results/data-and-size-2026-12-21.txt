@@ -1,0 +1,59 @@
+How much training data, and how big a network: the 2026-12-20 experiment, run twice.
+
+Run A: David's PC (i5-9500, 6 cores, Windows 10), 2026-12-20, five games at once.
+Run B: an OVH C3-64 (32 processors, AMD EPYC Milan, Ubuntu 24.04), 2026-12-21, the
+first job of `cargo xtask cloud run`: 43 minutes from start to results, about $0.65.
+Both: fastchess v1.8.3-alpha, Hash 16, openings 8moves_v3.pgn in random order (seed 21),
+colours swapped; equal-position matches 1000 pairs at 10,000 nodes a move, equal-time
+matches 200 pairs at 6 s + 0.06 s. Run B played the equal-position matches 32 at once
+and the equal-time matches 30 at once.
+
+Networks: 768x2 -> HIDDEN -> 1, trained seed=10 epochs=10 rate=0.001 on rounds 7-10
+(1x, about 1.64M positions), every other game of them (half), or those plus 6,000,
+12,000 or 18,000 more games a round (2x, 4x), made at 2,000 nodes by the networks of
+the time (kira-6 to kira-8) with the data generator as it stood before the time fix.
+The extra games came out byte for byte the same on both machines (12 of 12 files);
+the trained networks did not, as training splits batches over however many threads
+there are. So run B is a second sample, not a replay.
+
+match                run A (PC)    run B (C3-64)   what
+n-kira9-vs-1x        +5 +/- 14       +11 +/- 13    kira9 vs h64-1x, nodes=10000
+n-half              -29 +/- 14       -19 +/- 14    h64-half vs h64-1x, nodes=10000
+n-2x                +48 +/- 14       +56 +/- 15    h64-2x vs h64-1x, nodes=10000
+n-4x                +70 +/- 15       +81 +/- 14    h64-4x vs h64-1x, nodes=10000
+n-128               -32 +/- 14       -20 +/- 14    h128-1x vs h64-1x, nodes=10000
+n-256               -24 +/- 14       -26 +/- 14    h256-1x vs h64-1x, nodes=10000
+n-128-4x             +3 +/- 14        +3 +/- 14    h128-4x vs h64-4x, nodes=10000
+n-256-4x             -2 +/- 14       -20 +/- 14    h256-4x vs h64-4x, nodes=10000
+t-128               -41 +/- 31       -45 +/- 31    h128-1x vs h64-1x, tc=6+0.06
+t-256               -81 +/- 31       -92 +/- 31    h256-1x vs h64-1x, tc=6+0.06
+t-128-4x            -30 +/- 30       -18 +/- 31    h128-4x vs h64-4x, tc=6+0.06
+t-256-4x            -60 +/- 31*      -49 +/- 28    h256-4x vs h64-4x, tc=6+0.06
+t-4x                +87 +/- 32*     +109 +/- 31    h64-4x vs h64-1x, tc=6+0.06
+* Run A's last two equal-time matches shared the PC with builds and tests and lost
+  11 and 4 games on time; do not use them. Run B lost no game on time.
+Elo for the first-named side; +/- is the 95% interval fastchess reports.
+
+Speed, positions a second on one thread (bench):
+  run A: hidden 64 1809532, 128 1547954, 256 1214410
+  run B: hidden 64 1950173, hidden 128 1379186, hidden 256 1283763
+  (Test jobs on the same size of server measured 2692473 for hidden 64: servers vary.)
+
+Finishing won endgames, 100 games each at 10,000 nodes, queen / rook against a bare king:
+  kira-9.kira      run A 100 /  75    run B 100 /  75
+  h64-half.kira    run A 100 /  48    run B 100 /  48
+  h64-1x.kira      run A 100 /  69    run B 100 /  71
+  h64-2x.kira      run A 100 /  87    run B 100 /  91
+  h64-4x.kira      run A 100 /  72    run B  99 /  71
+  h128-1x.kira     run A 100 /  61    run B 100 /  55
+  h256-1x.kira     run A 100 /  52    run B 100 /  58
+  h128-4x.kira     run A  90 /  67    run B  92 /  87
+  h256-4x.kira     run A  78 /  66    run B  83 /  75
+
+Run B's stages, seconds: setup 24, build 81, generate 265, train 355, speed 12, node-matches 655, finishing 53, time-matches 1143, keep 0
+
+Reading, modestly: more training games is the larger gain, about +50 Elo at twice
+the games and +70 to +80 at four times at equal positions, and +109 +/- 31 at four
+times at equal time (run B only). Bigger networks gain nothing at either amount of
+data and lose at equal time, being slower. The bigger networks trained on four times
+the games failed to win queen against king in 8 to 22 games of 100, in both runs.

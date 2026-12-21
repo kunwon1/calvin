@@ -15,7 +15,7 @@ use std::env;
 use std::path::PathBuf;
 
 use super::time::{HOUR, MINUTE, name, span};
-use super::{Ovh, Server, list, project};
+use super::{Ovh, Server, list, project, store};
 use crate::{TaskError, TaskResult, say};
 
 /// A size of server that may be rented.
@@ -69,6 +69,9 @@ const LOOK_EVERY: std::time::Duration = std::time::Duration::from_secs(15);
 
 /// The script the server runs to delete itself.
 const REAPER: &str = include_str!("reaper.sh");
+
+/// The script the server runs to report its status to storage.
+const STATUS: &str = include_str!("status.sh");
 
 /// What `up` was asked for.
 #[derive(Debug, PartialEq, Eq)]
@@ -193,6 +196,22 @@ fn watchdog(ovh: &mut impl Ovh) -> TaskResult {
     }
 }
 
+/// The size's hourly price from OVH's price list, if within what was approved.
+fn current_price(ovh: &mut impl Ovh, size: &Size) -> Result<u64, TaskError> {
+    let catalog = ovh.other("curl", &["--silent", "--show-error", "--fail", CATALOG])?;
+    let price = price(&catalog, size.name)
+        .ok_or_else(|| refuse(&format!("no hourly price in US dollars for {}", size.name)))?;
+    if price > size.most_price {
+        return Err(refuse(&format!(
+            "{} now costs {} an hour, more than the {} approved",
+            size.name,
+            dollars(price),
+            dollars(size.most_price)
+        )));
+    }
+    Ok(price)
+}
+
 /// The server's own key, from a file of two lines, `client_id=` and
 /// `client_secret=`.
 fn server_key(text: &str) -> Option<(String, String)> {
@@ -239,6 +258,9 @@ struct Reaper<'a> {
     name: &'a str,
     deadline: i64,
     key: &'a (String, String),
+    /// Where the server uploads its results, and its status.
+    results_link: &'a str,
+    status_link: &'a str,
 }
 
 /// The server's start-up instructions, for cloud-init.
@@ -269,20 +291,29 @@ fn start_up(reaper: &Reaper<'_>, ssh: Option<&str>, self_delete: bool) -> String
          After=network-online.target\nWants=network-online.target\n\n\
          [Service]\nExecStart=/usr/local/bin/calvin-reaper\nRestart=on-failure\nRestartSec=60\n\n\
          [Install]\nWantedBy=multi-user.target";
+    let status = "[Unit]\nDescription=Reports this server's status to storage\n\
+         After=network-online.target\nWants=network-online.target\n\n\
+         [Service]\nExecStart=/usr/local/bin/calvin-status\nRestart=always\nRestartSec=60\n\n\
+         [Install]\nWantedBy=multi-user.target";
     lines.push("write_files:".to_string());
     for (path, permissions, content) in [
         ("/etc/calvin/reaper.env", "0600", settings.as_str()),
+        ("/etc/calvin/results-link", "0600", reaper.results_link),
+        ("/etc/calvin/status-link", "0600", reaper.status_link),
         ("/usr/local/bin/calvin-reaper", "0755", REAPER),
+        ("/usr/local/bin/calvin-status", "0755", STATUS),
         ("/etc/systemd/system/calvin-reaper.service", "0644", service),
+        ("/etc/systemd/system/calvin-status.service", "0644", status),
     ] {
         lines.push(format!("  - path: {path}"));
         lines.push(format!("    permissions: '{permissions}'"));
         lines.push("    content: |".to_string());
         lines.push(indent(content));
     }
+    lines.push("runcmd:".to_string());
+    lines.push("  - [systemctl, daemon-reload]".to_string());
+    lines.push("  - [systemctl, enable, --now, calvin-status.service]".to_string());
     if self_delete {
-        lines.push("runcmd:".to_string());
-        lines.push("  - [systemctl, daemon-reload]".to_string());
         lines.push("  - [systemctl, enable, --now, calvin-reaper.service]".to_string());
     }
     lines.join("\n") + "\n"
@@ -329,6 +360,29 @@ fn parts(ovh: &mut impl Ovh, project: &str, size: &Size) -> Result<(String, Stri
     Ok((flavor, image))
 }
 
+/// The links a server uploads its results and its status through. They
+/// outlive its deadline, `left` seconds away, by two hours, for a job that
+/// ends late.
+fn links(
+    ovh: &mut impl Ovh,
+    project: &str,
+    name: &str,
+    left: i64,
+) -> Result<(String, String), TaskError> {
+    let container = store::container(ovh, project)?;
+    let lasts = left + 2 * HOUR;
+    let results = store::link(ovh, project, &container, "PUT", &store::object(name), lasts)?;
+    let status = store::link(
+        ovh,
+        project,
+        &container,
+        "PUT",
+        &store::status_object(name),
+        lasts,
+    )?;
+    Ok((results, status))
+}
+
 /// Rents one server, after the checks and a yes.
 pub fn up(ovh: &mut impl Ovh, request: &Request) -> TaskResult {
     let size = request.size;
@@ -341,17 +395,7 @@ pub fn up(ovh: &mut impl Ovh, request: &Request) -> TaskResult {
         )));
     }
     watchdog(ovh)?;
-    let catalog = ovh.other("curl", &["--silent", "--show-error", "--fail", CATALOG])?;
-    let price = price(&catalog, size.name)
-        .ok_or_else(|| refuse(&format!("no hourly price in US dollars for {}", size.name)))?;
-    if price > size.most_price {
-        return Err(refuse(&format!(
-            "{} now costs {} an hour, more than the {} approved",
-            size.name,
-            dollars(price),
-            dollars(size.most_price)
-        )));
-    }
+    let price = current_price(ovh, size)?;
     let key_file = key_file();
     let key = server_key(&ovh.read(&key_file)?).ok_or_else(|| {
         refuse(&format!(
@@ -370,6 +414,7 @@ pub fn up(ovh: &mut impl Ovh, request: &Request) -> TaskResult {
     let deadline = now + request.hours * HOUR;
     let deadline = deadline - deadline % MINUTE;
     let name = name(deadline);
+    let (results_link, status_link) = links(ovh, &project, &name, deadline - now)?;
     say(&format!(
         "about to create {name}: {} in {REGION}, {}",
         size.name,
@@ -398,6 +443,8 @@ pub fn up(ovh: &mut impl Ovh, request: &Request) -> TaskResult {
         name: &name,
         deadline,
         key: &key,
+        results_link: &results_link,
+        status_link: &status_link,
     };
     let script = start_up(&reaper, ssh.as_deref(), request.self_delete);
     ovh.call(&[
@@ -542,6 +589,8 @@ mod tests {
             name: "calvin-until-20261220T1930Z",
             deadline: EVENING,
             key: &key,
+            results_link: "https://store/results/x.tar.gz?sig=1",
+            status_link: "https://store/results/x.status.txt?sig=2",
         };
         let script = start_up(&reaper, Some("ssh-ed25519 AAAA me"), true);
         assert!(
@@ -552,6 +601,8 @@ mod tests {
             "      CALVIN_DEADLINE=1797795000\n",
             "      CALVIN_NAME=calvin-until-20261220T1930Z\n",
             "    permissions: '0600'\n",
+            "  - path: /etc/calvin/results-link\n",
+            "      https://store/results/x.tar.gz?sig=1\n",
             "      #!/bin/bash\n",
             "  - [systemctl, enable, --now, calvin-reaper.service]\n",
         ] {
@@ -560,7 +611,10 @@ mod tests {
         // Blank lines of the script stay blank, so no line ends in spaces.
         assert!(!script.lines().any(|line| line.ends_with(' ')));
         let quiet = start_up(&reaper, None, false);
-        assert!(!quiet.contains("ssh_authorized_keys") && !quiet.contains("runcmd"));
+        assert!(
+            !quiet.contains("ssh_authorized_keys") && !quiet.contains("calvin-reaper.service]")
+        );
+        assert!(quiet.contains("  - [systemctl, enable, --now, calvin-status.service]\n"));
     }
 
     /// Runs the reaper script with a pretend `ovhcloud` that records calls.
@@ -605,6 +659,69 @@ mod tests {
     }
 
     #[test]
+    fn the_status_says_what_the_job_is_doing() {
+        let folder = env::temp_dir().join(format!("calvin-status-{}", std::process::id()));
+        let job = folder.join("job");
+        std::fs::create_dir_all(&job).unwrap();
+        let path = |name: &str| folder.join(name).to_string_lossy().replace('\\', "/");
+        std::fs::write(folder.join("status.sh"), STATUS).unwrap();
+        std::fs::write(job.join("stage"), "train\n").unwrap();
+        std::fs::write(job.join("job.log"), "one\ntwo\n").unwrap();
+        std::fs::write(folder.join("link"), "https://store/s?sig=2").unwrap();
+        std::fs::write(
+            folder.join("reaper.env"),
+            "CALVIN_NAME=calvin-x\nCALVIN_DEADLINE=0\n",
+        )
+        .unwrap();
+        std::fs::write(
+            folder.join("curl"),
+            format!(
+                "#!/bin/bash\ncp \"$5\" '{}'\necho \"$6\" > '{}'\n",
+                path("sent"),
+                path("sent-to")
+            ),
+        )
+        .unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let program = folder.join("curl");
+            std::fs::set_permissions(program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let output = std::process::Command::new("sh")
+            .arg(path("status.sh"))
+            .arg("once")
+            .env("CALVIN_REAPER_ENV", path("reaper.env"))
+            .env("CALVIN_STATUS_LINK", path("link"))
+            .env("CALVIN_JOB", path("job"))
+            .env("CALVIN_CURL", path("curl"))
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let sent = std::fs::read_to_string(folder.join("sent")).unwrap();
+        assert!(sent.starts_with("server: calvin-x\nat: "), "{sent}");
+        assert!(
+            sent.contains("job: running\nstage: train\nlog:\n  one\n  two\n"),
+            "{sent}"
+        );
+        let to = std::fs::read_to_string(folder.join("sent-to")).unwrap();
+        assert_eq!(to.trim(), "https://store/s?sig=2");
+        // A failed upload is reported as failed.
+        std::fs::write(folder.join("curl"), "#!/bin/bash\nexit 22\n").unwrap();
+        let failed = std::process::Command::new("sh")
+            .arg(path("status.sh"))
+            .arg("once")
+            .env("CALVIN_REAPER_ENV", path("reaper.env"))
+            .env("CALVIN_STATUS_LINK", path("link"))
+            .env("CALVIN_JOB", path("job"))
+            .env("CALVIN_CURL", path("curl"))
+            .output()
+            .unwrap();
+        assert!(!failed.status.success(), "{failed:?}");
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
     fn the_reaper_deletes_its_own_server() {
         let expected = "cloud instance list --cloud-project abc123 \
             --filter targetSpec.name==\"calvin-x\" -o id\n\
@@ -625,6 +742,14 @@ mod tests {
             ("curl".to_string(), CATALOG_PART.to_string()),
             ("flavor list".to_string(), "flavor-1\n".to_string()),
             ("image list".to_string(), "image-1\n".to_string()),
+            (
+                "bucket list".to_string(),
+                "calvin-results-ab12\n".to_string(),
+            ),
+            (
+                "generate-presigned-url".to_string(),
+                "https://store/results/x.tar.gz?sig=1\n".to_string(),
+            ),
             ("instance get".to_string(), "a server\n".to_string()),
         ];
         ovh.files = vec![
@@ -778,6 +903,9 @@ mod tests {
             .iter()
             .find(|call| call.contains("instance create"))
             .unwrap();
-        assert!(!create.contains("runcmd") && !create.contains("ssh_authorized_keys"));
+        assert!(
+            !create.contains("calvin-reaper.service]") && !create.contains("ssh_authorized_keys")
+        );
+        assert!(create.contains("calvin-status.service]"));
     }
 }

@@ -29,6 +29,7 @@ use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub mod job;
+mod store;
 mod time;
 pub mod up;
 
@@ -270,6 +271,14 @@ pub fn status(ovh: &mut impl Ovh) -> TaskResult {
     say(&format!("{} servers in {PROJECT}", servers.len()));
     for server in &servers {
         say(&describe(server, now));
+        match store::status(ovh, &project, &server.name) {
+            Some(status) => {
+                for line in status.lines() {
+                    say(&format!("    {line}"));
+                }
+            }
+            None => say("    no status reported yet"),
+        }
     }
     Ok(())
 }
