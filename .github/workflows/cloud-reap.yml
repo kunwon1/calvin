@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: 2026 David Moore
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Deletes rented servers that are past their deadline or 12 hours old.
+#
+# This runs on GitHub's machines, so it works when the computer that started
+# a server is off and when the server itself has hung. Its OVH key can only
+# list and delete servers in the project, and is kept in the repository's
+# secrets. A run that cannot reach OVH or delete a server fails, and GitHub
+# emails the failure.
+
+name: Cloud reaper
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloud-reap
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  reap:
+    name: Delete overdue servers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install OVH's ovhcloud program
+        run: |
+          cd "$RUNNER_TEMP"
+          gh release download v0.17.2 --repo ovh/ovhcloud-cli \
+            --pattern ovhcloud-cli_Linux_x86_64.tar.gz
+          sha256sum --check <<'END'
+          20ae9bdc88c8aa34d3874bbe66ebcb99887c57e125b82797adab3387b619de47  ovhcloud-cli_Linux_x86_64.tar.gz
+          END
+          tar xzf ovhcloud-cli_Linux_x86_64.tar.gz ovhcloud
+          echo "OVHCLOUD=$RUNNER_TEMP/ovhcloud" >> "$GITHUB_ENV"
+      - run: cargo xtask cloud reap
+        env:
+          OVH_ENDPOINT: ovh-us
+          OVH_CLIENT_ID: ${{ secrets.OVH_REAPER_CLIENT_ID }}
+          OVH_CLIENT_SECRET: ${{ secrets.OVH_REAPER_CLIENT_SECRET }}

@@ -463,10 +463,12 @@ David may rent cloud services to speed things up. Not a commitment.
 
 1. **Every server in the project lives at most 12 hours,** whatever made it, and a server's name carries its own, shorter deadline (`calvin-until-20261220T1930Z`). `cargo xtask cloud reap` deletes whatever is past either. Done.
 2. **`cargo xtask cloud down`** deletes everything and waits until OVH confirms. Done.
-3. **The server deletes itself** at its deadline and when its job ends, with a key that can only list and delete servers in the project. Not built yet.
-4. **A scheduled GitHub workflow runs `reap` every 30 minutes,** independent of this computer and of the server, with its own list-and-delete key stored as a GitHub secret. Not built yet.
+3. **The server deletes itself** at its deadline and when its job ends, with a key that can only list and delete servers in the project. The key exists (2026-12-20); the server's side is not built yet.
+4. **A scheduled GitHub workflow runs `reap` every 30 minutes,** independent of this computer and of the server, with its own list-and-delete key stored as a GitHub secret: `.github/workflows/cloud-reap.yml`. GitHub runs scheduled work late at busy times, so expect 30 to 60 minutes between runs. Built 2026-12-20.
 5. **`cargo xtask cloud up`** will offer only approved sizes, billed by the hour, one server at a time to begin with; it will state the price and the most a run can cost and ask first, and refuse to start if the GitHub workflow is not active. The tool never locks a server (a lock blocks deletion) and never switches one to monthly billing. Not built yet.
 6. **Before the first C3-64,** a trial on the smallest size proves that each of the self-delete timer, the workflow and `down` deletes a server on its own.
+
+**The restricted keys** (2026-12-20) are two OVH service accounts, `calvin-reaper` for the GitHub workflow and `calvin-server` for the servers, and one access policy, `calvin-list-delete-servers`, that lets them see the calvin-dev project and list and delete its servers, nothing else. Checked: the server key lists servers, and OVH refuses it creating one and reading the project's billing alerts. David created the accounts and holds their secrets; the workflow's are GitHub secrets, the server's is a file outside the repository.
 
 David chose OVH, the program, the project, the server size and the budget; the safeguards are Claude's proposal, which David approved. Never put a server's address, an email address or a key in the repository.
 
@@ -559,7 +561,14 @@ None of these blocks build steps 1 to 4.
       - Expected for an engine that learns everything from its own games: chasing a bare king gives it little to learn from.
       - Published remedies: endgame tables (Milton), training games started from endgames, more training. Training games from endgames is already queued.
     - **Nothing here calls for a change of course.**
-13. **Cloud tooling still to build** (section 12.3): the server's own deletion, the GitHub workflow and its key, `cloud up`, and the trial on the smallest size. The OVH program is installed outside the repository, in `calvin-tools`; `cloud` tasks find it on the `PATH` or through the `OVHCLOUD` variable.
+13. **Cloud tooling still to build** (section 12.3): the server's own deletion, `cloud up`, a check in `cloud up` that the GitHub workflow is active, and the trial on the smallest size. The OVH program is installed outside the repository, in `calvin-tools`; `cloud` tasks find it on the `PATH` or through the `OVHCLOUD` variable.
+14. **A Lichess bot, once the cloud tooling is finished** (David's idea, 2026-12-20): the latest Calvin playing on Lichess around the clock, every game recorded, the records published on GitHub as they come, and Claude reviewing them now and then for anything interesting. To settle when it starts:
+    - a fresh Lichess account, upgraded to a bot account (which needs one that has played no games), and a Lichess token David creates himself;
+    - our own connector, or the open-source lichess-bot program, which the sourcing rules should allow as general tooling (5.2);
+    - whether the game records go in this repository or a separate one, since a bot playing around the clock piles up a lot of games;
+    - where it runs: this computer or a small rented server, which would need its own lifetime rules, as section 12.3 allows no server past 12 hours.
+    - **On the README, prominently** (David, 2026-12-20): how Calvin improves over time in its Lichess games, such as its rating across engine versions, stated modestly and with error bars (principle 5). The README's opening wording is decision 27, so any change to it goes to David first.
+    - **Then a full update pass on the README.**
 
 ## Appendix A. Alternatives considered
 

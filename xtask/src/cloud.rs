@@ -14,8 +14,11 @@
 //!
 //! The project holds only Calvin's servers, so "everything" is safe to mean
 //! everything. `ovhcloud` must be on the `PATH` or named by the `OVHCLOUD`
-//! variable, and logged in. It reads its login from the folder it starts
-//! in, so it is started in the home folder.
+//! variable, and logged in. It reads a saved login from the folder it starts
+//! in, so it is started in the home folder; given a key in the `OVH_CLIENT_ID`
+//! and `OVH_CLIENT_SECRET` variables instead, as a restricted key is, it is
+//! started where no saved login can be found, because it refuses to choose
+//! between two.
 
 use std::env;
 use std::path::PathBuf;
@@ -85,13 +88,13 @@ impl Ovh for Program {
     }
 }
 
-/// Runs a program in the home folder and returns what it prints, or what
+/// Runs a program in [`folder`] and returns what it prints, or what
 /// went wrong in its own words.
 fn run(program: &str, arguments: &[&str]) -> Result<String, TaskError> {
     let description = format!("{program} {}", arguments.join(" "));
     let output = Command::new(program)
         .args(arguments)
-        .current_dir(home())
+        .current_dir(folder(env::var_os("OVH_CLIENT_ID").is_some()))
         .output()
         .map_err(|error| TaskError::Io(description.clone(), error))?;
     let printed = String::from_utf8_lossy(&output.stdout).into_owned();
@@ -107,8 +110,12 @@ fn run(program: &str, arguments: &[&str]) -> Result<String, TaskError> {
     }
 }
 
-/// The user's home folder, or the current one if there is none.
-fn home() -> PathBuf {
+/// Where to start `ovhcloud`: the home folder, where a saved login is, or
+/// the temporary folder when a key is given instead.
+fn folder(key_given: bool) -> PathBuf {
+    if key_given {
+        return env::temp_dir();
+    }
     env::var_os("USERPROFILE")
         .or_else(|| env::var_os("HOME"))
         .map_or_else(|| PathBuf::from("."), PathBuf::from)
@@ -755,6 +762,7 @@ mod tests {
         program.pause(Duration::ZERO);
         assert!(program.now() > EVENING - 365 * DAY);
         assert!(Program::new().path.contains("ovhcloud") || env::var("OVHCLOUD").is_ok());
-        assert!(home().is_dir());
+        assert!(folder(false).is_dir());
+        assert_eq!(folder(true), env::temp_dir());
     }
 }
