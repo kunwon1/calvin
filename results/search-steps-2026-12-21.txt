@@ -1,0 +1,70 @@
+Search steps of build step 5, 2026-12-21.
+
+Each step was built on the one before and matched against it on David's computer (Intel
+i5-9500, 6 cores, Windows 10), under fastchess v1.8.3-alpha, kira-15 on both sides, Hash
+16, openings 8moves_v3.pgn in random order (seed 41), colours swapped, 3 games at once
+while the Lichess bot also ran. SPRT with bounds [0, 10] Elo, alpha = beta = 0.05.
+Elo is for the newer build; +/- is the 95% interval fastchess reports.
+
+== At 10,000 positions a move, each step against the one before
+
+principal variation search, against 0.2.0
+Elo: 13.45 +/- 10.44, nElo: 17.56 +/- 13.60
+Games: 2506, Wins: 1092, Losses: 995, Draws: 419, Points: 1301.5 (51.94 %)
+Ptnml(0-2): [133, 128, 664, 165, 163]
+SPRT ([0.00, 10.00]) completed - H1 was accepted
+
+killer moves and history, against the above
+Elo: 46.01 +/- 22.92, nElo: 54.84 +/- 26.96
+Games: 638, Wins: 311, Losses: 227, Draws: 100, Points: 361.0 (56.58 %)
+Ptnml(0-2): [32, 31, 141, 51, 64]
+SPRT ([0.00, 10.00]) completed - H1 was accepted
+
+null move, against the above
+Elo: 27.14 +/- 16.84, nElo: 34.01 +/- 20.99
+Games: 1052, Wins: 475, Losses: 393, Draws: 184, Points: 567.0 (53.90 %)
+Ptnml(0-2): [51, 62, 251, 78, 84]
+SPRT ([0.00, 10.00]) completed - H1 was accepted
+
+late move reductions, against the above
+Elo: 41.24 +/- 21.67, nElo: 45.25 +/- 23.52
+Games: 838, Wins: 397, Losses: 298, Draws: 143, Points: 468.5 (55.91 %)
+Ptnml(0-2): [54, 52, 147, 73, 93]
+SPRT ([0.00, 10.00]) completed - H1 was accepted
+
+check extension, against the above
+Elo: 36.80 +/- 20.06, nElo: 44.67 +/- 24.14
+Games: 796, Wins: 373, Losses: 289, Draws: 134, Points: 440.0 (55.28 %)
+Ptnml(0-2): [43, 38, 177, 72, 68]
+SPRT ([0.00, 10.00]) completed - H1 was accepted
+
+Rejected, against the check extension:
+aspiration windows and principal variation search at the root
+Elo: -9.47 +/- 13.61, Games: 1872, SPRT completed - H0 was accepted
+principal variation search at the root alone
+Elo: -9.33 +/- 13.64, Games: 1862, SPRT completed - H0 was accepted
+
+== At equal time
+
+the first four steps together, against 0.2.0, 8 s + 0.08 a move
+Elo: 315.08 +/- 60.70, nElo: 408.02 +/- 46.55
+Games: 214, Wins: 172, Losses: 18, Draws: 24, Points: 184.0 (85.98 %)
+SPRT ([0.00, 10.00]) completed - H1 was accepted
+
+check extension, against late move reductions, 8 s + 0.08
+Elo: 21.50 +/- 14.55, nElo: 25.22 +/- 17.01
+Games: 1602, Wins: 629, Losses: 530, Draws: 443, Points: 850.5 (53.09 %)
+SPRT ([0.00, 10.00]) completed - H1 was accepted
+
+all five steps (Calvin 0.3.0's search), against 0.2.0, 30 s + 0.3
+Elo: 312.73 +/- 50.07, nElo: 490.61 +/- 47.22
+Games: 208, Wins: 158, Losses: 9, Draws: 41, Points: 178.5 (85.82 %)
+Ptnml(0-2): [0, 1, 11, 34, 58]
+SPRT ([0.00, 10.00]) completed - H1 was accepted
+
+No match had a game lost on time, an illegal move or a crash.
+
+Reading, modestly: against 0.2.0 alone, the new search is about 300 Elo stronger at fast
+time controls, and the gain held at 30 s + 0.3. These are gains against Calvin itself;
+against other engines they may well be smaller (decision 42). The equal-time matches
+were short, so their margins are wide.

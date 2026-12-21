@@ -8,9 +8,14 @@ We do not call this a clean-room implementation. The AI model was trained on pub
 
 ## Where it stands
 
-Calvin knows the rules, looks ahead and manages its clock. Its evaluation is a small network that has been through twenty rounds of learning from its own games, starting from random numbers. **It is still early.** Its search has none of the pruning that strong engines rely on yet, it does not always finish won endgames, and it has not been measured on any rating list.
+Calvin knows the rules, looks ahead and manages its clock. Its evaluation is a small network that has been through twenty rounds of learning from its own games, starting from random numbers. Its search has the first of the standard techniques that strong engines use to look deeper in the same time, each kept only after a match showed it helped. **It is still early.** It does not always finish won endgames, and it has not been measured on any rating list.
 
-What has been measured, against its own earlier networks only: the network built into version 0.2.0 beat the one in 0.1.0 by 197 ± 17 Elo over 2,000 games at 10,000 positions a move, and by 259 ± 41 over 400 games at 6 seconds a game. Gains measured that way overstate what other opponents would see. Every match is in [`results/`](results).
+What has been measured, against Calvin's own earlier versions only:
+
+- The search in version 0.3.0 beat 0.2.0 by 313 ± 50 Elo over 208 games at 30 seconds plus 0.3 a move.
+- The network built into 0.2.0 beat the one in 0.1.0 by 197 ± 17 Elo over 2,000 games at 10,000 positions a move.
+
+Gains measured that way overstate what other opponents would see. Every match is in [`results/`](results).
 
 [`PLAN.md`](PLAN.md) has the goals, the design and the order of work.
 

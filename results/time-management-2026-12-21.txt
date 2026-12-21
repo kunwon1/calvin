@@ -1,0 +1,27 @@
+Two time limits against one, 2026-12-21.
+
+The two-limit time management (a share of the clock to aim for, a hard limit three
+times that) against the single limit of 2026-12-20, kira-15 on both sides, Hash 16,
+openings 8moves_v3.pgn in random order, colours swapped, under fastchess v1.8.3-alpha on
+rented OVH servers (C3-64, 32 processors, Ubuntu 24.04), 30 games at once. SPRT with
+bounds [0, 10] Elo; both matches stopped at their game limit without a verdict. Elo is
+for the two limits; +/- is the 95% interval fastchess reports.
+
+== 10 s + 0.1 a move, 87 minutes, about $1.30
+Elo: 4.98 +/- 6.86, nElo: 6.39 +/- 8.79
+LOS: 92.28 %, DrawRatio: 45.03 %
+Games: 6000, Wins: 2330, Losses: 2244, Draws: 1426, Points: 3043.0 (50.72 %)
+Ptnml(0-2): [314, 487, 1351, 495, 353]
+LLR: -0.02 (-0.5%) (-2.94, 2.94) [0.00, 10.00]
+lost on time: 0
+
+== 60 s + 0.6 a move, 109 minutes, about $1.60
+Elo: 4.05 +/- 15.19, nElo: 5.25 +/- 19.66
+LOS: 69.96 %, DrawRatio: 44.17 %
+Games: 1200, Wins: 443, Losses: 429, Draws: 328, Points: 607.0 (50.58 %)
+Ptnml(0-2): [61, 102, 265, 106, 66]
+LLR: -0.16 (-5.3%) (-2.94, 2.94) [0.00, 10.00]
+lost on time: 0
+
+Reading, modestly: no harm found and perhaps a few Elo gained, with no game lost on
+time; not a proven gain. Committed as safe (decision 41).

@@ -148,7 +148,8 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - The forced-checkmate test now has a strict part without reductions and a part with them that allows two plies of slack (decision 38). The plain-search comparison extends in check as the search does (decision 39).
 - `bench` went from 651,154 to 495,964 positions.
 - The two-limit time management is committed too, as safe rather than a gain (decision 41).
-- Next: release 0.3.0 and move the Lichess bot to it, then learning rounds with the new search making the games (decision 40).
+- All five steps together against 0.2.0 at 30 s + 0.3: +313 ± 50 over 208 games (158 wins, 9 losses, 41 draws), SPRT accepted, no time losses. Results in `results/search-steps-2026-12-21.txt` and `results/time-management-2026-12-21.txt`.
+- These, with kira-15 unchanged, are Calvin 0.3.0. Next: move the Lichess bot to it, then learning rounds with the new search making the games (decision 40).
 
 ## 3. Architecture
 
