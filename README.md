@@ -20,7 +20,7 @@ Ready-built programs for Windows and Linux are on the [releases page](https://gi
 
 ## Play it on Lichess
 
-Calvin plays on Lichess as [calvinbot9000](https://lichess.org/@/calvinbot9000), a bot account that plays the latest release and announces its version when a game starts. Anyone can challenge it to blitz or rapid, rated or casual. Its rating there is the first outside measure of its strength; it is new, so the rating is still settling.
+Calvin plays on Lichess as [calvinbot9000](https://lichess.org/@/calvinbot9000), a bot account that plays the latest release and announces its version when a game starts. Anyone can challenge it to blitz or rapid, rated or casual. Its rating there is the first outside measure of its strength; it is new, so the rating is still settling. Every finished game is published, by version, in [calvin-archives](https://github.com/kunwon1/calvin-archives).
 
 ## Running it
 
