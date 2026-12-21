@@ -342,8 +342,20 @@ impl<E: Evaluator> Worker<'_, E> {
         let mut best = -Score::INFINITE;
         let mut best_move = 0;
         let mut bound = Bound::Upper;
-        for mv in in_order(&moves, known.map_or(0, |entry| entry.best)) {
-            let score = self.try_move(mv, depth - 1, ply, alpha, beta)?;
+        for (tried, mv) in in_order(&moves, known.map_or(0, |entry| entry.best)).enumerate() {
+            // The first move is searched in full. The others are first only
+            // asked whether they beat it, which is quicker; one that does is
+            // searched again in full.
+            let score = if tried == 0 {
+                self.try_move(mv, depth - 1, ply, alpha, beta)?
+            } else {
+                let probe = self.try_move(mv, depth - 1, ply, alpha, alpha.just_above())?;
+                if probe > alpha && probe < beta {
+                    self.try_move(mv, depth - 1, ply, alpha, beta)?
+                } else {
+                    probe
+                }
+            };
             if score > best {
                 best = score;
                 best_move = brief(mv);

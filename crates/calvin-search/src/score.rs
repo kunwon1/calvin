@@ -42,6 +42,13 @@ impl Score {
         Self(Self::MATED_NOW + i16::from(ply))
     }
 
+    /// The next score up: a window from a score to this one only asks
+    /// whether something is better.
+    #[must_use]
+    pub(crate) const fn just_above(self) -> Self {
+        Self(self.0.saturating_add(1))
+    }
+
     /// The score as a number.
     #[must_use]
     pub const fn value(self) -> i16 {
@@ -110,6 +117,13 @@ mod tests {
         assert_eq!(best.plies_to_mate(), None);
         assert_eq!(Score::evaluation(i32::MIN), -best);
         assert_eq!(Score::evaluation(12).value(), 12);
+    }
+
+    #[test]
+    fn nothing_fits_between_a_score_and_the_next_one_up() {
+        let score = Score::evaluation(12);
+        assert!(score.just_above() > score);
+        assert_eq!(score.just_above().value(), 13);
     }
 
     #[test]
