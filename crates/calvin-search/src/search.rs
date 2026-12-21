@@ -775,6 +775,23 @@ mod tests {
         assert_eq!(ask(ahead, 4, 1, Score::evaluation(1000)), None);
     }
 
+    /// Found on 2026-12-21: with late move reductions, this checkmate in three
+    /// moves needed a search six plies deep instead of five.
+    #[test]
+    fn reductions_can_be_switched_off_for_exact_depth() {
+        let text = "8/R7/3p3K/8/8/Q6r/7N/4k3 w - - 0 1";
+        let table = TranspositionTable::new(1).unwrap();
+        let stop = StopSignal::default();
+        let game = Game::new(text.parse().unwrap());
+        let exact = Search::new(&arbitrary, &table, &stop).without_reductions();
+        let found = exact.run(&game, &Limits::depth(5), |_| {});
+        assert_eq!(found.lines[0].score.plies_to_mate(), Some(5));
+        table.clear();
+        let reduced = Search::new(&arbitrary, &table, &stop);
+        let found = reduced.run(&game, &Limits::depth(5 + 2), |_| {});
+        assert!(found.lines[0].score.plies_to_mate().is_some());
+    }
+
     #[test]
     fn old_experience_fades() {
         let table = TranspositionTable::new(0).unwrap();
