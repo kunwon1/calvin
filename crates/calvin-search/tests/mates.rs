@@ -7,11 +7,21 @@
 //! put down at random. A solver that only knows "every reply loses" decides
 //! which of them are forced checkmates, and in how many moves. The search must
 //! then find the same, whatever its evaluator believes.
+//!
+//! Two tests (decision 38). Without reductions, a search `n` plies deep must
+//! find every checkmate in `n` plies: the core search is exact. With them,
+//! moves late in the order are looked at less deeply on purpose, so the search
+//! may need a few plies more, but no more than [`SLACK`].
 
 use std::thread;
 
 use calvin_core::{Position, Rng};
 use calvin_search::{Game, Limits, Search, StopSignal, TableError, TranspositionTable};
+
+/// How many plies more than the checkmate's length the full search may need.
+/// Measured on these positions, 2026-12-21: one ply is not enough for some,
+/// two is for all.
+const SLACK: u8 = 2;
 
 /// Whether the player to move can force checkmate within `moves` moves.
 fn can_mate(position: &mut Position, moves: u8) -> bool {
@@ -67,7 +77,10 @@ fn from_random_squares(rng: &mut Rng) -> Option<Position> {
 }
 
 /// Solves random positions and counts the checkmates in one, two and three.
-fn solve(seed: u64) -> Result<[u32; 3], TableError> {
+///
+/// With `reductions`, the search may look `SLACK` plies further and still
+/// must find a checkmate that works, though perhaps not the shortest.
+fn solve(seed: u64, reductions: bool) -> Result<[u32; 3], TableError> {
     let mut rng = Rng::new(seed);
     let table = TranspositionTable::new(1)?;
     let stop = StopSignal::default();
@@ -77,6 +90,12 @@ fn solve(seed: u64) -> Result<[u32; 3], TableError> {
         mine.into_iter().map(|_| -1).sum()
     };
     let search = Search::new(&perverse, &table, &stop);
+    let search = if reductions {
+        search
+    } else {
+        search.without_reductions()
+    };
+    let slack = if reductions { SLACK } else { 0 };
     let mut solved = [0; 3];
     for round in 0..600 {
         let (position, deepest) = if round % 2 == 0 {
@@ -93,31 +112,54 @@ fn solve(seed: u64) -> Result<[u32; 3], TableError> {
         table.clear();
         let plies = 2 * shortest - 1;
         let game = Game::new(position.clone());
-        let found = search.run(&game, &Limits::depth(plies), |_| {});
+        let found = search.run(&game, &Limits::depth(plies + slack), |_| {});
 
         let score = found.lines[0].score;
-        assert_eq!(score.plies_to_mate(), Some(plies.into()), "{position}");
-        assert!(score.value() > 0, "{position}");
+        assert!(score.value() > 0, "{position}: {score:?}");
+        let mate = score.plies_to_mate().unwrap_or_default();
+        assert!(
+            mate > 0,
+            "{position}: no checkmate in {} plies",
+            plies + slack
+        );
+        assert!(mate >= plies.into(), "{position}: shorter than possible");
+        assert!(mate <= (plies + slack).into(), "{position}: {mate} plies");
+        if slack == 0 {
+            assert_eq!(mate, plies.into(), "{position}");
+        }
         if let Some(mv) = found.best_move() {
             position.make(mv);
         }
-        assert!(must_be_mated(&mut position, shortest - 1), "{position}");
+        let moves_left = u8::try_from(mate / 2).unwrap_or(u8::MAX);
+        assert!(must_be_mated(&mut position, moves_left), "{position}");
         solved[usize::from(shortest) - 1] += 1;
     }
     Ok(solved)
 }
 
 #[test]
-fn finds_every_forced_checkmate() {
-    let solved = thread::scope(|scope| {
-        let threads: Vec<_> = (0..4)
-            .map(|seed| scope.spawn(move || solve(seed)))
-            .collect();
-        threads
-            .into_iter()
-            .map(|thread| thread.join().unwrap().unwrap())
-            .fold([0; 3], |[a, b, c], [d, e, f]| [a + d, b + e, c + f])
-    });
+fn finds_every_forced_checkmate_without_reductions() {
+    let solved = solve_on_four_threads(false).unwrap();
     // There must be checkmates of every length, or this proves little.
     assert!(solved.iter().all(|&count| count >= 20), "{solved:?}");
+}
+
+#[test]
+fn finds_every_forced_checkmate_within_the_slack() {
+    let solved = solve_on_four_threads(true).unwrap();
+    assert!(solved.iter().all(|&count| count >= 20), "{solved:?}");
+}
+
+/// The checkmates of each length solved, on four threads with different
+/// positions, or `None` if one failed.
+fn solve_on_four_threads(reductions: bool) -> Option<[u32; 3]> {
+    thread::scope(|scope| {
+        let threads: Vec<_> = (0..4)
+            .map(|seed| scope.spawn(move || solve(seed, reductions)))
+            .collect();
+        threads.into_iter().try_fold([0; 3], |[a, b, c], thread| {
+            let [d, e, f] = thread.join().ok()?.ok()?;
+            Some([a + d, b + e, c + f])
+        })
+    })
 }

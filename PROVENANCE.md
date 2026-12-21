@@ -31,6 +31,7 @@ The code is written by an AI model. The sources named here are the published ori
 | Trying again first the quiet moves that ended searches at the same depth (killer moves) | `search.rs` | Common technique, described on the Chess Programming Wiki, "Killer Heuristic" |
 | Ordering quiet moves by how often they ended searches (history) | `search.rs` | Jonathan Schaeffer, "The History Heuristic" (1983) |
 | Passing the turn to see whether a position needs a full search (null move) | `search.rs`, `position.rs` | Chrilly Donninger, "Null Move and Deep Search" (1993). Not asking it with only king and pawns is a common restriction against zugzwang, described on the Chess Programming Wiki, "Null Move Pruning" |
+| Searching moves late in the order less deeply (late move reductions) | `search.rs` | Common technique, described on the Chess Programming Wiki, "Late Move Reductions". When and by how much are our own first guesses |
 | Talking to chess programs | `calvin` | The Universal Chess Interface specification |
 | Counting moves to check the rules (perft) | `perft.rs` | Chess Programming Wiki, "Perft" |
 

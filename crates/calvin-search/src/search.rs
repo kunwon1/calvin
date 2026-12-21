@@ -105,6 +105,8 @@ pub struct Search<'a, E> {
     evaluator: &'a E,
     table: &'a TranspositionTable,
     stop: &'a StopSignal,
+    /// Whether moves late in the order may be searched less deeply.
+    reduces: bool,
 }
 
 impl<'a, E: Evaluator> Search<'a, E> {
@@ -119,6 +121,18 @@ impl<'a, E: Evaluator> Search<'a, E> {
             evaluator,
             table,
             stop,
+            reduces: true,
+        }
+    }
+
+    /// The same search, but one that never looks at a move less deeply than
+    /// the others: every move gets the full depth, so a search `n` plies
+    /// deep finds every checkmate in `n`. Slower; for tests.
+    #[must_use]
+    pub const fn without_reductions(self) -> Self {
+        Self {
+            reduces: false,
+            ..self
         }
     }
 
@@ -358,6 +372,8 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         let mut best_move = 0;
         let mut bound = Bound::Upper;
         let ordered = self.ordered(&moves, known.map_or(0, |entry| entry.best), ply);
+        let in_check = self.game.position().in_check();
+        let killers = self.killers[usize::from(ply)];
         for (tried, &mv) in ordered.iter().enumerate() {
             // The first move is searched in full. The others are first only
             // asked whether they beat it, which is quicker; one that does is
@@ -365,7 +381,28 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             let score = if tried == 0 {
                 self.try_move(mv, depth - 1, ply, alpha, beta)?
             } else {
-                let probe = self.try_move(mv, depth - 1, ply, alpha, alpha.just_above())?;
+                // Quiet moves late in the order rarely turn out best, so they
+                // are first asked at less depth; one that surprises is asked
+                // again at full depth.
+                let late = self.search.reduces
+                    && depth >= 3
+                    && tried >= 3
+                    && !in_check
+                    && !is_forcing(mv)
+                    && !killers.contains(&brief(mv))
+                    && !self.gives_check(mv);
+                let less = if !late {
+                    0
+                } else if depth >= 6 && tried >= 8 {
+                    2
+                } else {
+                    1
+                };
+                let mut probe =
+                    self.try_move(mv, depth - 1 - less, ply, alpha, alpha.just_above())?;
+                if less > 0 && probe > alpha {
+                    probe = self.try_move(mv, depth - 1, ply, alpha, alpha.just_above())?;
+                }
                 if probe > alpha && probe < beta {
                     self.try_move(mv, depth - 1, ply, alpha, beta)?
                 } else {
@@ -460,6 +497,14 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             }
         }
         Some(best)
+    }
+
+    /// Whether a move puts the other king in check.
+    fn gives_check(&mut self, mv: Move) -> bool {
+        let undo = self.game.play(mv);
+        let check = self.game.position().in_check();
+        self.game.take_back(mv, undo);
+        check
     }
 
     /// A score of at least `beta` if passing the turn is already that good.
