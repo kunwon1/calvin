@@ -56,6 +56,14 @@ tools
   find-magics     search for magic numbers and write them to calvin-core
 
 rented servers (OVHcloud project calvin-dev; none lives over 12 hours)
+  cloud up [SIZE [HOURS]]
+                  rent one server that deletes itself after HOURS (4), once
+                  every safeguard is in place and you have said yes
+  cloud run FOLDER
+                  copy FOLDER to the server, run its job.sh, wait, bring back
+                  its results folder and log, then delete the server
+  cloud fetch FOLDER
+                  the waiting part of run, for a run that was interrupted
   cloud status    every server, and when each will be deleted
   cloud reap      delete every server past its deadline or 12 hours old
   cloud down      delete every server and wait until OVH confirms
@@ -165,6 +173,16 @@ fn run(arguments: &[&str]) -> TaskResult {
         ["cloud", "status"] => cloud::status(&mut cloud::Program::new()),
         ["cloud", "reap"] => cloud::reap(&mut cloud::Program::new()),
         ["cloud", "down"] => cloud::down(&mut cloud::Program::new()),
+        ["cloud", "run", folder] => {
+            cloud::job::run(&mut cloud::Program::new(), std::path::Path::new(folder))
+        }
+        ["cloud", "fetch", folder] => {
+            cloud::job::fetch(&mut cloud::Program::new(), std::path::Path::new(folder))
+        }
+        ["cloud", "up", rest @ ..] => {
+            let request = cloud::up::request(rest)?;
+            cloud::up::up(&mut cloud::Program::new(), &request)
+        }
         ["find-magics"] => shell::write(
             "crates/calvin-core/src/magic_numbers.rs",
             &magics::source_file(),

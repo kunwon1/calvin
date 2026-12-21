@@ -21,21 +21,26 @@
 //! between two.
 
 use std::env;
-use std::path::PathBuf;
+use std::fs;
+use std::io::{self, BufRead, Write};
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use crate::{TaskError, TaskResult, say};
+pub mod job;
+mod time;
+pub mod up;
+
+use time::{HOUR, deadline, moment, span};
+
+use crate::{TaskError, TaskResult, say, shell};
 
 /// The OVH Public Cloud project that holds Calvin's servers.
 const PROJECT: &str = "calvin-dev";
 
 /// The longest any server in the project may exist, in seconds.
 pub const MOST_LIFE: i64 = 12 * HOUR;
-
-/// How a server's name begins, before its deadline.
-const PREFIX: &str = "calvin-until-";
 
 /// The fields read for each server: its name last, as it may hold spaces.
 const FIELDS: &str = r#"id+" "+createdAt+" "+resourceStatus+" "+targetSpec.name"#;
@@ -44,14 +49,19 @@ const FIELDS: &str = r#"id+" "+createdAt+" "+resourceStatus+" "+targetSpec.name"
 const CONFIRM_WITHIN: Duration = Duration::from_mins(10);
 const ASK_EVERY: Duration = Duration::from_secs(15);
 
-const MINUTE: i64 = 60;
-const HOUR: i64 = 60 * MINUTE;
-const DAY: i64 = 24 * HOUR;
-
-/// The way to OVH: a program to call, and time passing.
+/// The world outside: OVH's program, others, files, a person, and time.
 pub trait Ovh {
     /// Runs `ovhcloud` with these arguments and returns what it prints.
     fn call(&mut self, arguments: &[&str]) -> Result<String, TaskError>;
+
+    /// Runs another program, `gh` or `curl`, from the repository.
+    fn other(&mut self, program: &str, arguments: &[&str]) -> Result<String, TaskError>;
+
+    /// Reads a file.
+    fn read(&mut self, path: &Path) -> Result<String, TaskError>;
+
+    /// Asks the person at the keyboard; only `yes` is yes.
+    fn ask(&mut self, question: &str) -> bool;
 
     /// Waits.
     fn pause(&mut self, time: Duration);
@@ -78,6 +88,22 @@ impl Ovh for Program {
         run(&self.path, arguments)
     }
 
+    fn other(&mut self, program: &str, arguments: &[&str]) -> Result<String, TaskError> {
+        shell::output(program, arguments)
+    }
+
+    fn read(&mut self, path: &Path) -> Result<String, TaskError> {
+        fs::read_to_string(path).map_err(|error| TaskError::Io(path.display().to_string(), error))
+    }
+
+    fn ask(&mut self, question: &str) -> bool {
+        let _ = write!(io::stdout(), "{question}");
+        let _ = io::stdout().flush();
+        let mut answer = String::new();
+        let read = io::stdin().lock().read_line(&mut answer);
+        read.is_ok_and(|_| answer.trim() == "yes")
+    }
+
     fn pause(&mut self, time: Duration) {
         thread::sleep(time);
     }
@@ -91,7 +117,7 @@ impl Ovh for Program {
 /// Runs a program in [`folder`] and returns what it prints, or what
 /// went wrong in its own words.
 fn run(program: &str, arguments: &[&str]) -> Result<String, TaskError> {
-    let description = format!("{program} {}", arguments.join(" "));
+    let description = format!("{program} {}", shown(arguments));
     let output = Command::new(program)
         .args(arguments)
         .current_dir(folder(env::var_os("OVH_CLIENT_ID").is_some()))
@@ -108,6 +134,21 @@ fn run(program: &str, arguments: &[&str]) -> Result<String, TaskError> {
             said.trim().to_string(),
         ]))
     }
+}
+
+/// The arguments as they may be shown: a server's start-up script holds its
+/// key, so it is left out.
+fn shown(arguments: &[&str]) -> String {
+    let mut hide = false;
+    let shown: Vec<&str> = arguments
+        .iter()
+        .map(|argument| {
+            let this = if hide { "<start-up script>" } else { argument };
+            hide = *argument == "--user-data";
+            this
+        })
+        .collect();
+    shown.join(" ")
 }
 
 /// Where to start `ovhcloud`: the home folder, where a saved login is, or
@@ -156,94 +197,6 @@ pub fn judge(server: &Server, now: i64) -> Verdict {
         }
         Some(deadline) => Verdict::Keep(deadline.min(last) - now),
         None => Verdict::Keep(last - now),
-    }
-}
-
-/// The deadline written in a server's name, if it has one.
-fn deadline(name: &str) -> Option<i64> {
-    let stamp = name.strip_prefix(PREFIX)?;
-    let bytes = stamp.as_bytes();
-    if bytes.len() != 14 || bytes[8] != b'T' || bytes[13] != b'Z' {
-        return None;
-    }
-    let field = |from: usize, to: usize| -> Option<i64> {
-        let text = stamp.get(from..to)?;
-        text.bytes()
-            .all(|byte| byte.is_ascii_digit())
-            .then(|| text.parse().ok())?
-    };
-    let (hour, minute) = (field(9, 11)?, field(11, 13)?);
-    let date = date(field(0, 4)?, field(4, 6)?, field(6, 8)?)?;
-    (hour < 24 && minute < 60).then_some(date * DAY + hour * HOUR + minute * MINUTE)
-}
-
-/// Reads a time like `2026-12-20T00:31:29.969838-05:00` or one ending in `Z`.
-fn moment(text: &str) -> Option<i64> {
-    let number = |from: usize, to: usize| -> Option<i64> {
-        let part = text.get(from..to)?;
-        part.bytes()
-            .all(|byte| byte.is_ascii_digit())
-            .then(|| part.parse().ok())?
-    };
-    let bytes = text.as_bytes();
-    let marks = [(4, b'-'), (7, b'-'), (10, b'T'), (13, b':'), (16, b':')];
-    if marks.iter().any(|&(at, mark)| bytes.get(at) != Some(&mark)) {
-        return None;
-    }
-    let day = date(number(0, 4)?, number(5, 7)?, number(8, 10)?)?;
-    let (hour, minute, second) = (number(11, 13)?, number(14, 16)?, number(17, 19)?);
-    if hour > 23 || minute > 59 || second > 60 {
-        return None;
-    }
-    let mut rest = text.get(19..)?;
-    if let Some(fraction) = rest.strip_prefix('.') {
-        let digits = fraction.bytes().take_while(u8::is_ascii_digit).count();
-        rest = &fraction[digits..];
-    }
-    let offset = match rest.as_bytes() {
-        [b'Z'] => 0,
-        [sign @ (b'+' | b'-'), _, _, b':', _, _] => {
-            let hours = rest.get(1..3)?.parse::<i64>().ok()?;
-            let minutes = rest.get(4..6)?.parse::<i64>().ok()?;
-            let size = hours * HOUR + minutes * MINUTE;
-            if *sign == b'+' { size } else { -size }
-        }
-        _ => return None,
-    };
-    Some(day * DAY + hour * HOUR + minute * MINUTE + second - offset)
-}
-
-/// Days since 1970 began, for a date that exists.
-///
-/// The arithmetic counts years from March, so that the leap day falls last.
-fn date(year: i64, month: i64, day: i64) -> Option<i64> {
-    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
-    let length = match month {
-        2 if leap => 29,
-        2 => 28,
-        4 | 6 | 9 | 11 => 30,
-        1..=12 => 31,
-        _ => return None,
-    };
-    if !(1..=length).contains(&day) {
-        return None;
-    }
-    let year = if month <= 2 { year - 1 } else { year };
-    let era = year.div_euclid(400);
-    let of_era = year - era * 400;
-    let shifted = (month + 9) % 12;
-    let of_year = (153 * shifted + 2) / 5 + day - 1;
-    let of_era_days = of_era * 365 + of_era / 4 - of_era / 100 + of_year;
-    Some(era * 146_097 + of_era_days - 719_468)
-}
-
-/// A length of time for people: `2h 05m`, or `7m` under an hour.
-fn span(seconds: i64) -> String {
-    let minutes = seconds.max(0) / MINUTE;
-    if minutes < 60 {
-        format!("{minutes}m")
-    } else {
-        format!("{}h {:02}m", minutes / 60, minutes % 60)
     }
 }
 
@@ -389,58 +342,44 @@ fn finish(failures: Vec<String>) -> TaskResult {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
+    use time::tests::EVENING;
+    use time::{DAY, MINUTE, civil, name};
 
     const PROJECT_ID: &str = "abc123";
 
-    // Naming servers belongs to `cloud up`, which comes next; until then
-    // only the tests make names.
-
-    /// The name for a server that should be gone at `deadline`.
-    fn name(deadline: i64) -> String {
-        let (year, month, day) = civil(deadline.div_euclid(DAY));
-        let minutes = deadline.rem_euclid(DAY) / MINUTE;
-        format!(
-            "{PREFIX}{year:04}{month:02}{day:02}T{:02}{:02}Z",
-            minutes / 60,
-            minutes % 60
-        )
-    }
-
-    /// The date of a day counted from 1970, the reverse of [`date`].
-    fn civil(days: i64) -> (i64, i64, i64) {
-        let days = days + 719_468;
-        let era = days.div_euclid(146_097);
-        let of_era = days - era * 146_097;
-        let year_of_era = (of_era - of_era / 1460 + of_era / 36_524 - of_era / 146_096) / 365;
-        let of_year = of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-        let shifted = (5 * of_year + 2) / 153;
-        let day = of_year - (153 * shifted + 2) / 5 + 1;
-        let month = if shifted < 10 {
-            shifted + 3
-        } else {
-            shifted - 9
-        };
-        let year = year_of_era + era * 400 + i64::from(month <= 2);
-        (year, month, day)
-    }
-
-    /// A pretend OVH: a list of servers that deletions take away from.
-    struct Fake {
-        servers: Vec<Server>,
-        now: i64,
-        calls: Vec<String>,
+    /// A pretend world: a list of servers that deletions take away from and
+    /// creations add to, set answers for other calls, files and a person.
+    pub struct Fake {
+        pub servers: Vec<Server>,
+        pub now: i64,
+        pub calls: Vec<String>,
         /// Deleted servers linger this many lists before they go.
         linger: usize,
         deleting: Vec<(String, usize)>,
         /// Deleting this server fails.
         stuck: Option<String>,
         projects: &'static str,
+        /// Answers to calls that contain the first text.
+        pub answers: Vec<(String, String)>,
+        /// Files, by how their paths end.
+        pub files: Vec<(String, String)>,
+        /// Whether the person says yes, and what they were asked.
+        pub yes: bool,
+        pub asked: String,
+        /// A created server is ready after this many lists...
+        pub ready_after: usize,
+        /// ...unless it never appears.
+        pub fails_to_appear: bool,
+        /// Answers used once each, before `answers`.
+        pub queued: Vec<(String, String)>,
+        /// Calls that contain any of these fail.
+        pub failing: Vec<String>,
     }
 
     impl Fake {
-        fn new(servers: Vec<Server>, now: i64) -> Self {
+        pub fn new(servers: Vec<Server>, now: i64) -> Self {
             Self {
                 servers,
                 now,
@@ -449,7 +388,42 @@ mod tests {
                 deleting: Vec::new(),
                 stuck: None,
                 projects: "abc123\n",
+                answers: Vec::new(),
+                files: Vec::new(),
+                yes: false,
+                asked: String::new(),
+                ready_after: 0,
+                fails_to_appear: false,
+                queued: Vec::new(),
+                failing: Vec::new(),
             }
+        }
+
+        /// Changes the answer to calls that contain `key`.
+        pub fn answer(&mut self, key: &str, value: &str) {
+            for answer in &mut self.answers {
+                if answer.0 == key {
+                    answer.1 = value.to_string();
+                }
+            }
+        }
+
+        fn answered(&mut self, call: &str) -> Result<String, TaskError> {
+            if self.failing.iter().any(|part| call.contains(part.as_str())) {
+                return Err(TaskError::Program(call.to_string()));
+            }
+            if let Some(at) = self
+                .queued
+                .iter()
+                .position(|queued| call.contains(&queued.0))
+            {
+                return Ok(self.queued.remove(at).1);
+            }
+            self.answers
+                .iter()
+                .find(|answer| call.contains(&answer.0))
+                .map(|answer| answer.1.clone())
+                .ok_or_else(|| TaskError::Program(call.to_string()))
         }
 
         fn line(server: &Server) -> String {
@@ -499,6 +473,15 @@ mod tests {
                         .map(|entry| entry.0.clone())
                         .collect();
                     self.servers.retain(|server| !gone.contains(&server.id));
+                    for server in &mut self.servers {
+                        if server.status == "CREATING" {
+                            if self.ready_after == 0 {
+                                server.status = "READY".to_string();
+                            } else {
+                                self.ready_after -= 1;
+                            }
+                        }
+                    }
                     Ok(self.servers.iter().map(Self::line).collect())
                 }
                 [
@@ -518,8 +501,44 @@ mod tests {
                     self.deleting.push((id.to_string(), self.linger + 1));
                     Ok(String::new())
                 }
-                _ => Err(TaskError::Program(arguments.join(" "))),
+                [
+                    "cloud",
+                    "instance",
+                    "create",
+                    _,
+                    "--cloud-project",
+                    PROJECT_ID,
+                    "--name",
+                    name,
+                    ..,
+                ] => {
+                    if !self.fails_to_appear {
+                        let mut new = server("new-1", self.now, name);
+                        new.status = "CREATING".to_string();
+                        self.servers.push(new);
+                    }
+                    Ok("new-1\n".to_string())
+                }
+                _ => self.answered(&arguments.join(" ")),
             }
+        }
+
+        fn other(&mut self, program: &str, arguments: &[&str]) -> Result<String, TaskError> {
+            let call = format!("{program} {}", arguments.join(" "));
+            self.calls.push(call.clone());
+            self.answered(&call)
+        }
+
+        fn read(&mut self, path: &Path) -> Result<String, TaskError> {
+            let path = path.to_string_lossy();
+            let file = self.files.iter().find(|file| path.ends_with(&file.0));
+            file.map(|file| file.1.clone())
+                .ok_or_else(|| TaskError::Program(format!("no file {path}")))
+        }
+
+        fn ask(&mut self, question: &str) -> bool {
+            self.asked.push_str(question);
+            self.yes
         }
 
         fn pause(&mut self, time: Duration) {
@@ -531,85 +550,13 @@ mod tests {
         }
     }
 
-    /// 2026-12-20 19:30 UTC.
-    const EVENING: i64 = 1_797_795_000;
-
-    fn server(id: &str, created: i64, name: &str) -> Server {
+    pub fn server(id: &str, created: i64, name: &str) -> Server {
         Server {
             id: id.to_string(),
             created,
             status: "READY".to_string(),
             name: name.to_string(),
         }
-    }
-
-    #[test]
-    fn dates_and_days_agree() {
-        assert_eq!(date(1970, 1, 1), Some(0));
-        assert_eq!(date(2000, 3, 1), Some(11_017));
-        assert_eq!(date(2026, 12, 20), Some(EVENING.div_euclid(DAY)));
-        assert_eq!(date(1969, 12, 31), Some(-1));
-        for day in [-800_000, -1, 0, 59, 60, 11_016, 20_442, 400_000] {
-            let (year, month, day_of_month) = civil(day);
-            assert_eq!(date(year, month, day_of_month), Some(day));
-        }
-        assert_eq!(date(2024, 2, 29), Some(19_782));
-        for (year, month, day) in [(2026, 2, 29), (1900, 2, 29), (2026, 4, 31), (2026, 13, 1)] {
-            assert_eq!(date(year, month, day), None);
-        }
-        assert_eq!(date(2026, 1, 0), None);
-        assert!(date(2000, 2, 29).is_some());
-    }
-
-    #[test]
-    fn reads_the_times_ovh_writes() {
-        assert_eq!(moment("2026-12-20T19:30:00Z"), Some(EVENING));
-        assert_eq!(moment("2026-12-20T14:30:00.969838-05:00"), Some(EVENING));
-        assert_eq!(moment("2026-12-21T01:00:00+05:30"), Some(EVENING));
-        for wrong in [
-            "",
-            "2026-12-20",
-            "2026-12-20T19:30:00",
-            "2026-12-20T19:30:00+05",
-            "2026-12-20T24:00:00Z",
-            "2026-12-20T19:60:00Z",
-            "2026-12-20T19:30:61Z",
-            "2026-02-30T19:30:00Z",
-            "2026/12/20T19:30:00Z",
-            "2026-1a-20T19:30:00Z",
-            "2026-12-20T19:30:00Zz",
-            "2026-12-20T19:30:00+x5:00",
-            "2026-12-20T19:30:00+05:x0",
-        ] {
-            assert_eq!(moment(wrong), None, "{wrong}");
-        }
-    }
-
-    #[test]
-    fn names_carry_deadlines() {
-        assert_eq!(name(EVENING), "calvin-until-20261220T1930Z");
-        assert_eq!(deadline("calvin-until-20261220T1930Z"), Some(EVENING));
-        assert_eq!(deadline(&name(EVENING + 59)), Some(EVENING));
-        for other in [
-            "calvin-dev-box",
-            "calvin-until-20261220T1930",
-            "calvin-until-20261220X1930Z",
-            "calvin-until-20261220T2460Z",
-            "calvin-until-20261220T2400Z",
-            "calvin-until-20261232T1930Z",
-            "calvin-until-2026122aT1930Z",
-            "calvin-until-+2026122T1930Z",
-        ] {
-            assert_eq!(deadline(other), None, "{other}");
-        }
-    }
-
-    #[test]
-    fn spans_read_well() {
-        assert_eq!(span(-5), "0m");
-        assert_eq!(span(7 * MINUTE + 59), "7m");
-        assert_eq!(span(2 * HOUR + 5 * MINUTE), "2h 05m");
-        assert_eq!(span(3 * DAY), "72h 00m");
     }
 
     #[test]
@@ -746,6 +693,17 @@ mod tests {
     }
 
     #[test]
+    fn start_up_scripts_are_never_shown() {
+        let arguments = ["create", "--user-data", "secret", "--name", "x"];
+        assert_eq!(
+            shown(&arguments),
+            "create --user-data <start-up script> --name x"
+        );
+        let error = run("git", &arguments).unwrap_err().to_string();
+        assert!(!error.contains("secret"), "{error}");
+    }
+
+    #[test]
     fn runs_programs_in_the_home_folder() {
         assert!(
             run("git", &["--version"])
@@ -759,6 +717,9 @@ mod tests {
             path: "git".to_string(),
         };
         assert!(program.call(&["--version"]).is_ok());
+        assert!(program.other("git", &["--version"]).is_ok());
+        assert!(program.read(&shell::root().join("LICENSE")).is_ok());
+        assert!(program.read(Path::new("no-such-file")).is_err());
         program.pause(Duration::ZERO);
         assert!(program.now() > EVENING - 365 * DAY);
         assert!(Program::new().path.contains("ovhcloud") || env::var("OVHCLOUD").is_ok());
