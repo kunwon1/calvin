@@ -49,6 +49,12 @@ impl Score {
         Self(self.0.saturating_add(1))
     }
 
+    /// The next score down.
+    #[must_use]
+    pub(crate) const fn just_below(self) -> Self {
+        Self(self.0.saturating_sub(1))
+    }
+
     /// The score as a number.
     #[must_use]
     pub const fn value(self) -> i16 {
@@ -120,10 +126,12 @@ mod tests {
     }
 
     #[test]
-    fn nothing_fits_between_a_score_and_the_next_one_up() {
+    fn nothing_fits_between_a_score_and_its_neighbours() {
         let score = Score::evaluation(12);
         assert!(score.just_above() > score);
         assert_eq!(score.just_above().value(), 13);
+        assert!(score.just_below() < score);
+        assert_eq!(score.just_below().just_above(), score);
     }
 
     #[test]

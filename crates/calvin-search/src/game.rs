@@ -35,6 +35,19 @@ impl Game {
         undo
     }
 
+    /// Passes the turn, for a search's question; see [`Position::pass`].
+    pub(crate) fn pass(&mut self) -> Undo {
+        let undo = self.position.pass();
+        self.keys.push(self.position.key());
+        undo
+    }
+
+    /// Takes back a pass.
+    pub(crate) fn unpass(&mut self, undo: Undo) {
+        self.position.unpass(undo);
+        self.keys.pop();
+    }
+
     /// Takes back the last move.
     pub(crate) fn take_back(&mut self, mv: Move, undo: Undo) {
         self.position.unmake(mv, undo);

@@ -30,6 +30,7 @@ The code is written by an AI model. The sources named here are the published ori
 | Asking later moves only whether they beat the first (principal variation search) | `search.rs` | Judea Pearl, "Scout: A Simple Game-Searching Algorithm with Proven Optimal Properties" (1980); Tony Marsland and Murray Campbell, "Parallel Search of Strongly Ordered Game Trees" (1982) |
 | Trying again first the quiet moves that ended searches at the same depth (killer moves) | `search.rs` | Common technique, described on the Chess Programming Wiki, "Killer Heuristic" |
 | Ordering quiet moves by how often they ended searches (history) | `search.rs` | Jonathan Schaeffer, "The History Heuristic" (1983) |
+| Passing the turn to see whether a position needs a full search (null move) | `search.rs`, `position.rs` | Chrilly Donninger, "Null Move and Deep Search" (1993). Not asking it with only king and pawns is a common restriction against zugzwang, described on the Chess Programming Wiki, "Null Move Pruning" |
 | Talking to chess programs | `calvin` | The Universal Chess Interface specification |
 | Counting moves to check the rules (perft) | `perft.rs` | Chess Programming Wiki, "Perft" |
 

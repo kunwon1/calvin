@@ -324,6 +324,40 @@ impl Position {
         undo
     }
 
+    /// Passes the turn without moving: not a legal move, but a question a
+    /// search may ask, namely how the other side would do with two moves in
+    /// a row. Never in check. Take it back with [`unpass`](Self::unpass).
+    pub fn pass(&mut self) -> Undo {
+        debug_assert!(!self.in_check(), "passing in check");
+        let undo = Undo {
+            captured: None,
+            castling: self.castling,
+            en_passant: self.en_passant,
+            halfmove_clock: self.halfmove_clock,
+            move_number: self.move_number,
+            key: self.key,
+        };
+        if let Some(square) = self.en_passant.take() {
+            self.key.toggle_en_passant(square.file());
+        }
+        self.halfmove_clock = self.halfmove_clock.saturating_add(1);
+        if self.side == Colour::Black {
+            self.move_number = self.move_number.saturating_add(1);
+        }
+        self.side = self.side.opponent();
+        self.key.toggle_side();
+        undo
+    }
+
+    /// Takes back a [`pass`](Self::pass).
+    pub fn unpass(&mut self, undo: Undo) {
+        self.side = self.side.opponent();
+        self.en_passant = undo.en_passant;
+        self.halfmove_clock = undo.halfmove_clock;
+        self.move_number = undo.move_number;
+        self.key = undo.key;
+    }
+
     /// Takes back a move, given what [`make`](Self::make) returned for it.
     pub fn unmake(&mut self, mv: Move, undo: Undo) {
         let (from, to) = (mv.from(), mv.to());
@@ -454,6 +488,26 @@ impl Position {
 mod tests {
     use super::*;
     use crate::rng::Rng;
+
+    #[test]
+    fn passing_and_taking_it_back_changes_nothing() {
+        let mut position: Position = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1"
+            .parse()
+            .unwrap();
+        let before = position.clone();
+        let undo = position.pass();
+        assert_eq!(position.side_to_move(), Colour::White);
+        assert_eq!(position.en_passant(), None);
+        assert_eq!(position.halfmove_clock(), 1);
+        assert_ne!(position.key(), before.key());
+        // The key is the one the same position would have if reached by moves.
+        let reached: Position = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 1 2"
+            .parse()
+            .unwrap();
+        assert_eq!(position.key(), reached.key());
+        position.unpass(undo);
+        assert_eq!(position, before);
+    }
 
     fn play(position: &mut Position, text: &str) -> (Move, Undo) {
         let mv = position.find_move(text.parse().unwrap()).unwrap();

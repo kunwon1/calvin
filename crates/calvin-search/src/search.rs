@@ -351,6 +351,9 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         if moves.is_empty() {
             return Some(self.score_without_moves(ply));
         }
+        if let Some(score) = self.after_passing(depth, ply, beta) {
+            return Some(score);
+        }
         let mut best = -Score::INFINITE;
         let mut best_move = 0;
         let mut bound = Bound::Upper;
@@ -457,6 +460,39 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             }
         }
         Some(best)
+    }
+
+    /// A score of at least `beta` if passing the turn is already that good.
+    ///
+    /// If the other side, given two moves in a row, still cannot bring the
+    /// score below `beta`, a real move would do at least as well, so the
+    /// position needs no full search. A shallower search answers the
+    /// question. It is wrong where every move makes things worse
+    /// (zugzwang), which happens mostly when only kings and pawns are left,
+    /// so it is not asked then, nor in check, nor near the root.
+    fn after_passing(&mut self, depth: u8, ply: u8, beta: Score) -> Option<Score> {
+        const SHALLOWER: u8 = 3;
+        let position = self.game.position();
+        if depth < SHALLOWER || ply == 0 || position.in_check() || beta.plies_to_mate().is_some() {
+            return None;
+        }
+        let side = position.side_to_move();
+        let pieces = position.pieces_of(side)
+            & !position.pieces(side, calvin_core::PieceKind::Pawn)
+            & !position.pieces(side, calvin_core::PieceKind::King);
+        if pieces.is_empty() {
+            return None;
+        }
+        let undo = self.game.pass();
+        let reply = self.node(depth - SHALLOWER, ply + 1, -beta, -beta.just_below());
+        self.game.unpass(undo);
+        let score = -reply?;
+        // A checkmate found after a pass is not proven, so it is not claimed.
+        (score >= beta).then_some(if score.plies_to_mate().is_some() {
+            beta
+        } else {
+            score
+        })
     }
 
     /// Where a quiet move of the side to move is counted in `history`.
@@ -645,6 +681,46 @@ mod tests {
         assert_eq!(ordered[0], remembered);
         assert!(ordered[1..forcing].iter().all(|&mv| is_forcing(mv)));
         assert_eq!(ordered[forcing..forcing + 3], [last, second_last, often]);
+    }
+
+    #[test]
+    fn passing_is_asked_only_where_it_is_safe() {
+        // One point for each own piece, minus one for each of the other side's.
+        let count = |position: &Position| {
+            let mine = position.pieces_of(position.side_to_move()).count();
+            let theirs = position
+                .pieces_of(position.side_to_move().opponent())
+                .count();
+            (i32::try_from(mine).unwrap() - i32::try_from(theirs).unwrap()) * 100
+        };
+        let table = TranspositionTable::new(0).unwrap();
+        let stop = StopSignal::default();
+        let search = Search::new(&count, &table, &stop);
+        let limits = Limits::default();
+        let ask = |text: &str, depth: u8, ply: u8, beta: Score| {
+            let game = Game::new(text.parse().unwrap());
+            let mut worker = Worker::new(&search, &limits, &game);
+            let answer = worker.after_passing(depth, ply, beta);
+            assert_eq!(
+                worker.game.position(),
+                game.position(),
+                "the pass is taken back"
+            );
+            answer
+        };
+        let ahead = "4k3/8/8/8/8/8/PPP5/Q3K3 w - - 0 1";
+        let level = Score::evaluation(0);
+        let passed = ask(ahead, 4, 1, level).unwrap();
+        assert!(passed >= level);
+        // Not too shallow, not at the root, not with only king and pawns,
+        // not in check, and not when a checkmate is at stake.
+        assert_eq!(ask(ahead, 2, 1, level), None);
+        assert_eq!(ask(ahead, 4, 0, level), None);
+        assert_eq!(ask("4k3/8/8/8/8/8/PPP5/4K3 w - - 0 1", 4, 1, level), None);
+        assert_eq!(ask("4k3/8/8/8/8/8/4r3/Q3K3 w - - 0 1", 4, 1, level), None);
+        assert_eq!(ask(ahead, 4, 1, -Score::mated_at(9)), None);
+        // Nothing is claimed when passing is not good enough.
+        assert_eq!(ask(ahead, 4, 1, Score::evaluation(1000)), None);
     }
 
     #[test]
