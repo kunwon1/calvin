@@ -13,8 +13,9 @@ Networks: 768x2 -> HIDDEN -> 1, trained seed=10 epochs=10 rate=0.001 on rounds 7
 12,000 or 18,000 more games a round (2x, 4x), made at 2,000 nodes by the networks of
 the time (kira-6 to kira-8) with the data generator as it stood before the time fix.
 The extra games came out byte for byte the same on both machines (12 of 12 files);
-the trained networks did not, as training splits batches over however many threads
-there are. So run B is a second sample, not a replay.
+the trained networks did not, probably because the trainer's exp, ln_1p and powf come
+from each operating system's own maths library (its batches are already split into a
+fixed six parts). So run B is a second sample, not a replay.
 
 match                run A (PC)    run B (C3-64)   what
 n-kira9-vs-1x        +5 +/- 14       +11 +/- 13    kira9 vs h64-1x, nodes=10000
