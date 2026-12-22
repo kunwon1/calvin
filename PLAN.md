@@ -1,6 +1,6 @@
 # Calvin — project plan
 
-*Rewritten 2026-12-21 after the audit of that day (`reports/2026-12-21/audit.md`). This file is the order of work. What was done is in [`docs/journal.md`](docs/journal.md), what was decided in [`docs/decisions.md`](docs/decisions.md), the rules in [`docs/standards.md`](docs/standards.md), and the machines, servers and Lichess bot in [`docs/operations.md`](docs/operations.md). Section 7 says where each part of the old plan went.*
+*Rewritten 2026-12-21 after the audit of that day (`reports/2026-12-21/audit.md`; the full record, with the evidence behind each step, is `reports/2026-12-21/audit-session.md`). This file is the order of work. What was done is in [`docs/journal.md`](docs/journal.md), what was decided in [`docs/decisions.md`](docs/decisions.md), the rules in [`docs/standards.md`](docs/standards.md), and the machines, servers and Lichess bot in [`docs/operations.md`](docs/operations.md). Section 7 says where each part of the old plan went.*
 
 ## 1. Summary
 

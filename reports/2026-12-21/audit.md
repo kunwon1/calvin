@@ -2,7 +2,7 @@
 
 An outside review of the whole project, asked for by David after two days of work: the Rust, the chess, the plan and the restrictions. Written by Claude in a session that had not worked on Calvin before. Read at commit `15c9f96` (Calvin 0.3.0).
 
-**How it was done.** The engine crates, the network, the generator and the trainer were read in full. The tooling, the workflows and Levy were read by a second reviewer. Two more read what engine authors publish about training and about search and testing; their sources are listed at the end. Where a finding rests on reading the code it says so; where it was measured it gives the numbers; where it is a judgement it says that too. Nothing in the engine was changed.
+**How it was done.** The engine crates, the network, the generator and the trainer were read in full. The tooling, the workflows and Levy were read by a second reviewer. Two more read what engine authors publish about training and about search and testing; their sources are listed at the end. Where a finding rests on reading the code it says so; where it was measured it gives the numbers; where it is a judgement it says that too. Nothing in the engine was changed. The full record of the session, with everything the reviewers and researchers reported, the test that confirmed the first fault, and David's decisions in his own words, is in [`audit-session.md`](audit-session.md).
 
 ## 1. In one paragraph
 
