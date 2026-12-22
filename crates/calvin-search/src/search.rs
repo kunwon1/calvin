@@ -521,11 +521,18 @@ impl<'a, E: Evaluator> Worker<'a, E> {
     /// position needs no full search. A shallower search answers the
     /// question. It is wrong where every move makes things worse
     /// (zugzwang), which happens mostly when only kings and pawns are left,
-    /// so it is not asked then, nor in check, nor near the root.
+    /// so it is not asked then, nor in check, nor near the root. Nor is it
+    /// asked right after a pass: two in a row only lead back to where they
+    /// began.
     fn after_passing(&mut self, depth: u8, ply: u8, beta: Score) -> Option<Score> {
         const SHALLOWER: u8 = 3;
         let position = self.game.position();
-        if depth < SHALLOWER || ply == 0 || position.in_check() || beta.plies_to_mate().is_some() {
+        if depth < SHALLOWER
+            || ply == 0
+            || position.in_check()
+            || self.game.was_passed()
+            || beta.plies_to_mate().is_some()
+        {
             return None;
         }
         let side = position.side_to_move();
@@ -773,6 +780,35 @@ mod tests {
         assert_eq!(ask(ahead, 4, 1, -Score::mated_at(9)), None);
         // Nothing is claimed when passing is not good enough.
         assert_eq!(ask(ahead, 4, 1, Score::evaluation(1000)), None);
+    }
+
+    /// Found on 2026-12-21: from depth 6, the other side could answer a pass
+    /// with a pass. The position was then the one before both, which counted
+    /// as a draw by repetition, so passing never helped the side ahead.
+    #[test]
+    fn passing_is_not_answered_by_passing() {
+        // White is three pieces up, and counts pieces.
+        let count = |position: &Position| {
+            let own = position.pieces_of(position.side_to_move()).count();
+            let all = own
+                + position
+                    .pieces_of(position.side_to_move().opponent())
+                    .count();
+            (2 * i32::try_from(own).unwrap() - i32::try_from(all).unwrap()) * 100
+        };
+        let table = TranspositionTable::new(1).unwrap();
+        let stop = StopSignal::default();
+        let search = Search::new(&count, &table, &stop);
+        let limits = Limits::default();
+        let text = "1n2k3/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQ - 0 1";
+        let game = Game::new(text.parse().unwrap());
+        for (depth, beta) in [(5, 100), (6, 0), (6, 1), (7, 100)] {
+            table.clear();
+            let beta = Score::evaluation(beta);
+            let mut worker = Worker::new(&search, &limits, &game);
+            let answer = worker.after_passing(depth, 1, beta);
+            assert!(answer.is_some_and(|score| score >= beta), "depth {depth}");
+        }
     }
 
     /// Found on 2026-12-21: with late move reductions, this checkmate in three

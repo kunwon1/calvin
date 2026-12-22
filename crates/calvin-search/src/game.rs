@@ -12,6 +12,8 @@ pub struct Game {
     position: Position,
     /// The key of every position so far, the current one last.
     keys: Vec<Key>,
+    /// Where in `keys` the positions right after each pass of a search are.
+    passes: Vec<usize>,
 }
 
 impl Game {
@@ -19,7 +21,11 @@ impl Game {
     #[must_use]
     pub fn new(position: Position) -> Self {
         let keys = vec![position.key()];
-        Self { position, keys }
+        Self {
+            position,
+            keys,
+            passes: Vec::new(),
+        }
     }
 
     /// The current position.
@@ -38,6 +44,7 @@ impl Game {
     /// Passes the turn, for a search's question; see [`Position::pass`].
     pub(crate) fn pass(&mut self) -> Undo {
         let undo = self.position.pass();
+        self.passes.push(self.keys.len());
         self.keys.push(self.position.key());
         undo
     }
@@ -46,6 +53,17 @@ impl Game {
     pub(crate) fn unpass(&mut self, undo: Undo) {
         self.position.unpass(undo);
         self.keys.pop();
+        self.passes.pop();
+    }
+
+    /// Whether the last thing that happened was a pass.
+    pub(crate) fn was_passed(&self) -> bool {
+        self.moves_since_pass() == Some(0)
+    }
+
+    /// How many moves were played since the last pass, if there was one.
+    fn moves_since_pass(&self) -> Option<usize> {
+        self.passes.last().map(|pass| self.keys.len() - 1 - pass)
     }
 
     /// Takes back the last move.
@@ -99,9 +117,13 @@ impl Game {
     }
 
     /// When the current position came up before, since the last capture or
-    /// pawn move.
+    /// pawn move. Those from before a pass do not count: no game gets from
+    /// them to here.
     fn occurrences(&self, ply: u8) -> Occurrences {
-        let reversible = usize::from(self.position.halfmove_clock());
+        let mut reversible = usize::from(self.position.halfmove_clock());
+        if let Some(moves) = self.moves_since_pass() {
+            reversible = reversible.min(moves);
+        }
         let mut found = Occurrences::default();
         let earlier = (1..).zip(self.keys.iter().rev().skip(1));
         for (distance, &key) in earlier.take(reversible) {
@@ -168,6 +190,25 @@ mod tests {
         let mut game = Game::new(Position::start());
         play(&mut game, "g1f3 g8f6 f3g1 f6g8 e2e4");
         assert!(!game.is_draw(5));
+    }
+
+    #[test]
+    fn nothing_is_repeated_across_a_pass() {
+        let mut game = Game::new(Position::start());
+        play(&mut game, "g1f3 g8f6");
+        assert!(!game.was_passed());
+        game.pass();
+        assert!(game.was_passed());
+        // Black, then White, take their knights back, and the board is the
+        // one at the start, but only because White passed.
+        play(&mut game, "f6g8 f3g1");
+        let again = game.pass();
+        assert!(!game.is_draw(6));
+        game.unpass(again);
+        // A real repetition after the pass still counts.
+        play(&mut game, "g8f6 g1f3 f6g8 f3g1");
+        assert!(!game.was_passed());
+        assert!(game.is_draw(9));
     }
 
     #[test]
