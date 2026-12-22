@@ -493,11 +493,10 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             return Some(best);
         }
         alpha = alpha.max(best);
-        let is_tried = |mv: &Move| {
-            let in_exchange = exchange.is_none_or(|square| square == mv.to());
-            in_check || is_forcing(*mv) && in_exchange
-        };
-        for mv in in_order(&moves, 0).filter(is_tried) {
+        for mv in forcing_first(&moves, in_check) {
+            if !in_check && exchange.is_some_and(|square| square != mv.to()) {
+                continue;
+            }
             let before = self.play(mv);
             let reply = self.settle(ply + 1, -beta, -alpha, Some(mv.to()));
             self.take_back(mv, before);
@@ -664,21 +663,16 @@ impl<'a, E: Evaluator> Worker<'a, E> {
     }
 }
 
-/// The moves in the order to try them: the one remembered as best, then those
-/// that capture or promote, then the rest.
+/// The moves that capture or promote, then the rest if `all` are wanted.
 ///
 /// The order changes how long a search takes, not what is true. It uses no
 /// opinion on what the pieces are worth.
-fn in_order(moves: &MoveList, remembered: u16) -> impl Iterator<Item = Move> {
-    let is_remembered = move |mv: &Move| brief(*mv) == remembered;
-    let rest = move |forcing: bool| {
-        moves
-            .iter()
-            .copied()
-            .filter(move |mv| !is_remembered(mv) && is_forcing(*mv) == forcing)
+fn forcing_first(moves: &MoveList, all: bool) -> impl Iterator<Item = Move> {
+    let part = |forcing: bool| {
+        let moves = moves.iter().copied();
+        moves.filter(move |mv| is_forcing(*mv) == forcing)
     };
-    let first = moves.iter().copied().filter(is_remembered);
-    first.chain(rest(true)).chain(rest(false))
+    part(true).chain(all.then(|| part(false)).into_iter().flatten())
 }
 
 /// Whether a move changes which pieces are on the board.
@@ -713,13 +707,14 @@ mod tests {
     fn every_move_is_tried_once_in_order() {
         let position: Position = MIDDLEGAME.parse().unwrap();
         let moves = position.legal_moves();
-        let remembered = *moves.last().unwrap();
-        let ordered: Vec<Move> = in_order(&moves, brief(remembered)).collect();
+        let ordered: Vec<Move> = forcing_first(&moves, true).collect();
         assert_eq!(ordered.len(), moves.len());
-        assert_eq!(ordered[0], remembered);
         assert!(moves.iter().all(|mv| ordered.contains(mv)));
-        let forcing = ordered[1..].iter().map(|&mv| is_forcing(mv));
-        assert!(forcing.is_sorted_by_key(|forcing| !forcing));
+        let split = ordered.partition_point(|&mv| is_forcing(mv));
+        assert!(0 < split && split < moves.len());
+        assert!(!ordered[split..].iter().any(|&mv| is_forcing(mv)));
+        let forcing: Vec<Move> = forcing_first(&moves, false).collect();
+        assert_eq!(forcing, ordered[..split]);
     }
 
     #[test]
