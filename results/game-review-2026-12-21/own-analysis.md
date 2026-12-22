@@ -4,6 +4,8 @@ Claude's own questions on the game review in `README.md`, asked at David's reque
 
 **Everything under "What it suggests" and "Recommendations" is a proposal, not a decision.**
 
+*Calvin's scores here are in its old unit. The tables in centipawns are in [`centipawns.md`](centipawns.md); the findings stand.*
+
 ## Question 1: how do won games slip away?
 
 This covers the 46 games in which Stockfish had Calvin at +3 or better and Calvin did not win (`own.py`, section A).

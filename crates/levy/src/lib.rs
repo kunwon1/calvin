@@ -19,6 +19,7 @@ mod endings;
 mod error;
 mod finish;
 mod round;
+mod scale;
 mod verdict;
 
 pub use contest::{Contest, play};
@@ -27,4 +28,5 @@ pub use endings::Endings;
 pub use error::LevyError;
 pub use finish::{Finishing, finishing};
 pub use round::{Folders, Plan, RoundReport, best_network, run_round};
+pub use scale::{Scale, Tally};
 pub use verdict::{Decision, Verdict};

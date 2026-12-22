@@ -304,7 +304,7 @@ fn score_text(score: Score) -> String {
     match score.plies_to_mate() {
         Some(plies) if score.value() > 0 => format!("mate {}", plies.div_ceil(2)),
         Some(plies) => format!("mate -{}", plies / 2),
-        None => format!("cp {}", score.value()),
+        None => format!("cp {}", score.centipawns()),
     }
 }
 
@@ -350,7 +350,8 @@ mod tests {
         assert_eq!(score_text(-Score::mated_at(1)), "mate 1");
         assert_eq!(score_text(-Score::mated_at(3)), "mate 2");
         assert_eq!(score_text(Score::mated_at(2)), "mate -1");
-        assert_eq!(score_text(Score::evaluation(-35)), "cp -35");
+        let two_pawns = Score::evaluation(2 * i32::from(Score::PAWN));
+        assert_eq!(score_text(-two_pawns), "cp -200");
     }
 
     #[test]

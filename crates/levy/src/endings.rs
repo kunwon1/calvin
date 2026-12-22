@@ -11,7 +11,8 @@ use std::fmt;
 
 /// How far ahead a player must think it is, on average over its last few
 /// moves, for a draw to count as a lead given away. In pawns, as fastchess
-/// writes evaluations, though Calvin's are not really in pawns.
+/// writes evaluations. Builds from before 2026-12-22 give about a tenth more
+/// for the same position.
 const LEAD: f64 = 1.0;
 
 /// Over how many of its own moves a player's opinion is averaged.
@@ -20,7 +21,7 @@ const MOVES: usize = 5;
 /// How the games of a match ended.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Endings {
-    /// Games that ended in checkmate.
+    /// Games that somebody won.
     pub decided: u32,
     /// For each kind of draw, how many there were, and in how many of them a
     /// player gave away a lead.

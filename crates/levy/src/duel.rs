@@ -13,6 +13,13 @@ use crate::contest::{ask, faults, run_fastchess, without_folders};
 use crate::error::LevyError;
 use crate::verdict::{Decision, Verdict};
 
+/// When to end a game that is as good as over, the usual way. Three moves in a
+/// row on which one side sees itself lost by six pawns and the other agrees:
+/// lost. From move 34, eight moves in a row on which both stay within a fifth
+/// of a pawn of level: drawn.
+const ADJUDICATION: &str = "-resign movecount=3 score=600 twosided=true \
+                            -draw movenumber=34 movecount=8 score=20";
+
 /// A match: two programs, each with its built-in network.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Duel {
@@ -39,6 +46,8 @@ pub struct Duel {
     pub at_once: usize,
     /// Decides which openings are used.
     pub seed: u32,
+    /// Whether to end games early that both sides see as over.
+    pub adjudicate: bool,
     /// Where to write the games.
     pub record: PathBuf,
 }
@@ -129,7 +138,8 @@ pub struct Outcome {
 
 impl Duel {
     /// What to tell fastchess. Each opening is played twice, with colours
-    /// swapped, and nothing ends a game but the rules and the clock.
+    /// swapped. Unless both sides may agree that a game is over, nothing ends
+    /// it but the rules and the clock.
     #[must_use]
     pub fn arguments(&self) -> Vec<String> {
         let path = |path: &Path| path.display().to_string();
@@ -161,6 +171,9 @@ impl Duel {
             self.bounds.high,
         );
         arguments.extend(settings.split(' ').map(str::to_string));
+        if self.adjudicate {
+            arguments.extend(ADJUDICATION.split(' ').map(str::to_string));
+        }
         arguments
     }
 
@@ -281,6 +294,7 @@ mod tests {
             most_games: 401,
             at_once: 5,
             seed: 7,
+            adjudicate: true,
             record: std::env::temp_dir().join(format!("duel-{}.pgn", std::process::id())),
         }
     }
@@ -302,9 +316,16 @@ mod tests {
             "-openings file=books/book.pgn format=pgn order=random -pgnout file=",
             "-each tc=40/60+0.6 option.Hash=16 option.Threads=1 -srand 7 -rounds 201 -games 2",
             "-repeat -concurrency 5 -sprt elo0=-5 elo1=0 alpha=0.05 beta=0.05 model=logistic",
+            "-resign movecount=3 score=600 twosided=true -draw movenumber=34 movecount=8 score=20",
         ] {
             assert!(line.contains(words), "{words} is not in {line}");
         }
+        let played_out = Duel {
+            adjudicate: false,
+            ..duel()
+        };
+        let line = played_out.arguments().join(" ");
+        assert!(line.ends_with("model=logistic"), "{line}");
     }
 
     #[test]
@@ -314,6 +335,7 @@ mod tests {
             game("Old", "1-0", "time forfeit"),
             game("New", "1-0", "time forfeit"),
             game("New", "1-0", "normal"),
+            game("Old", "1-0", "adjudication"),
             game("Old", "*", "unterminated"),
         ];
         let outcome = judge(ACCEPTED, &record.concat()).unwrap();

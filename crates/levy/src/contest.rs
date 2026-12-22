@@ -213,7 +213,7 @@ pub(crate) fn faults(record: &str) -> usize {
     record
         .lines()
         .filter_map(|line| line.strip_prefix("[Termination \""))
-        .filter(|ending| !["normal\"]", "unterminated\"]"].contains(ending))
+        .filter(|ending| !["normal\"]", "adjudication\"]", "unterminated\"]"].contains(ending))
         .count()
 }
 

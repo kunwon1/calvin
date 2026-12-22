@@ -210,6 +210,8 @@ No move was made with under 10 seconds left.
 
 ### 3.9 Calvin's own score against Stockfish's
 
+*Calvin's scores here are in its old unit. The table in centipawns is in [`centipawns.md`](centipawns.md).*
+
 This covers 37,843 match moves where both scores were under 1,000 in size.
 
 | | Calvin's score minus Stockfish's, mean | Mean size of the difference |

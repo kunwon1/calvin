@@ -23,6 +23,14 @@ impl Score {
     /// Better than any score a position can have.
     pub const INFINITE: Self = Self(32_001);
 
+    /// The evaluation from which Calvin wins half of its games, which is what
+    /// a score of one pawn means by convention.
+    ///
+    /// Found from 3,210 games against an almost equal build on 2026-12-22, by
+    /// `levy centipawns`; the numbers are in `results/centipawns-2026-12-22.txt`.
+    /// A new network needs a new one.
+    pub const PAWN: i16 = 111;
+
     /// The player to move has been checkmated.
     const MATED_NOW: i16 = -32_000;
     /// Anything below this is a checkmate, anything from here up is not.
@@ -59,6 +67,16 @@ impl Score {
     #[must_use]
     pub const fn value(self) -> i16 {
         self.0
+    }
+
+    /// The score in hundredths of a pawn, for showing to others. The search
+    /// never uses it.
+    #[must_use]
+    pub fn centipawns(self) -> i32 {
+        let pawn = i32::from(Self::PAWN);
+        // Rounded to the nearest, halves away from zero.
+        let half = pawn / 2 * i32::from(self.0.signum());
+        (i32::from(self.0) * 100 + half) / pawn
     }
 
     /// The score that [`value`](Self::value) gave this number for.
@@ -123,6 +141,18 @@ mod tests {
         assert_eq!(best.plies_to_mate(), None);
         assert_eq!(Score::evaluation(i32::MIN), -best);
         assert_eq!(Score::evaluation(12).value(), 12);
+    }
+
+    #[test]
+    fn a_pawn_is_a_hundred_centipawns() {
+        let shown = |value| Score::evaluation(value).centipawns();
+        let pawn = i32::from(Score::PAWN);
+        assert_eq!([0, pawn, -2 * pawn].map(shown), [0, 100, -200]);
+        for value in -1000..1000 {
+            let exact = f64::from(value) * 100.0 / f64::from(pawn);
+            assert!((f64::from(shown(value)) - exact).abs() <= 0.5, "{value}");
+            assert_eq!(shown(-value), -shown(value));
+        }
     }
 
     #[test]

@@ -45,6 +45,56 @@ fn a_round_without_a_match_decides_nothing() {
     fs::remove_dir_all(folder).unwrap();
 }
 
+/// Eight games: a player that sees itself half a pawn ahead wins three times in
+/// four, and one that sees itself half a pawn behind once in four.
+#[test]
+fn what_a_score_is_worth_is_written_down_once() {
+    let folder = env::temp_dir().join(format!("levy-centipawns-{}", process::id()));
+    fs::create_dir_all(&folder).unwrap();
+    let game = |score: &str, result: &str| {
+        format!(
+            "[Event \"Test\"]\n[White \"New\"]\n[Black \"Old\"]\n[Result \"{result}\"]\n\n\
+             1. e4 {{{score}/8 0.1s}} e5 {{0.00/8 0.1s}} {result}\n\n"
+        )
+    };
+    let mut record = String::new();
+    for (score, wins) in [("+0.50", 3), ("-0.50", 1)] {
+        for number in 0..4 {
+            record += &game(score, if number < wins { "1-0" } else { "0-1" });
+        }
+    }
+    fs::write(folder.join("games.pgn"), record).unwrap();
+    let find = || {
+        run(
+            &folder.to_string_lossy(),
+            &[
+                "centipawns",
+                "name=worth",
+                "games=games.pgn",
+                "about=a test",
+            ],
+        )
+        .unwrap()
+    };
+    let output = find();
+    let complaint = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{complaint}");
+    let result = fs::read_to_string(folder.join("results/worth.txt")).unwrap();
+    for words in [
+        // The odds go from 1 in 3 to 3 in 1, nine times as good, over 100.
+        "every 45.5\nabout: a test\ngames: games.pgn, git blob ",
+        "scores given by New\n",
+        "score games wins\n-50 4.0000 1.0000\n50 4.0000 3.0000\n",
+    ] {
+        assert!(result.contains(words), "{words} is not in {result}");
+    }
+    assert!(!find().status.success(), "a result was replaced");
+    // Games that were all won do not show what a score is worth.
+    fs::write(folder.join("games.pgn"), game("+0.50", "1-0")).unwrap();
+    assert!(!find().status.success());
+    fs::remove_dir_all(folder).unwrap();
+}
+
 #[test]
 fn mistakes_stop_it() {
     let folder = env::temp_dir().to_string_lossy().into_owned();
@@ -56,6 +106,9 @@ fn mistakes_stop_it() {
         &["match"],
         &["match", "name=a/b"],
         &["match", "name=a", "new=git", "old=git"],
+        &["match", "name=a", "new=git", "old=git", "adjudicate=x"],
+        &["centipawns", "name=a", "games=no-such-file"],
+        &["centipawns", "name=a.b", "games=no-such-file"],
     ] {
         assert!(!run(&folder, arguments).unwrap().status.success());
     }

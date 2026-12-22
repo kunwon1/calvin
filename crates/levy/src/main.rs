@@ -7,7 +7,11 @@
 //! elo0=0 elo1=10 games=N at-once=N seed=N about=TEXT` plays on the clock and
 //! writes `results/NAME.txt`. Only the first three are needed. Bounds of 0 and
 //! 10 ask whether the new build is better, -5 and 0 whether it is no worse.
-//! Nothing else should be running on the computer.
+//! Nothing else should be running on the computer. Games that both sides see
+//! as over are ended early, unless `adjudicate=no`.
+//!
+//! `levy centipawns name=NAME games=RECORD player=New about=TEXT` finds what
+//! the scores of one player in recorded games are worth.
 //!
 //! Learning rounds:
 //! `levy rounds=N games=N nodes=N window=N epochs=N rate=X score-share=X
@@ -26,12 +30,14 @@ use std::{env, fs, thread};
 
 use kira_datagen::Arguments;
 use kira_train::{Lessons, TrainSettings};
-use levy::{Bounds, Build, Contest, Duel, Folders, Plan, play, run_round};
+use levy::{Bounds, Build, Contest, Duel, Folders, Plan, Tally, play, run_round};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut arguments = env::args().skip(1).peekable();
     if arguments.next_if(|first| first == "match").is_some() {
         hold_match(Arguments::new(arguments)?)
+    } else if arguments.next_if(|first| first == "centipawns").is_some() {
+        find_centipawns(Arguments::new(arguments)?)
     } else {
         learn(Arguments::new(arguments)?)
     }
@@ -39,10 +45,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 /// Plays one match between two builds and writes down the result.
 fn hold_match(mut arguments: Arguments) -> Result<(), Box<dyn Error>> {
-    let name: String = arguments.need("name")?;
-    if name.contains(['/', '\\', '.']) {
-        return Err(format!("name={name} must be a plain name, not a path").into());
-    }
+    let name = plain_name(&mut arguments)?;
     let root = env::current_dir()?;
     let openings = arguments.take("openings")?;
     let openings = openings.unwrap_or_else(|| "openings/8moves_v3.pgn".to_string());
@@ -64,6 +67,11 @@ fn hold_match(mut arguments: Arguments) -> Result<(), Box<dyn Error>> {
         most_games: arguments.take("games")?.unwrap_or(20_000),
         at_once: arguments.take("at-once")?.unwrap_or_else(games_at_once),
         seed: arguments.take("seed")?.unwrap_or(1),
+        adjudicate: match arguments.take::<String>("adjudicate")?.as_deref() {
+            None | Some("yes") => true,
+            Some("no") => false,
+            Some(other) => return Err(format!("adjudicate={other} must be yes or no").into()),
+        },
         record: work.join(format!("{name}.pgn")),
     };
     let about: Option<String> = arguments.take("about")?;
@@ -85,6 +93,51 @@ fn hold_match(mut arguments: Arguments) -> Result<(), Box<dyn Error>> {
     );
     let result = root.join("results").join(format!("{name}.txt"));
     say(&duel.report([&new, &old], &context, &result, Duel::play)?);
+    Ok(())
+}
+
+/// What to call a result, which is also the name of its file.
+fn plain_name(arguments: &mut Arguments) -> Result<String, Box<dyn Error>> {
+    let name: String = arguments.need("name")?;
+    if name.contains(['/', '\\', '.']) {
+        return Err(format!("name={name} must be a plain name, not a path").into());
+    }
+    Ok(name)
+}
+
+/// Finds the score with an even chance of winning and writes it down, with
+/// the table it was found from.
+fn find_centipawns(mut arguments: Arguments) -> Result<(), Box<dyn Error>> {
+    let name = plain_name(&mut arguments)?;
+    let games: String = arguments.need("games")?;
+    let player = arguments.take("player")?;
+    let player = player.unwrap_or_else(|| "New".to_string());
+    let about: Option<String> = arguments.take("about")?;
+    arguments.finish()?;
+
+    let tally = Tally::of_games(&fs::read_to_string(&games)?, &player);
+    let scale = tally
+        .scale()
+        .ok_or("these games do not show what a score is worth")?;
+    let found = format!(
+        "even chance of winning: at a score of {:.1}\n\
+         spread: the odds of winning grow e times every {:.1}\n\
+         {}games: {}, git blob {}, scores given by {player}",
+        scale.even,
+        scale.spread,
+        about.map_or(String::new(), |about| format!("about: {about}\n")),
+        Path::new(&games).file_name().unwrap_or_default().display(),
+        said_by(Path::new("git"), &["hash-object", "--no-filters", &games])?,
+    );
+    say(&found);
+    let folder = env::current_dir()?.join("results");
+    fs::create_dir_all(&folder)?;
+    let mut file = fs::File::create_new(folder.join(format!("{name}.txt")))?;
+    write!(
+        file,
+        "{found}\n\nEvery game counts once, spread over the scores in it.\n\
+         score games wins\n{tally}"
+    )?;
     Ok(())
 }
 
