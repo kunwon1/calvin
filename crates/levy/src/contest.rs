@@ -87,16 +87,21 @@ impl Contest {
     /// they are on this machine is nobody else's business.
     #[must_use]
     pub fn without_folders(&self) -> String {
-        let short = |argument: String| match argument.split_once('=') {
-            Some((name, value)) => {
-                let file = value.rsplit(['/', '\\']).next().unwrap_or(value);
-                format!("{name}={file}")
-            }
-            None => argument,
-        };
-        let arguments: Vec<String> = self.arguments().into_iter().map(short).collect();
-        arguments.join(" ")
+        without_folders(self.arguments())
     }
+}
+
+/// Arguments for fastchess on one line, with files by name only.
+pub(crate) fn without_folders(arguments: Vec<String>) -> String {
+    let short = |argument: String| match argument.split_once('=') {
+        Some((name @ ("cmd" | "file" | "option.EvalFile"), value)) => {
+            let file = value.rsplit(['/', '\\']).next().unwrap_or(value);
+            format!("{name}={file}")
+        }
+        _ => argument,
+    };
+    let arguments: Vec<String> = arguments.into_iter().map(short).collect();
+    arguments.join(" ")
 }
 
 /// Plays a match to its end.
@@ -118,24 +123,34 @@ pub fn play(contest: &Contest) -> Result<Verdict, LevyError> {
             network.map_or(Path::new(RANDOM), |path| path),
         )?;
     }
-    run_fastchess(contest)
+    let (text, record) = run_fastchess(&contest.runner, &contest.arguments(), &contest.record)?;
+    match faults(&record) {
+        0 => Verdict::read(&text, &record),
+        count => Err(LevyError::Faults(count)),
+    }
 }
 
-fn run_fastchess(contest: &Contest) -> Result<Verdict, LevyError> {
+/// Runs fastchess to its end. Returns what it said and the games it wrote to
+/// `record`.
+pub(crate) fn run_fastchess(
+    runner: &Path,
+    arguments: &[String],
+    record: &Path,
+) -> Result<(String, String), LevyError> {
     // fastchess adds to a record that exists.
-    fs::write(&contest.record, "").map_err(LevyError::about(&contest.record))?;
-    let folder = contest.record.parent().unwrap_or(Path::new("."));
-    let output = Command::new(&contest.runner)
-        .args(contest.arguments())
+    fs::write(record, "").map_err(LevyError::about(record))?;
+    let folder = record.parent().unwrap_or(Path::new("."));
+    let output = Command::new(runner)
+        .args(arguments)
         // It leaves its settings behind where it runs.
         .current_dir(folder)
         .output()
-        .map_err(LevyError::about(&contest.runner))?;
+        .map_err(LevyError::about(runner))?;
     let text = String::from_utf8_lossy(&output.stdout);
     let complaints = String::from_utf8_lossy(&output.stderr);
     // Everything it said, beside its record of the games, so that a match
     // that fails can be looked into afterwards.
-    let log = contest.record.with_extension("log");
+    let log = record.with_extension("log");
     let everything = format!("{text}\n== what it said on its error stream ==\n{complaints}");
     fs::write(&log, everything).map_err(LevyError::about(&log))?;
     if !output.status.success() {
@@ -150,38 +165,43 @@ fn run_fastchess(contest: &Contest) -> Result<Verdict, LevyError> {
             log.display()
         )));
     }
-    let record = fs::read_to_string(&contest.record);
-    let record = record.map_err(LevyError::about(&contest.record))?;
-    match faults(&record) {
-        0 => Verdict::read(&text, &record),
-        count => Err(LevyError::Faults(count)),
-    }
+    let games = fs::read_to_string(record).map_err(LevyError::about(record))?;
+    Ok((text.into_owned(), games))
 }
 
 /// Asks the engine to load a network, and fails if it has anything to say
 /// about it.
 fn check_network(engine: &Path, network: &Path) -> Result<(), LevyError> {
+    let answer = ask(
+        engine,
+        &format!("setoption name EvalFile value {}\n", network.display()),
+    );
+    match answer {
+        Ok(answer) if answer.is_empty() => Ok(()),
+        Ok(answer) | Err(LevyError::Program(answer)) => Err(LevyError::Network(answer)),
+        Err(error) => Err(error),
+    }
+}
+
+/// Gives an engine some commands and `quit`. Returns its answer.
+pub(crate) fn ask(engine: &Path, commands: &str) -> Result<String, LevyError> {
     let mut process = Command::new(engine)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
         .map_err(LevyError::about(engine))?;
     if let Some(mut input) = process.stdin.take() {
-        let command = format!(
-            "setoption name EvalFile value {}\nquit\n",
-            network.display()
-        );
         // If the engine is gone already, its output says more than this would.
-        let _ = input.write_all(command.as_bytes());
+        let _ = input.write_all(format!("{commands}quit\n").as_bytes());
     }
     let output = process
         .wait_with_output()
         .map_err(LevyError::about(engine))?;
-    let text = String::from_utf8_lossy(&output.stdout);
-    if output.status.success() && text.trim().is_empty() {
-        Ok(())
+    let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if output.status.success() {
+        Ok(text)
     } else {
-        Err(LevyError::Network(text.trim().to_string()))
+        Err(LevyError::Program(text))
     }
 }
 
@@ -189,7 +209,7 @@ fn check_network(engine: &Path, network: &Path) -> Result<(), LevyError> {
 ///
 /// Games that were still going when the test came to its decision are broken
 /// off, and that is not a fault.
-fn faults(record: &str) -> usize {
+pub(crate) fn faults(record: &str) -> usize {
     record
         .lines()
         .filter_map(|line| line.strip_prefix("[Termination \""))
@@ -273,7 +293,8 @@ mod tests {
                 record: std::env::temp_dir().join(record),
                 ..contest()
             };
-            let error = run_fastchess(&contest).unwrap_err();
+            let error = run_fastchess(&contest.runner, &contest.arguments(), &contest.record);
+            let error = error.unwrap_err();
             fs::remove_file(&contest.record).unwrap();
             let log = contest.record.with_extension("log");
             let said = fs::read_to_string(&log).unwrap_or_default();

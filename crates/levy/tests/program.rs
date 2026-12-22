@@ -48,7 +48,15 @@ fn a_round_without_a_match_decides_nothing() {
 #[test]
 fn mistakes_stop_it() {
     let folder = env::temp_dir().to_string_lossy().into_owned();
-    for arguments in [&["games"][..], &["games=x"], &["game=3"], &["window=0"]] {
+    for arguments in [
+        &["games"][..],
+        &["games=x"],
+        &["game=3"],
+        &["window=0"],
+        &["match"],
+        &["match", "name=a/b"],
+        &["match", "name=a", "new=git", "old=git"],
+    ] {
         assert!(!run(&folder, arguments).unwrap().status.success());
     }
 }

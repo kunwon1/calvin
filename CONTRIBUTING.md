@@ -22,6 +22,14 @@ Every check is a `cargo xtask` task. The hooks and CI run the same tasks, so a c
 
 `cargo xtask self-play` plays games under [fastchess](https://github.com/Disservin/fastchess) and fails if any ends in a crash, an illegal move or lost time. Name another build of the engine to play against that instead of itself. It needs fastchess on the `PATH` or named by the `FASTCHESS` variable.
 
+A change to the search or the engine is decided by Levy, playing the new build against the old one on the clock:
+
+```
+cargo run --release -p levy -- match name=NAME new=PROGRAM old=PROGRAM about="what changed"
+```
+
+It writes `results/NAME.txt`. Unless told otherwise it plays at 8 s + 0.08 with one thread and Hash 16, and asks whether the new build gains (`elo0=0 elo1=10`); `elo0=-5 elo1=0` asks whether it loses nothing, and `tc=40+0.4` confirms a large change. Run nothing else on the computer meanwhile: look at "lost on time" in the result, which should be zero or close to it. It needs fastchess in the same way.
+
 `cargo xtask cloud up`, `run`, `fetch`, `status`, `reap` and `down` rent, use and look after servers in the project's OVH account (to be cut back to renting and deleting once OpenBench runs the matches: [issue 6](https://github.com/kunwon1/calvin/issues/6)); no server may exist longer than 12 hours, and `up` asks before spending anything. They need OVH's `ovhcloud` program, logged in, on the `PATH` or named by the `OVHCLOUD` variable.
 
 ## Pushing

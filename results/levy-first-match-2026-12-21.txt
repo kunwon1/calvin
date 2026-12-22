@@ -1,0 +1,16 @@
+decision: passed: better
+  Elo: 277.65 +/- 49.53, nElo: 393.24 +/- 46.55
+  LOS: 100.00 %, DrawRatio: 17.76 %, PairsRatio: 87.00
+  Games: 214, Wins: 157, Losses: 15, Draws: 42, Points: 178.0 (83.18 %)
+  Ptnml(0-2): [1, 0, 19, 30, 57], WL/DD Ratio: 2.17
+  LLR: 2.96 (100.4%) (-2.94, 2.94) [0.00, 10.00]
+  SPRT ([0.00, 10.00]) completed - H1 was accepted
+games: 172 decided; 27 drawn by 3-fold repetition; 8 drawn by fifty moves rule; 6 drawn by insufficient mating material; 1 drawn by stalemate
+lost on time: 0 by the new build, 0 by the old
+new: Calvin 0.3.0, bench 495964 nodes 1235333 nps, git blob f5dae5c453336a0bacd72c8fef41a4ab3bf01e41
+old: Calvin 0.2.0, bench 651154 nodes 1591421 nps, git blob 328c721376f4f76fd0c9f966d78d7ccb43e8b904
+match: -engine cmd=calvin-0.3.0.exe name=New -engine cmd=calvin-0.2.0.exe name=Old -openings file=8moves_v3.pgn format=pgn order=random -pgnout file=levy-first-match-2026-12-21.pgn -each tc=30+0.3 option.Hash=16 option.Threads=1 -srand 1 -rounds 10000 -games 2 -repeat -concurrency 5 -sprt elo0=0 elo1=10 alpha=0.05 beta=0.05 model=logistic
+about: Intel Core i5-9500, nothing else heavy running; repeats the 30 s + 0.3 match of search-steps-2026-12-21.txt
+computer: windows x86_64, 6 processors
+runner: fastchess alpha 1.8.3 compiled for windows-latest 20261107-d7b47e8 (CI)
+openings: openings/8moves_v3.pgn, git blob c291d996447a88f677ce32854e5057a98a36b61d

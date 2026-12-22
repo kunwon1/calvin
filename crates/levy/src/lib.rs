@@ -14,6 +14,7 @@
 #![deny(clippy::indexing_slicing)]
 
 mod contest;
+mod duel;
 mod endings;
 mod error;
 mod finish;
@@ -21,6 +22,7 @@ mod round;
 mod verdict;
 
 pub use contest::{Contest, play};
+pub use duel::{Bounds, Build, Duel, Outcome};
 pub use endings::Endings;
 pub use error::LevyError;
 pub use finish::{Finishing, finishing};
