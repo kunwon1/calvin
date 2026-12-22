@@ -23,16 +23,37 @@ Blunder 8.0.0    2653     8.5%   3-11-86       37.5%
 
 No game was lost on time. About 1 hour 33 minutes of server time, about $1.35.
 
+0.2.0's search with kira-9, the fourth cell, against weaker opponents:
+
+opponent         CCRL    0.2.0's search, kira-9
+Lynx 0.13.0      1630    64.0%  56-16-28
+Lynx 0.16.0      1972    25.5%  19-13-68
+Blunder 5.0.0    2016    18.0%  13-10-77
+Lynx 0.19.0      2343     5.0%   2-6-92
+
+No game was lost on time. About 1 hour 30 minutes of server time, about $1.30.
+
 Rating on the CCRL Blitz scale that best explains the scores (+/- 95%, from these games
 only, not counting the list's own uncertainty of about 20):
 
                       0.2.0's search     0.3.0's search
 kira-15               2152 +/- 36        2499 +/- 35
-kira-9                (running)          2151 +/- 51
+kira-9                1759 +/- 45        2151 +/- 51
 
 Reading, modestly: with 0.3.0's search, kira-15 is about 350 stronger than kira-9
 against other engines, more than the +259 +/- 41 measured between the two in self-play
 (kira-15-vs-kira-9-2026-12-21.txt). Gains measured in self-play held against other
-engines, for the network as for the search (search-steps-2026-12-21.txt). The search
-upgrade and the network upgrade were each worth about 350 on this scale. The fourth
-cell will show whether the two simply add up.
+engines, for the network as for the search (search-steps-2026-12-21.txt).
+
+The two upgrades, from the grid:
+
+                              with kira-9        with kira-15
+search, 0.2.0 -> 0.3.0        +392               +347
+                              with 0.2.0 search  with 0.3.0 search
+network, kira-9 -> kira-15    +393               +348
+
+Both upgrades were worth about 350 to 390 on this scale, and together about 740
+(1759 -> 2499). Each was worth about 45 less in the presence of the other, but that
+difference is well inside the error (each cell is +/- 35 to 51, so the difference is
++/- about 85): to this precision the two simply add up. A deeper search does not, on
+this evidence, make the better network worth more, or the reverse.

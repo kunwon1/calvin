@@ -16,6 +16,8 @@ These are the job scripts, match summaries and games behind:
 | `summaries/` | fastchess's summary of every pairing of each run, as the job wrote it |
 | `summaries/stopped-30s-run-summary.txt` | The first Lynx run at 30 s + 0.3, stopped because Lynx's time management, built for longer games, played far below its rating (PLAN.md section 14, item 16) |
 | `games/calvin-0.3.0-and-0.2.0.pgn.gz` | Every game of 0.3.0 and 0.2.0 at 2 min + 1 s |
-| `games/calvin-0.3.0-with-kira-9.pgn.gz` | Every game of the network check |
+| `games/calvin-0.3.0-with-kira-9.pgn.gz` | Every game of the network check, 0.3.0's search with kira-9 |
+| `games/calvin-0.2.0-with-kira-9.pgn.gz` | Every game of the grid's fourth cell, 0.2.0's search with kira-9 |
+| `summaries/network-check-fourth-cell-summary.txt` | The fourth cell's pairings |
 
 How the jobs evolved during the day is recorded in PLAN.md section 14, item 16: wrong time control, one failed pairing stopping a run, engine checks, log mix-ups. Each job folder also held `inputs/new.tar.gz` and `inputs/old.tar.gz`, made with `git archive` from the tags `v0.3.0` and `v0.2.0`. The opponents were downloaded by the jobs themselves and checked by SHA-256; they are not kept here (PROVENANCE.md, Opponents).
