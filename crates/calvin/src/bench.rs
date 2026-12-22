@@ -19,6 +19,9 @@ use crate::built_in_network;
 /// searched one ply less deeply than the root, so it takes 7 to reach them.
 const DEPTH: u8 = 7;
 
+// At depth 5, a fault in the null move went unnoticed (issue 2).
+const _: () = assert!(DEPTH >= 7, "bench must reach every rule of the search");
+
 /// What [`bench()`] measured.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BenchResult {
