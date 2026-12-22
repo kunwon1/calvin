@@ -107,3 +107,5 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 | Never pass twice in a row (issue 1) | the same | the same | 4,187,442 |
 
 - It takes about 3 seconds, not the one second the plan asked for: at one second either the depth or the spread of positions would have had to go.
+
+**The weekly fuzz run gets new input, 2026-12-21** (step A8, issue 3). `cargo xtask fuzz` takes a seed and prints the command that repeats the run before it starts. The weekly run uses its GitHub run number as the seed; the quick run in `cargo xtask ci` keeps seed 1, so checks stay repeatable.

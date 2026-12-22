@@ -89,7 +89,7 @@ Nothing here should make Calvin much stronger. All of it has to be right before 
 - **A6. Each step of the 0.3.0 search, tested on its own** (issue 8, part 2). After A1 and A3: principal variation search, killers and history, null move, late move reductions, check extension, each against the search without it; and the two that were rejected, principal variation search at the root and aspiration windows, each alone. Keep, change or remove by result. *Done when* each has a timed result from Levy in `results/`.
 - **A7. Profile, then fix the hot path** ([issue 7](https://github.com/kunwon1/calvin/issues/7)). A sampling profiler is required; change nothing on suspicion. One commit for each fix, the `Bench:` number unchanged where the search's choices are unchanged, speed before and after in `PERFORMANCE.md`. *Done when* the issue's conditions are met. May run alongside A4 to A6.
 - **A8. Small repairs to the checks.**
-  - The weekly fuzz run takes a new seed each time and prints it ([issue 3](https://github.com/kunwon1/calvin/issues/3)).
+  - The weekly fuzz run takes a new seed each time and prints it ([issue 3](https://github.com/kunwon1/calvin/issues/3)). **Done 2026-12-21.**
   - The Miri job fails if it ran no tests, so that a renamed test cannot empty it.
   - The release workflow fails if the tagged commit has no `Bench:` line to check, and runs only after CI has passed on that commit.
   - Every CI job has a time limit.

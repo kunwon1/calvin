@@ -3,8 +3,10 @@
 
 //! Feeds damaged input to the two parsers that read outside text.
 //!
-//! The damage is random but seeded, so a failure happens again every time. A
-//! panic anywhere in the engine ends the run with a failure.
+//! The damage is random but comes from a seed, which is printed first: the same
+//! seed gives the same damage, so a failure can be repeated, and another seed
+//! gives other damage. A panic anywhere in the engine ends the run with a
+//! failure.
 
 use calvin_core::{Position, Rng};
 
@@ -32,10 +34,22 @@ const COMMANDS: [&str; 9] = [
 /// What damage inserts: characters that mean something to one of the parsers.
 const ALPHABET: &str = " /-0123456789abcdefghKQkqRrBbNnPpwx\tmovesfen\u{e9}\u{1f600}\0";
 
-/// Runs this many rounds on each parser.
-pub fn check(rounds: u32) -> TaskResult {
+/// Runs this many rounds on each parser, with the damage this seed gives.
+pub fn check(rounds: u32, seed: u64) -> TaskResult {
+    // Said before anything can go wrong, because a panic says nothing of it.
+    say(&format!("to repeat this: cargo xtask fuzz {rounds} {seed}"));
+    let understood = feed(rounds, seed)?;
+    say(&format!(
+        "{rounds} rounds each; {understood} damaged positions were still valid"
+    ));
+    Ok(())
+}
+
+/// Damages input and feeds it to both parsers. Returns how many positions
+/// were still valid.
+fn feed(rounds: u32, seed: u64) -> Result<u32, TaskError> {
     let alphabet: Vec<char> = ALPHABET.chars().collect();
-    let mut rng = Rng::new(1);
+    let mut rng = Rng::new(seed);
     let mut understood = 0_u32;
     for _ in 0..rounds {
         let text = damage(POSITIONS, &alphabet, &mut rng);
@@ -48,10 +62,7 @@ pub fn check(rounds: u32) -> TaskResult {
         lines.push_str("\nstop\n");
     }
     try_commands(&lines)?;
-    say(&format!(
-        "{rounds} rounds each; {understood} damaged positions were still valid"
-    ));
-    Ok(())
+    Ok(understood)
 }
 
 /// One of the samples with up to four small random changes.
@@ -128,6 +139,7 @@ fn try_commands(lines: &str) -> TaskResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shell;
 
     #[test]
     fn samples_are_valid_before_damage() {
@@ -135,6 +147,22 @@ mod tests {
             assert!(try_position(text).unwrap(), "{text}");
         }
         assert!(!try_position("junk").unwrap());
+    }
+
+    /// The weekly run once fed the parsers the same input every week.
+    #[test]
+    fn the_seed_decides_the_damage() {
+        let valid = [1, 2, 3].map(|seed| feed(500, seed).unwrap());
+        assert_eq!(valid, [1, 2, 3].map(|seed| feed(500, seed).unwrap()));
+        assert!(valid.iter().any(|count| *count != valid[0]), "{valid:?}");
+    }
+
+    #[test]
+    fn the_weekly_run_has_a_new_seed_every_time() {
+        let workflow = shell::read(".github/workflows/scheduled.yml").unwrap();
+        let mut runs = workflow.lines().filter(|line| line.contains("xtask fuzz"));
+        assert!(runs.next().unwrap().ends_with(" \"$GITHUB_RUN_NUMBER\""));
+        assert!(runs.next().is_none());
     }
 
     #[test]

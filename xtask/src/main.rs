@@ -41,7 +41,9 @@ checks
   coverage        tests cover enough code, and no less than before
                   (--update records an improvement)
   perft           all published move counts, in a release build
-  fuzz [ROUNDS]   the parsers survive damaged input
+  fuzz [ROUNDS [SEED]]
+                  the parsers survive damaged input; another seed, other
+                  damage
   vectorised      Kira's busiest loops use vector instructions
   bench           the engine's fingerprint is the one last declared
   self-play [N [PROGRAM]]
@@ -146,8 +148,9 @@ fn run(arguments: &[&str]) -> TaskResult {
             "perft-here",
         ]),
         ["perft-here"] => perft::check(),
-        ["fuzz"] => fuzz::check(20_000),
-        ["fuzz", rounds] => fuzz::check(number(rounds)?),
+        ["fuzz"] => fuzz::check(20_000, 1),
+        ["fuzz", rounds] => fuzz::check(number(rounds)?, 1),
+        ["fuzz", rounds, seed] => fuzz::check(number(rounds)?, number(seed)?.into()),
         ["vectorised"] => vectorised::check(),
         ["bench"] => fingerprint::check(),
         ["self-play"] => self_play::check(100, None),
@@ -268,6 +271,7 @@ mod tests {
         assert!(error.to_string().starts_with("usage"));
         for task in [
             &["fuzz", "many"][..],
+            &["fuzz", "10", "any"],
             &["self-play", "many"],
             &["self-play", "many", "calvin"],
             &["cloud", "up", "many"],
@@ -304,6 +308,7 @@ mod tests {
         run(&["licences"]).unwrap();
         run(&["deviations"]).unwrap();
         run(&["fuzz", "2000"]).unwrap();
+        run(&["fuzz", "100", "7"]).unwrap();
         all(&["format", "licences"]).unwrap();
     }
 
