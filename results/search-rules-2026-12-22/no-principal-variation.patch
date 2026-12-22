@@ -1,0 +1,35 @@
+diff --git a/crates/calvin-search/src/score.rs b/crates/calvin-search/src/score.rs
+index c858de0..ef6c2ec 100644
+--- a/crates/calvin-search/src/score.rs
++++ b/crates/calvin-search/src/score.rs
+@@ -52,6 +52,7 @@ impl Score {
+ 
+     /// The next score up: a window from a score to this one only asks
+     /// whether something is better.
++    #[cfg(test)]
+     #[must_use]
+     pub(crate) const fn just_above(self) -> Self {
+         Self(self.0.saturating_add(1))
+diff --git a/crates/calvin-search/src/search.rs b/crates/calvin-search/src/search.rs
+index 267a7cc..2cc317e 100644
+--- a/crates/calvin-search/src/search.rs
++++ b/crates/calvin-search/src/search.rs
+@@ -419,15 +419,11 @@ impl<'a, E: Evaluator> Worker<'a, E> {
+                 } else {
+                     1
+                 };
+-                let mut probe =
+-                    self.try_move(mv, depth - 1 - less, ply, alpha, alpha.just_above())?;
+-                if less > 0 && probe > alpha {
+-                    probe = self.try_move(mv, depth - 1, ply, alpha, alpha.just_above())?;
+-                }
+-                if probe > alpha && probe < beta {
++                let score = self.try_move(mv, depth - 1 - less, ply, alpha, beta)?;
++                if less > 0 && score > alpha {
+                     self.try_move(mv, depth - 1, ply, alpha, beta)?
+                 } else {
+-                    probe
++                    score
+                 }
+             };
+             if score > best {

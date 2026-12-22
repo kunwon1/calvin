@@ -1,0 +1,22 @@
+diff --git a/crates/calvin-search/src/search.rs b/crates/calvin-search/src/search.rs
+index 267a7cc..727e6f6 100644
+--- a/crates/calvin-search/src/search.rs
++++ b/crates/calvin-search/src/search.rs
+@@ -436,9 +436,6 @@ impl<'a, E: Evaluator> Worker<'a, E> {
+             }
+             if score >= beta {
+                 bound = Bound::Lower;
+-                if !is_forcing(mv) {
+-                    self.remember_quiet(mv, depth, ply);
+-                }
+                 break;
+             }
+             if score > alpha {
+@@ -574,6 +571,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
+         side * 4096 + usize::from(brief(mv) & 0x0fff)
+     }
+ 
++    #[cfg(test)]
+     /// Remembers a quiet move that ended a search `depth` deep at `ply`.
+     fn remember_quiet(&mut self, mv: Move, depth: u8, ply: u8) {
+         let killers = &mut self.killers[usize::from(ply)];

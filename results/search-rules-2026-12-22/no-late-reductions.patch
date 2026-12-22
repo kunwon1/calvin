@@ -1,0 +1,13 @@
+diff --git a/crates/calvin-search/src/search.rs b/crates/calvin-search/src/search.rs
+index 267a7cc..ad9b61d 100644
+--- a/crates/calvin-search/src/search.rs
++++ b/crates/calvin-search/src/search.rs
+@@ -122,7 +122,7 @@ impl<'a, E: Evaluator> Search<'a, E> {
+             evaluator,
+             table,
+             stop,
+-            reduces: true,
++            reduces: false,
+         }
+     }
+ 

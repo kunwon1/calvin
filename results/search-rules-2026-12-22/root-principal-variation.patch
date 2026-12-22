@@ -1,0 +1,20 @@
+diff --git a/crates/calvin-search/src/search.rs b/crates/calvin-search/src/search.rs
+index 267a7cc..0f4bea0 100644
+--- a/crates/calvin-search/src/search.rs
++++ b/crates/calvin-search/src/search.rs
+@@ -300,6 +300,15 @@ impl<'a, E: Evaluator> Worker<'a, E> {
+         }
+         for &mv in moves {
+             let alpha = best.as_ref().map_or(-Score::INFINITE, |line| line.score);
++            // As in `node`: later moves are first only asked whether they beat
++            // the best so far.
++            if best.is_some() {
++                match self.try_move(mv, depth - 1, 0, alpha, alpha.just_above()) {
++                    None => return (best, false),
++                    Some(probe) if probe <= alpha => continue,
++                    Some(_) => {}
++                }
++            }
+             let Some(score) = self.try_move(mv, depth - 1, 0, alpha, Score::INFINITE) else {
+                 return (best, false);
+             };
