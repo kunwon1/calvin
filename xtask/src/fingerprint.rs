@@ -17,14 +17,23 @@ pub fn check() -> TaskResult {
 /// Checks a commit about to be made, if it touches the engine.
 pub fn check_commit(message: &str) -> TaskResult {
     let changed = shell::output("git", &["diff", "--cached", "--name-only"])?;
+    let history = shell::output("git", &["log", "--format=%B"])?;
+    judge(&changed, message, &history, measure)
+}
+
+/// Compares a commit's own declaration, or else the newest one before it, with
+/// the engine. A commit that cannot change the engine needs no measuring.
+fn judge(
+    changed: &str,
+    message: &str,
+    history: &str,
+    measure: impl FnOnce() -> Result<u64, TaskError>,
+) -> TaskResult {
     if !changed.lines().any(can_change_engine) {
         return Ok(());
     }
-    if let Some(count) = declared(message) {
-        problems(compare(Some(count), measure()?))
-    } else {
-        check()
-    }
+    let expected = declared(message).or_else(|| declared(history));
+    problems(compare(expected, measure()?))
 }
 
 fn compare(declared: Option<u64>, measured: u64) -> Vec<String> {
@@ -87,6 +96,18 @@ mod tests {
         assert_eq!(compare(Some(5), 5).len(), 0);
         assert!(compare(Some(5), 6)[0].contains("Bench: 6"));
         assert!(compare(None, 6)[0].contains("declared one none"));
+    }
+
+    #[test]
+    fn commits_that_touch_the_engine_are_measured() {
+        let engine = "README.md\ncrates/calvin/src/lib.rs\n";
+        let history = "Add search\n\nBench: 10\n";
+        let judge = |changed, message| judge(changed, message, history, || Ok(20));
+        assert!(judge(engine, "Search deeper\n\nBench: 20\n").is_ok());
+        assert!(judge(engine, "Search deeper\n\nBench: 30\n").is_err());
+        // Without a line of its own, the last one before it must still hold.
+        assert!(judge(engine, "Search deeper\n").is_err());
+        assert!(judge("README.md\n", "Fix a typo\n").is_ok());
     }
 
     #[test]

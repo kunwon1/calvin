@@ -2,6 +2,17 @@
 
 Speed measurements, including what the project's safety rules cost. Each entry names the machine, the build and the command, so it can be repeated.
 
+## 2026-12-21: a new `bench`
+
+`calvin bench` now searches 24 positions from our own games to depth 7, where it searched 16 positions from random moves to depth 5. Its numbers cannot be compared with those of older entries. The engine is the same, so this is the baseline for what comes next:
+
+| Version | Positions looked at | Positions a second | Time |
+|---|---|---|---|
+| 0.3.0's search, kira-15 | 4,499,877 | about 1.37 million | 3.3 s |
+
+- **Machine:** Intel i5-9500, Windows 10, one thread, two runs with the Lichess bot running, so on the slow side.
+- **Build:** Rust 1.100.1, release profile, no CPU-specific options.
+
 ## 2026-12-21: the search of Calvin 0.3.0
 
 `calvin bench`, one thread, Calvin 0.3.0 (kira-15 built in):

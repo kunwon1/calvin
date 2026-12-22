@@ -6,6 +6,7 @@
 //! The git hooks and CI both call these tasks, so "passes here" and "passes
 //! in CI" mean the same thing.
 
+mod bench_positions;
 mod cloud;
 mod commit_message;
 mod coverage;
@@ -54,6 +55,9 @@ git hooks
 
 tools
   find-magics     search for magic numbers and write them to calvin-core
+  find-bench-positions
+                  take new positions for `calvin bench` from self-play games;
+                  speeds from before and after cannot be compared
 
 rented servers (OVHcloud project calvin-dev; none lives over 12 hours)
   cloud up [SIZE [HOURS]]
@@ -187,6 +191,10 @@ fn run(arguments: &[&str]) -> TaskResult {
             "crates/calvin-core/src/magic_numbers.rs",
             &magics::source_file(),
         ),
+        ["find-bench-positions"] => shell::write(
+            "crates/calvin/src/bench_positions.rs",
+            &bench_positions::source_file()?,
+        ),
         _ => Err(TaskError::Usage(USAGE.to_string())),
     }
 }
@@ -258,7 +266,14 @@ mod tests {
     fn unknown_tasks_show_the_usage() {
         let error = run(&["dance"]).unwrap_err();
         assert!(error.to_string().starts_with("usage"));
-        assert!(run(&["fuzz", "many"]).is_err());
+        for task in [
+            &["fuzz", "many"][..],
+            &["self-play", "many"],
+            &["self-play", "many", "calvin"],
+            &["cloud", "up", "many"],
+        ] {
+            assert!(matches!(run(task), Err(TaskError::Usage(_))), "{task:?}");
+        }
     }
 
     #[test]

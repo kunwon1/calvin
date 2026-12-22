@@ -6,6 +6,7 @@
 #![deny(clippy::indexing_slicing)]
 
 mod bench;
+mod bench_positions;
 mod command;
 mod engine;
 

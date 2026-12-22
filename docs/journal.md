@@ -94,3 +94,16 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - The first was confirmed by a test (not yet in the repository): with a material-count evaluator and White three pieces ahead, the null move at depth 6 with a positive score to beat gave up after 2 positions, and succeeded after 100 once two passes in a row were forbidden. Its effect on strength is not measured. Positions to finish depth 11 from three middlegames, released against patched: over 72 million (stopped) against 38.3 million, 6.7 against 9.1 million, 12.2 against 10.3 million.
 - Decisions 47 to 55 followed, and `PLAN.md` was rewritten around a new order of work. Its old sections moved to `docs/`.
 - No engine code changed. Calvin is still 0.3.0.
+
+**A deeper `bench`, 2026-12-21** (step A2, issue 2). `bench` searches 24 positions to depth 7, where it searched 16 to depth 5. The positions come from Calvin's own self-play games instead of random moves, one from each game, evenly spread from opening to ending; `cargo xtask find-bench-positions` found them. The engine plays exactly as before.
+- Depth 7 is the least at which every rule acts: the two-ply reduction and a pass answered by a pass need depth 6 one move below the root. Deliberate changes to the search, tried on the new positions:
+
+| Change | Depth 5 | Depth 6 | Depth 7 |
+|---|---|---|---|
+| None | 618,711 | 1,589,438 | 4,499,877 |
+| Two-ply reduction from the tenth move, not the ninth | the same | the same | 4,508,380 |
+| No two-ply reduction | the same | the same | 4,590,790 |
+| Null move from depth 4, not 3 | 712,900 | 2,046,206 | 5,832,275 |
+| Never pass twice in a row (issue 1) | the same | the same | 4,187,442 |
+
+- It takes about 3 seconds, not the one second the plan asked for: at one second either the depth or the spread of positions would have had to go.

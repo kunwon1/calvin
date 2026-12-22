@@ -52,13 +52,16 @@ fn plays_a_game_against_itself() {
 
 #[test]
 fn bench_prints_its_count_and_exits() {
+    // Both at once, because each takes a while.
+    let program = Command::new(env!("CARGO_BIN_EXE_calvin"))
+        .arg("bench")
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
     let mut output = Vec::new();
     calvin::run(&b"bench\n"[..], &mut output).unwrap();
     let within = String::from_utf8(output).unwrap();
-    let program = Command::new(env!("CARGO_BIN_EXE_calvin"))
-        .arg("bench")
-        .output()
-        .unwrap();
+    let program = program.wait_with_output().unwrap();
     assert!(program.status.success());
     let text = String::from_utf8(program.stdout).unwrap();
     // The command line and the UCI command count the same.

@@ -6,16 +6,18 @@
 use std::fmt;
 use std::time::{Duration, Instant};
 
-use calvin_core::{Position, Rng};
+use calvin_core::Position;
 use calvin_search::{Game, Limits, Search, StopSignal, TranspositionTable};
 
+use crate::bench_positions::POSITIONS;
 use crate::built_in_network;
 
-/// How many positions to search, each from a random game of its own.
-const POSITIONS: u32 = 16;
-
-/// How deep to search each one.
-const DEPTH: u8 = 5;
+/// How deep to search each position.
+///
+/// Some rules of the search act only from depth 6: the two-ply reduction, and
+/// passing the turn where the reply may pass too. Moves from the root are
+/// searched one ply less deeply than the root, so it takes 7 to reach them.
+const DEPTH: u8 = 7;
 
 /// What [`bench()`] measured.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,14 +52,17 @@ fn measure(depth: u8) -> BenchResult {
     let kira = built_in_network();
     let stop = StopSignal::default();
     let start = Instant::now();
-    let nodes = (0..POSITIONS)
-        .map(|number| {
+    let nodes = POSITIONS
+        .iter()
+        // The tests make sure that every one of them can be read.
+        .filter_map(|text| text.parse::<Position>().ok())
+        .map(|position| {
             // Without memory for a table the search still works, but the count
             // would differ; one megabyte can be relied on.
             let table = TranspositionTable::new(1);
             table.map_or(0, |table| {
                 Search::new(&kira, &table, &stop)
-                    .run(&Game::new(position(number)), &Limits::depth(depth), |_| {})
+                    .run(&Game::new(position), &Limits::depth(depth), |_| {})
                     .nodes
             })
         })
@@ -66,20 +71,6 @@ fn measure(depth: u8) -> BenchResult {
         nodes,
         time: start.elapsed(),
     }
-}
-
-/// The position some moves into a random game: more moves for later numbers.
-fn position(number: u32) -> Position {
-    let mut rng = Rng::new(number.into());
-    let mut position = Position::start();
-    for _ in 0..number * 8 {
-        let moves = position.legal_moves();
-        let Some(&mv) = rng.choose(&moves) else {
-            break;
-        };
-        position.make(mv);
-    }
-    position
 }
 
 #[cfg(test)]
@@ -96,14 +87,17 @@ mod tests {
 
     #[test]
     fn positions_differ_and_are_not_finished_games() {
-        let mut keys: Vec<u64> = (0..POSITIONS)
-            .map(|number| {
-                assert!(!position(number).legal_moves().is_empty(), "{number}");
-                position(number).key().value()
+        let mut keys: Vec<u64> = POSITIONS
+            .iter()
+            .map(|text| {
+                let position: Position = text.parse().unwrap();
+                assert!(!Game::new(position.clone()).is_drawn(), "{text}");
+                assert!(!position.legal_moves().is_empty(), "{text}");
+                position.key().value()
             })
             .collect();
         keys.sort_unstable();
         keys.dedup();
-        assert_eq!(keys.len(), 16);
+        assert_eq!(keys.len(), POSITIONS.len());
     }
 }

@@ -90,6 +90,11 @@ pub fn read(path: &str) -> Result<String, TaskError> {
     fs::read_to_string(root().join(path)).map_err(|error| TaskError::Io(path.to_string(), error))
 }
 
+/// Reads a file as it is, given its path from the repository root.
+pub fn read_bytes(path: &str) -> Result<Vec<u8>, TaskError> {
+    fs::read(root().join(path)).map_err(|error| TaskError::Io(path.to_string(), error))
+}
+
 /// Replaces a text file, given its path from the repository root.
 pub fn write(path: &str, text: &str) -> TaskResult {
     fs::write(root().join(path), text).map_err(|error| TaskError::Io(path.to_string(), error))
@@ -108,13 +113,16 @@ mod tests {
         assert!(output("git", &["no-such-command"]).is_err());
         assert!(output("no-such-program", &[]).is_err());
         assert!(read("no-such-file").is_err());
+        assert!(read_bytes("no-such-file").is_err());
     }
 
     #[test]
     fn finds_the_repository() {
         assert!(files().unwrap().contains(&"PLAN.md".to_string()));
         assert!(read("LICENSE").unwrap().contains("GNU GENERAL PUBLIC"));
+        assert!(read_bytes("networks/kira-15.kira").is_ok());
         assert!(git(&["--version"]).is_ok());
         assert!(execute_in_target("git", &["--version"]).is_ok());
+        assert!(cargo_with("CARGO_TERM_QUIET", "true", &["--version"]).is_ok());
     }
 }

@@ -74,7 +74,7 @@ Each search has its own thread, so the engine can answer `isready` and obey `sto
 
 Bad input never stops the engine. It is reported as an `info string` line and leaves the state unchanged.
 
-`bench` searches fixed positions, taken from our own random games, to a fixed depth. The number of positions it looks at is the engine's fingerprint: see `CONTRIBUTING.md`.
+`bench` searches 24 fixed positions, one from each of 24 games of Calvin against itself, to depth 7, the least at which every rule of the search acts. The number of positions it looks at is the engine's fingerprint: see `CONTRIBUTING.md`.
 
 ## levy
 

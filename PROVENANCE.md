@@ -43,6 +43,7 @@ The code is written by an AI model. The sources named here are the published ori
 | Magic numbers | `magic_numbers.rs` | Found by `cargo xtask find-magics`, our own search from fixed seeds |
 | Position key numbers | `zobrist.rs` | Computed at compile time by our own generator from a fixed seed |
 | Network weights | `kira-net` | Random, from our own generator and a fixed seed |
+| Positions for `bench` | `bench_positions.rs` | Found by `cargo xtask find-bench-positions`, in our own self-play games from fixed seeds |
 | Training settings | `train.rs`, `game.rs` | Our own first guesses |
 | Time management constants | `limits.rs` | Our own first guesses, to be tuned in build step 5 |
 | Test openings | `openings/8moves_v3.pgn` | Published set, used only to start test matches, never in the engine or its training: [official-stockfish/books](https://github.com/official-stockfish/books) at commit `37751b0`, CC0-1.0. SHA-256 `5835239f88cc2c7511b177c32392a69f3ede21819cf0616f80a7f907cd21d17e` |
