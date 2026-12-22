@@ -1,0 +1,84 @@
+command: calvin.exe bench
+last line: 4187446 nodes 2436261 nps
+7604 samples in 5 runs
+
+Own time, by function (library code counts for the function of ours it is part of)
+  11.5%  calvin_search::search::Worker<kira_net::network::Network>::node<kira_net::network::Network>
+  10.3%  calvin_core::bitboard::Bitboard::first
+   8.8%  calvin_search::search::Worker<kira_net::network::Network>::settle<kira_net::network::Network>
+   5.8%  _intrinsic_setjmpex
+   5.7%  core::slice::sort::unstable::quicksort::quicksort<tuple$<core::cmp::Reverse<i32>,u16,calvin_core::moves::Move>,core::slice::impl$0::sort_unstable_by_key::closure
+   5.0%  calvin_core::moves::MoveList::push
+   4.2%  kira_net::network::Network::change
+   4.1%  calvin_core::moves::Move::new
+   4.0%  calvin_core::bitboard::Bitboard::from_square
+   3.9%  calvin_core::attacks::Lookup::index
+   3.8%  calvin_core::bitboard::Bitboard::contains
+   2.9%  calvin_core::attacks::rook
+   2.6%  calvin_core::bitboard::impl$3::bitor
+   1.9%  calvin_core::position::Position::make
+   1.7%  calvin_core::position::Position::attackers
+   1.4%  calvin_core::movegen::Generator::pawn_moves
+   1.4%  kira_net::network::Network::follow
+   1.4%  calvin_core::attacks::bishop
+   1.1%  calvin_search::game::Game::play
+   1.1%  calvin_core::position::Position::take
+   1.0%  kira_net::network::impl$1::play
+   1.0%  calvin_core::square::Square::rank
+   0.9%  calvin_core::position::Position::changes
+   0.8%  calvin_core::bitboard::impl$2::bitand
+   0.6%  calvin_search::search::Worker<kira_net::network::Network>::try_move<kira_net::network::Network>
+
+Time in a function and all that was merged into it
+  36.9%  calvin_core::position::Position::legal_moves
+  19.7%  calvin_core::movegen::Generator::add
+  19.1%  calvin_core::movegen::Generator::piece_moves
+  12.5%  calvin_core::bitboard::impl$11::next
+  11.8%  calvin_search::search::Worker<kira_net::network::Network>::node<kira_net::network::Network>
+  10.8%  calvin_core::movegen::Generator::pawn_moves
+  10.3%  calvin_core::bitboard::Bitboard::first
+   9.4%  calvin_core::position::Position::attackers
+   9.1%  kira_net::network::impl$1::play
+   8.9%  calvin_search::search::Worker<kira_net::network::Network>::settle<kira_net::network::Network>
+   8.1%  kira_net::network::Network::follow
+   6.1%  calvin_core::bitboard::Bitboard::contains
+   5.8%  _intrinsic_setjmpex
+   5.7%  core::slice::sort::unstable::quicksort::quicksort<tuple$<core::cmp::Reverse<i32>,u16,calvin_core::moves::Move>,core::slice::impl$0::sort_unstable_by_key::closure
+   5.0%  calvin_core::moves::MoveList::push
+   4.9%  kira_net::network::Network::change
+   4.8%  core::slice::sort::shared::smallsort::impl$6::small_sort
+   4.8%  core::slice::sort::shared::smallsort::small_sort_network
+   4.8%  core::slice::sort::shared::smallsort::impl$3::small_sort
+   4.8%  calvin_core::attacks::rook
+   4.1%  calvin_core::moves::Move::new
+   4.1%  calvin_search::game::Game::play
+   4.0%  calvin_core::bitboard::Bitboard::from_square
+   3.9%  calvin_core::attacks::Lookup::index
+   3.9%  calvin_core::movegen::Generator::king_moves
+
+Own time, by line
+   7.8%  search.rs:395  calvin_search::search::Worker<kira_net::network::Network>::node<kira_net::network::Network>
+   7.6%  bitboard.rs:78  calvin_core::bitboard::Bitboard::first
+   5.8%    _intrinsic_setjmpex
+   4.8%  quicksort.rs:31  core::slice::sort::unstable::quicksort::quicksort<tuple$<core::cmp::Reverse<i32>,u16,calvin_core::moves::Move>,core::slice::impl$0::sort_unstabl
+   4.7%  moves.rs:199  calvin_core::moves::MoveList::push
+   4.5%  search.rs:490  calvin_search::search::Worker<kira_net::network::Network>::settle<kira_net::network::Network>
+   4.0%  bitboard.rs:36  calvin_core::bitboard::Bitboard::from_square
+   3.8%  bitboard.rs:54  calvin_core::bitboard::Bitboard::contains
+   2.9%  attacks.rs:41  calvin_core::attacks::rook
+   2.7%  attacks.rs:157  calvin_core::attacks::Lookup::index
+   2.7%  bitboard.rs:81  calvin_core::bitboard::Bitboard::first
+   2.4%  bitboard.rs:104  calvin_core::bitboard::impl$3::bitor
+   2.4%  moves.rs:54  calvin_core::moves::Move::new
+   2.3%  network.rs:164  kira_net::network::Network::change
+   2.0%  search.rs:503  calvin_search::search::Worker<kira_net::network::Network>::settle<kira_net::network::Network>
+   1.7%  moves.rs:42  calvin_core::moves::Move::new
+   1.4%  network.rs:165  kira_net::network::Network::change
+   1.4%  attacks.rs:35  calvin_core::attacks::bishop
+   1.3%  search.rs:372  calvin_search::search::Worker<kira_net::network::Network>::node<kira_net::network::Network>
+   1.2%  attacks.rs:155  calvin_core::attacks::Lookup::index
+   1.0%  movegen.rs:167  calvin_core::movegen::Generator::pawn_moves
+   1.0%  network.rs:141  kira_net::network::Network::follow
+   0.9%  network.rs:216  kira_net::network::impl$1::play
+   0.8%  square.rs:324  calvin_core::square::Square::rank
+   0.8%  bitboard.rs:96  calvin_core::bitboard::impl$2::bitand

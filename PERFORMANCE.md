@@ -2,6 +2,41 @@
 
 Speed measurements, including what the project's safety rules cost. Each entry names the machine, the build and the command, so it can be repeated.
 
+## 2026-12-22: the first profile, and what it led to
+
+The search was profiled for the first time ([issue 7](https://github.com/kunwon1/calvin/issues/7)), and the largest costs removed one by one. Calvin looks at **76% more positions a second** and makes exactly the same choices: `bench` counts 4,187,446 positions throughout.
+
+| Change | Commit | Positions a second | Gain |
+|---|---|---|---|
+| Before | `bf42196` | 1.45 million | |
+| A move packed into 16 bits | `19d0d2a` | 1.91 million | +32% |
+| Moves ordered without asking for memory | `bd1da8d` | 2.21 million | +17% |
+| Lists of moves filled where they are | `c2f0b54` | 2.25 million | +1.3% |
+| One look through the moves, not three, when playing out exchanges | `701dae5` | 2.53 million | +12% |
+| The network's views kept in a pile | `5d35ec2` | 2.56 million | +1.3% |
+
+A middlegame position searched to depth 13 took 39.3 seconds before and 21.9 after, for the same 49,521,678 positions. (Both were being sampled, which slows them a little.)
+
+**Where the time went**, in parts of the whole (`results/profile-2026-12-22/`, with the middlegame search beside it):
+
+| | Before | After |
+|---|---|---|
+| Clearing the list of moves, shown as `Position::pieces_of` | 22.7% | gone |
+| Finding the legal moves, that clearing included | 43.0% | 36.9% |
+| Playing out exchanges, without what it calls | 11.8% | 8.8% |
+| Updating the network's views | 5.6% | 9.1% |
+| Copying memory, shown as `_intrinsic_setjmpex` | 6.2% | 5.8% |
+| Sorting quiet moves | about 2% | 5.7% |
+| Finding memory, all `Rtl` functions together | about 6% | gone |
+
+- **In games** at 8 s + 0.08 the faster build beat the one before by +118 ± 26 Elo: 289 won, 113 lost, 138 drawn, none lost on time (`results/hot-path-2026-12-22.txt`).
+- **The largest cost was on nobody's list.** A move took four bytes with a gap in it, so the compiler wrote the 323 empty moves of every new list one by one. The profile showed it under a neighbouring line; the machine code showed what it was.
+- **One guess gained nothing and was left out:** asking whether a move captures by testing one bit instead of looking up its kind, tried twice (-0.7% and -0.2%).
+- **What is left** is mostly finding legal moves. The exchange search still finds all of them at every position to use a few; step B5 of the plan changes that.
+- **Machine:** Intel i5-9500, Windows 10, one thread, nothing else heavy running. Each speed is the median of 5 to 7 runs of `calvin bench`, taking turns with the build before it.
+- **Build:** Rust 1.100.1, release profile, no CPU-specific options; with debug information for the profiles.
+- **Command:** in `CONTRIBUTING.md`. About 1,000 samples a second.
+
 ## 2026-12-21: a new `bench`
 
 `calvin bench` now searches 24 positions from our own games to depth 7, where it searched 16 positions from random moves to depth 5. Its numbers cannot be compared with those of older entries. The engine is the same, so this is the baseline for what comes next:

@@ -1,0 +1,84 @@
+command: calvin.exe uci setoption name Hash value 16 position fen r1bq1rk1/pp2bppp/2n1pn2/2pp4/3P1B2/2PBPN2/PP1N1PPP/R2QK2R w KQ - 0 8 go depth 13
+last line: info depth 13 multipv 1 score cp 10 nodes 49521678 nps 1259883 time 39306 pv e1g1 f6h5 f4g
+39114 samples in 1 runs
+
+Own time, by function (library code counts for the function of ours it is part of)
+  22.9%  calvin_core::position::Position::pieces_of
+  11.3%  calvin_search::search::Worker<kira_net::network::Network>::settle<kira_net::network::Network>
+   5.5%  _intrinsic_setjmpex
+   5.3%  calvin_core::bitboard::Bitboard::first
+   4.2%  calvin_search::search::Worker<kira_net::network::Network>::node<kira_net::network::Network>
+   3.3%  calvin_core::bitboard::Bitboard::from_square
+   3.0%  calvin_core::movegen::Generator::pawn_moves
+   2.8%  RtlAllocateHeap
+   2.7%  calvin_core::bitboard::Bitboard::contains
+   2.5%  kira_net::network::Network::change
+   2.2%  core::slice::sort::stable::quicksort::quicksort<tuple$<i32,calvin_core::moves::Move>,alloc::slice::impl$0::sort_by_key::closure_env$0<tuple$<i32,calvin_core::mov
+   1.8%  calvin_core::attacks::Lookup::index
+   1.7%  core::iter::adapters::map::impl$2::next<tuple$<i32,calvin_core::moves::Move>,core::iter::adapters::filter::Filter<core::iter::adapters::copied::Copied<core::slic
+   1.7%  calvin_core::moves::MoveList::push
+   1.6%  calvin_core::position::Position::make
+   1.3%  calvin_core::attacks::rook
+   1.3%  memset
+   1.3%  calvin_core::bitboard::impl$3::bitor
+   1.1%  calvin_search::search::impl$3::ordered::closure$1
+   1.0%  calvin_core::bitboard::impl$8::bitxor_assign
+   0.9%  core::iter::adapters::chain::impl$1::next<core::iter::adapters::chain::Chain<core::iter::adapters::filter::Filter<core::iter::adapters::copied::Copied<core::slic
+   0.9%  kira_net::network::Network::follow
+   0.8%  calvin_core::attacks::bishop
+   0.7%  calvin_core::position::Position::attackers
+   0.7%  enum2$<core::option::Option<calvin_core::moves::Move> >::or_else
+
+Time in a function and all that was merged into it
+  44.8%  calvin_core::position::Position::legal_moves
+  24.0%  calvin_core::movegen::Generator::new
+  23.6%  calvin_core::position::Position::pinned
+  22.9%  calvin_core::position::Position::pieces_of
+  11.9%  calvin_core::movegen::Generator::piece_moves
+  11.4%  calvin_search::search::Worker<kira_net::network::Network>::settle<kira_net::network::Network>
+   9.9%  calvin_core::movegen::Generator::add
+   7.7%  calvin_core::bitboard::impl$11::next
+   6.7%  calvin_core::movegen::Generator::pawn_moves
+   5.5%  _intrinsic_setjmpex
+   5.4%  kira_net::network::impl$1::play
+   5.3%  calvin_core::bitboard::Bitboard::first
+   4.9%  kira_net::network::Network::follow
+   4.6%  calvin_core::bitboard::Bitboard::contains
+   4.5%  calvin_core::position::Position::attackers
+   4.3%  calvin_search::search::Worker<kira_net::network::Network>::node<kira_net::network::Network>
+   3.8%  core::iter::adapters::map::impl$2::next<tuple$<i32,calvin_core::moves::Move>,core::iter::adapters::filter::Filter<core::iter::adapters::copied::Copied<core::slic
+   3.6%  core::iter::adapters::filter::impl$3::next
+   3.5%  core::iter::traits::iterator::Iterator::find
+   3.4%  core::iter::traits::iterator::Iterator::try_fold
+   3.4%  core::iter::adapters::copied::impl$1::try_fold
+   3.3%  calvin_core::bitboard::Bitboard::from_square
+   3.2%  core::iter::adapters::chain::impl$1::next<core::iter::adapters::chain::Chain<core::iter::adapters::filter::Filter<core::iter::adapters::copied::Copied<core::slic
+   3.0%  kira_net::network::Network::change
+   2.8%  RtlAllocateHeap
+
+Own time, by line
+  22.9%  position.rs:123  calvin_core::position::Position::pieces_of
+   7.3%  search.rs:492  calvin_search::search::Worker<kira_net::network::Network>::settle<kira_net::network::Network>
+   5.5%    _intrinsic_setjmpex
+   4.2%  bitboard.rs:78  calvin_core::bitboard::Bitboard::first
+   3.3%  bitboard.rs:36  calvin_core::bitboard::Bitboard::from_square
+   2.8%    RtlAllocateHeap
+   2.7%  bitboard.rs:54  calvin_core::bitboard::Bitboard::contains
+   2.6%  search.rs:475  calvin_search::search::Worker<kira_net::network::Network>::settle<kira_net::network::Network>
+   2.2%  quicksort.rs:27  core::slice::sort::stable::quicksort::quicksort<tuple$<i32,calvin_core::moves::Move>,alloc::slice::impl$0::sort_by_key::closure_env$0<tuple$<i32
+   1.7%  movegen.rs:161  calvin_core::movegen::Generator::pawn_moves
+   1.7%  search.rs:358  calvin_search::search::Worker<kira_net::network::Network>::node<kira_net::network::Network>
+   1.5%  moves.rs:170  calvin_core::moves::MoveList::push
+   1.4%  network.rs:164  kira_net::network::Network::change
+   1.3%  attacks.rs:41  calvin_core::attacks::rook
+   1.3%  attacks.rs:157  calvin_core::attacks::Lookup::index
+   1.3%    memset
+   1.3%  search.rs:381  calvin_search::search::Worker<kira_net::network::Network>::node<kira_net::network::Network>
+   1.2%  bitboard.rs:104  calvin_core::bitboard::impl$3::bitor
+   1.1%  bitboard.rs:81  calvin_core::bitboard::Bitboard::first
+   1.0%  map.rs:107  core::iter::adapters::map::impl$2::next<tuple$<i32,calvin_core::moves::Move>,core::iter::adapters::filter::Filter<core::iter::adapters::copied::Copie
+   1.0%  bitboard.rs:138  calvin_core::bitboard::impl$8::bitxor_assign
+   0.9%  network.rs:165  kira_net::network::Network::change
+   0.9%  search.rs:602  calvin_search::search::impl$3::ordered::closure$1
+   0.8%  attacks.rs:35  calvin_core::attacks::bishop
+   0.7%  option.rs:1654  enum2$<core::option::Option<calvin_core::moves::Move> >::or_else

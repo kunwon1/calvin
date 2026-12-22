@@ -30,6 +30,15 @@ cargo run --release -p levy -- match name=NAME new=PROGRAM old=PROGRAM about="wh
 
 It writes `results/NAME.txt`. Unless told otherwise it plays at 8 s + 0.08 with one thread and Hash 16, and asks whether the new build gains (`elo0=0 elo1=10`); `elo0=-5 elo1=0` asks whether it loses nothing, and `tc=40+0.4` confirms a large change. Run nothing else on the computer meanwhile: look at "lost on time" in the result, which should be zero or close to it. It needs fastchess in the same way.
 
+To see where the search spends its time, build it with debug information and take samples of it (Windows; needs Python, nothing else):
+
+```
+CARGO_PROFILE_RELEASE_DEBUG=true cargo build --release -p calvin --target-dir target/profile
+python results/profile-2026-12-22/sample.py 5 target/profile.txt target/profile/release/calvin.exe bench
+```
+
+Do this again when the search changes, and before trying to make anything faster: [`PERFORMANCE.md`](PERFORMANCE.md) has a guess that sounded right and gained nothing, and a cost that nobody had guessed.
+
 `cargo xtask cloud up`, `run`, `fetch`, `status`, `reap` and `down` rent, use and look after servers in the project's OVH account (to be cut back to renting and deleting once OpenBench runs the matches: [issue 6](https://github.com/kunwon1/calvin/issues/6)); no server may exist longer than 12 hours, and `up` asks before spending anything. They need OVH's `ovhcloud` program, logged in, on the `PATH` or named by the `OVHCLOUD` variable.
 
 ## Pushing

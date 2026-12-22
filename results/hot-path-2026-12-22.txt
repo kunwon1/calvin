@@ -1,0 +1,16 @@
+decision: passed: not worse
+  Elo: 117.52 +/- 26.05, nElo: 142.86 +/- 29.30
+  LOS: 100.00 %, DrawRatio: 30.74 %, PairsRatio: 4.05
+  Games: 540, Wins: 289, Losses: 113, Draws: 138, Points: 358.0 (66.30 %)
+  Ptnml(0-2): [13, 24, 83, 74, 76], WL/DD Ratio: 3.15
+  LLR: 2.95 (100.1%) (-2.94, 2.94) [-5.00, 0.00]
+  SPRT ([-5.00, 0.00]) completed - H1 was accepted
+games: 403 decided; 57 drawn by 3-fold repetition (5 from a lead); 33 drawn by adjudication; 20 drawn by fifty moves rule (3 from a lead); 27 drawn by insufficient mating material; 1 drawn by stalemate
+lost on time: 0 by the new build, 0 by the old
+new: Calvin 0.3.0, bench 4187446 nodes 2434289 nps, git blob 978da50bd7a8f1c473c98d4e33c18862b38e5ccb
+old: Calvin 0.3.0, bench 4187446 nodes 1430102 nps, git blob 04a183fd3e2cf3f742a2eff8f5ab18dce03068bd
+match: -engine cmd=a7-7.exe name=New -engine cmd=a7-0.exe name=Old -openings file=8moves_v3.pgn format=pgn order=random -pgnout file=hot-path-2026-12-22.pgn -each tc=8+0.08 option.Hash=16 option.Threads=1 -srand 4 -rounds 10000 -games 2 -repeat -concurrency 5 -sprt elo0=-5 elo1=0 alpha=0.05 beta=0.05 model=logistic -resign movecount=3 score=600 twosided=true -draw movenumber=34 movecount=8 score=20
+about: step A7, five speed-ups that change no choice: commit 5d35ec2 against bf42196; Intel Core i5-9500, nothing else heavy running
+computer: windows x86_64, 6 processors
+runner: fastchess alpha 1.8.3 compiled for windows-latest 20261107-d7b47e8 (CI)
+openings: openings/8moves_v3.pgn, git blob c291d996447a88f677ce32854e5057a98a36b61d
