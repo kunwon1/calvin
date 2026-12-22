@@ -1,0 +1,16 @@
+decision: failed: worse
+  Elo: -20.02 +/- 10.63, nElo: -25.53 +/- 13.52
+  LOS: 0.01 %, DrawRatio: 39.51 %, PairsRatio: 0.75
+  Games: 2536, Wins: 812, Losses: 958, Draws: 766, Points: 1195.0 (47.12 %)
+  Ptnml(0-2): [153, 285, 501, 213, 116], WL/DD Ratio: 2.74
+  LLR: -2.96 (-100.4%) (-2.94, 2.94) [-5.00, 0.00]
+  SPRT ([-5.00, 0.00]) completed - H0 was accepted
+games: 1770 decided; 451 drawn by 3-fold repetition (22 from a lead); 157 drawn by fifty moves rule (92 from a lead); 154 drawn by insufficient mating material (1 from a lead); 4 drawn by stalemate (1 from a lead)
+lost on time: 0 by the new build, 0 by the old
+new: Calvin 0.3.0, bench 4187446 nodes 1447100 nps, git blob 3c9b19d1494cad7894537ecf017052d1c4906c0e
+old: Calvin 0.3.0, bench 4187446 nodes 1465477 nps, git blob e772a4f4bf1b211b64206e0c63c05604fcbdfa83
+match: -engine cmd=clock.exe name=New -engine cmd=after.exe name=Old -openings file=8moves_v3.pgn format=pgn order=random -pgnout file=clock-no-increment-2026-12-22.pgn -each tc=10+0 option.Hash=16 option.Threads=1 -srand 3 -rounds 10000 -games 2 -repeat -concurrency 5 -sprt elo0=-5 elo1=0 alpha=0.05 beta=0.05 model=logistic
+about: step A5, time kept back for later moves: commit d6a1173 against c9e0f58; Intel Core i5-9500, nothing else heavy running
+computer: windows x86_64, 6 processors
+runner: fastchess alpha 1.8.3 compiled for windows-latest 20261107-d7b47e8 (CI)
+openings: openings/8moves_v3.pgn, git blob c291d996447a88f677ce32854e5057a98a36b61d
