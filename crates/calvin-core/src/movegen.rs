@@ -19,7 +19,9 @@ impl Position {
     /// Every legal move. Empty means checkmate or stalemate.
     #[must_use]
     pub fn legal_moves(&self) -> MoveList {
-        let mut generator = Generator::new(self);
+        // Filled in where it is, because copying a list takes time.
+        let mut moves = MoveList::new();
+        let mut generator = Generator::new(self, &mut moves);
         generator.king_moves();
         // Against two checks at once, only the king can help.
         if !generator.checkers.has_several() {
@@ -30,7 +32,7 @@ impl Position {
                 generator.castling();
             }
         }
-        generator.moves
+        moves
     }
 
     /// The pieces of the side to move that stand alone between their king and
@@ -63,11 +65,11 @@ struct Generator<'a> {
     /// Where a piece other than the king may arrive: anywhere not held by its
     /// own side, or when in check, only where it stops the check.
     targets: Bitboard,
-    moves: MoveList,
+    moves: &'a mut MoveList,
 }
 
 impl<'a> Generator<'a> {
-    fn new(position: &'a Position) -> Self {
+    fn new(position: &'a Position, moves: &'a mut MoveList) -> Self {
         let us = position.side_to_move();
         let king = position.king(us);
         let checkers = position.checkers();
@@ -83,7 +85,7 @@ impl<'a> Generator<'a> {
             checkers,
             pinned: position.pinned(),
             targets: stops_check & !position.pieces_of(us),
-            moves: MoveList::new(),
+            moves,
         }
     }
 
