@@ -22,7 +22,7 @@ Every check is a `cargo xtask` task. The hooks and CI run the same tasks, so a c
 
 `cargo xtask self-play` plays games under [fastchess](https://github.com/Disservin/fastchess) and fails if any ends in a crash, an illegal move or lost time. Name another build of the engine to play against that instead of itself. It needs fastchess on the `PATH` or named by the `FASTCHESS` variable.
 
-`cargo xtask cloud up`, `run`, `fetch`, `status`, `reap` and `down` rent, use and look after servers in the project's OVH account; no server may exist longer than 12 hours, and `up` asks before spending anything. They need OVH's `ovhcloud` program, logged in, on the `PATH` or named by the `OVHCLOUD` variable.
+`cargo xtask cloud up`, `run`, `fetch`, `status`, `reap` and `down` rent, use and look after servers in the project's OVH account (to be cut back to renting and deleting once OpenBench runs the matches: [issue 6](https://github.com/kunwon1/calvin/issues/6)); no server may exist longer than 12 hours, and `up` asks before spending anything. They need OVH's `ovhcloud` program, logged in, on the `PATH` or named by the `OVHCLOUD` variable.
 
 ## Rules
 
@@ -30,8 +30,10 @@ Every check is a `cargo xtask` task. The hooks and CI run the same tasks, so a c
 - **Coverage does not go down.** After raising it, record the new level with `cargo xtask coverage --update`.
 - **No `unsafe`, no lint exceptions**, unless there is no alternative and it is registered. See [`DEVIATIONS.md`](DEVIATIONS.md).
 - **No code or data from other chess engines.** Name the source of any technique in [`PROVENANCE.md`](PROVENANCE.md).
-- **Other engines only as opponents or judges.** They may play Calvin in test matches, and Stockfish may judge Calvin's games after they are played (PLAN.md decisions 42 and 45). Their moves and evaluations never go into training data, into the engine, or into tuning.
-- **No hand-written chess knowledge** beyond the rules, not even piece values.
+- **Other engines only as opponents or judges.** They may play Calvin in test matches, and Stockfish may judge Calvin's games after they are played (decisions 42 and 45 in [`docs/decisions.md`](docs/decisions.md)). Their moves and evaluations never go into training data, into the engine, or into tuning.
+- **No hand-written chess knowledge** beyond the rules. Piece values the search uses are read out of the network or tuned on Calvin's own games, by code kept here, never typed in (decision 47).
+- **No third-party crates in the engine** (`calvin-core`, `calvin-search`, `kira-net`, `calvin`). Tooling may use them (decision 49).
+- **A change to how Calvin plays is kept only if a match says so**: run by Levy, on the clock, as [`PLAN.md`](PLAN.md) section 3 describes. Not by hand, and not at a fixed number of positions a move unless only the network changed.
 
 ## Commit messages
 

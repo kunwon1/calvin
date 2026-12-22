@@ -1,0 +1,96 @@
+# Journal
+
+What was done and measured, in order. Entries are kept as they were written; later corrections are added as new entries. The plan is in [`PLAN.md`](../PLAN.md), the decisions in [`decisions.md`](decisions.md).
+
+Until 2026-12-21 this was section 2.4 of `PLAN.md`.
+
+**Build step 1, 2026-12-19: written and checked on David's machine. Major milestone 1 is met.**
+
+- A full game of Calvin against itself finished in Arena 3.5.1 (204 moves, draw) and in Cute Chess (143 moves, draw), both on Windows 10.
+- 1,000 games against itself under fastchess v1.8.3-alpha at 8 seconds plus 0.08 per move: no illegal moves, crashes or lost games on time. Command: `cargo xtask self-play 1000`.
+- All published move counts in the suite match, to depth 5 or 6.
+- `DEVIATIONS.md` is empty.
+- Published at https://github.com/kunwon1/calvin. All ten CI jobs pass, including tests on Linux, Windows and macOS.
+- Not yet done: branch protection on `main` (7.4), and the first run of the weekly scheduled workflow.
+
+**Build step 2, 2026-12-19: written and checked on David's machine.**
+
+- Alpha-beta search with iterative deepening, a transposition table, an exchange search at the leaves, time management and `bench`. Kira is a network of random numbers behind a plug-in interface.
+- The search gives exactly the score of a search without shortcuts, and finds every forced checkmate in one to three moves from our own generator.
+- 100 games against itself under fastchess at 8 seconds plus 0.08 per move: no illegal moves, crashes or losses on time. Against the random mover of build step 1, at 2 seconds plus 0.02: 40 wins in 40 games, all by checkmate. That shows the search works, not how strong it is.
+- At 2 seconds plus 0.02, with five games at once on this PC, about 1 game in 100 is still lost on time (2 in the last 200, none in the 100 before). Single moves then arrive up to 0.2 seconds late. On a quiet machine Calvin was never more than about 9 milliseconds late, so the likely cause is the busy PC.
+- A finding: without piece values, following every capture at the leaves takes millions of positions when many pieces face each other. Calvin follows only recaptures after the first capture. Learned piece values (section 4, build step 5) may allow something better.
+
+**Build step 3, 2026-12-20: written and checked on David's machine. One full loop has run.**
+
+- Kira is updated move by move, networks are files, and Calvin loads one through the option `EvalFile`.
+- The first round: 6,000 games by the random network gave 688,058 positions, and training on them took seconds. At 20,000 positions a move, the trained network beat the random one by 99 games to 1.
+- From results alone, the trained network ranks the pieces queen, rook, bishop, knight, pawn. In its own units, taking one off the starting board is worth 105, 89, 47, 43 and 40.
+- The trainer handles about 1.2 million positions a second on this processor, several times the target in 3.3 for the graphics card. With networks this small, generating games is the bottleneck, not training. Proposal: leave the CUDA port until training time is a real problem.
+- The built-in network was still the random one. Build step 4 replaced it.
+
+**Build step 4, begun 2026-12-20.**
+
+- Levy runs learning rounds. The first eight gave seven networks that won their matches. They are in `archive/`, because their lessons were spoiled by two faults, found after David noticed an odd draw:
+  - Calvin gave away won games by repetition, because a score remembered from the first time a position came up hid the coming draw. In the match of round 7, about one game in seven was a lead given away.
+  - Calvin could not finish won endgames, and those draws taught Kira that a queen or rook against a bare king is doubtful.
+- Five ways to fix the first were measured over 2,000 games each, at 10,000 positions a move, against the engine as it was. Remembering recurring positions separately gained 11 Elo (± 7) and cut draws by repetition from a lead from 149 to 12. Not remembering any score that rests on a repetition lost 8 (± 7), not trusting the table in the first two moves changed nothing measurable (−6 ± 9), not trusting it at all lost 23 (± 10), and separate memory near the fifty-move limit changed nothing (0 ± 3).
+- Letting results fade by 0.2% for every move still to go gained 42 Elo (± 19) over 1,000 games, from the same training games.
+- Every round now records how its games ended and how often the new network finishes won endgames.
+The ten new rounds gave nine networks that won their matches. The best, kira-9, is built into Calvin.
+- **Retraining has not shown a gain in strength.** At 10,000 positions a move, on the fixed engine, kira-9 scored 51.9% against the old kira-7 over 1,000 games: +13 Elo, ± 19. Both series levelled off at about the same strength, which suggests that something else is the limit: the size of the network (64 hidden numbers) or the number of games in a round (6,000). Not tested yet.
+- Won endgames are finished more often than by the old networks, but not steadily: over the ten rounds, a rook against a bare king was won between 24 and 99 times in 100.
+
+**Time management fixed, 2026-12-20,** after David saw White take 37 seconds over its first move in a five-minute game, and later lose a won game by playing without looking once its time ran low.
+- Three faults: Calvin started depths it could not finish, threw away an unfinished depth entirely (74% of the thinking in a five-minute game), and with 10 milliseconds or less left played the first legal move unsearched.
+- The fix: an unfinished depth's best move counts; a depth is started only if it is expected to finish, at five times the last; one move may use at most twice its share (was four times), so a five-minute game's first move takes at most 20 seconds; and one depth is always searched.
+- New against old, 400 games each, kira-9 on both sides: at 6 seconds a game, +32 Elo ± 28; at 4 seconds plus 0.04 a move, +26 ± 30. The old version lost 7 games on time, the new one none.
+- Without the rule about starting depths, the new version scored 31% against the full fix over 400 games, 51 of its losses on time: the rule matters mostly for keeping time on the clock.
+- Searches limited by positions, as in training and network matches, also keep an unfinished depth's move now, so future rounds play slightly differently from past ones. Searches to a fixed depth, and so the `bench` fingerprint, are unchanged. A fixed time per move is now used in full.
+- Fast games only; the gain at five minutes is not measured. Results in `results/time-management-2026-12-20.txt`.
+
+**Cloud servers, first part of the tooling, 2026-12-20.** `cargo xtask cloud status`, `reap` and `down` list and delete servers in the OVH project calvin-dev through OVH's own `ovhcloud` program. Nothing creates servers yet. The safeguards are in section 12.3; tested against a pretend OVH and against the real, empty project.
+
+**How much data, and how big a network, 2026-12-21.** The experiment from the end of build step 4, run on this computer on 2026-12-20 and again as the first job on a rented C3-64 (43 minutes, about $0.65). Results in `results/data-and-size-2026-12-21.txt`.
+- More training games is the larger gain: about +50 Elo at twice the games and +70 to +80 at four times, at equal positions; +109 ± 31 at four times, at equal time.
+- Networks of 128 and 256 hidden numbers gain nothing over 64 at either amount of data, and lose at equal time, being slower. Trained on four times the games, they also failed to win queen against king in 8 to 22 games of 100, in both runs.
+- Decided by David (decision 34): keep 64 hidden numbers, and make several times as many training games a round, on rented servers (72,000 games took 4½ minutes on one C3-64).
+- The generated games came out byte for byte the same on both machines; the trained networks did not. Training already splits each batch into a fixed six parts whatever the thread count, so the likely cause is the operating system's maths library: the trainer's `exp`, `ln_1p` and `powf` come from it, and Windows and Linux round them slightly differently. (Claude first blamed the thread count, wrongly.)
+
+**How many games a round, 2026-12-21.** One round from kira-9 on a C3-64 (24 minutes, about $0.35), each size its own run: against kira-9 at 10,000 positions a move, 6,000 games gave −7 ± 14 Elo, 12,000 +13, 24,000 +28, 48,000 +45, 64,000 +76 ± 15; at equal time, 24,000 gave +34 ± 30 and 64,000 +142 ± 33. The gain had not levelled off by 64,000. Training is now repeatable across machines: this computer retrained the 6,000 network from the server's data and got the same bits. Results in `results/round-size-2026-12-21.txt`.
+
+**Learning rounds 11 to 20, and Calvin 0.2.0, 2026-12-21.** Ten rounds of 64,000 games from kira-9 on one C3-64 in 51 minutes, about $0.75; a first attempt stopped in round 19 when fastchess failed without saying why, and lost its results with it. Two fixes followed: the job brings back what exists however it ends, and Levy keeps everything fastchess says, both streams, in `round-NNN.log`. The rerun repeated the first attempt's games, networks and decisions exactly, ran round 19 past the point of failure without trouble, and kept six networks, kira-10 to kira-15. kira-15 beat kira-9 by 197 ± 17 Elo at 10,000 positions a move (2,000 games) and by 259 ± 41 at 6 s + 0.06 s (400 games); it finishes won endgames about as well (queen 98, rook 77 of 100). It is built into Calvin 0.2.0, the first release (decision 37), whose programs a GitHub workflow builds into a draft release. Results in `results/round-011.txt` to `round-020.txt` and `results/kira-15-vs-kira-9-2026-12-21.txt`.
+
+**First Lichess game, 2026-12-21.** `calvinbot9000`, upgraded to a bot account by David, played its first game through lichess-bot on this computer (casual, 5+2), against pawnocchio_bot (rated 3040): lost in 60 moves. Calvin was level for about 16 moves, then was slowly outplayed and lost a pawn; the opponent's passed a-pawn decided it. Calvin finished with 1 minute 40 seconds of its 5 minutes unused while the opponent had 6 seconds, searching only 7 to 9 moves deep: time management keeps too much back in a real game (see 12, "spend less time when the best move stays the same", and the reverse). Lichess starts every bot at a provisional 3000, so its first opponents are far stronger than Calvin until the rating settles.
+
+**Major milestone 2 is met, 2026-12-20.** Calvin checkmated David in Cute Chess, with the network from the single round of learning in build step 3. The time control was not recorded.
+
+**Build step 5 begun, 2026-12-21: five search steps, each kept by an SPRT match.** Built and measured overnight on this computer, each against the one before at 10,000 positions a move, SPRT [0, 10]; committed one by one after the decision point (decisions 38 to 40):
+
+| Step | Elo | Games |
+|---|---|---|
+| Principal variation search | +13 ± 10 | 2,506 |
+| Killer moves and history | +46 ± 23 | 638 |
+| Null move, not with only king and pawns | +27 ± 17 | 1,052 |
+| Late move reductions | +41 ± 22 | 838 |
+| Check extension | +37 ± 20 | 796 |
+
+- At equal time, 8 s + 0.08: the first four together beat 0.2.0 by +315 ± 61 (214 games), and the check extension added +22 ± 15 (1,602 games). Gains against Calvin itself; against other engines they may well be smaller (decision 42).
+- Rejected: principal variation search at the root, with or without aspiration windows (−9 ± 14 each, about 1,870 games).
+- The forced-checkmate test now has a strict part without reductions and a part with them that allows two plies of slack (decision 38). The plain-search comparison extends in check as the search does (decision 39).
+- `bench` went from 651,154 to 495,964 positions.
+- The two-limit time management is committed too, as safe rather than a gain (decision 41).
+- All five steps together against 0.2.0 at 30 s + 0.3: +313 ± 50 over 208 games (158 wins, 9 losses, 41 draws), SPRT accepted, no time losses. Results in `results/search-steps-2026-12-21.txt` and `results/time-management-2026-12-21.txt`.
+- These, with kira-15 unchanged, are Calvin 0.3.0. Next: move the Lichess bot to it, then learning rounds with the new search making the games (decision 40).
+
+**First measurement against other engines, 2026-12-21** (decision 42). 0.3.0 and 0.2.0 each played four versions of Lynx and three of Blunder (both MIT, from their authors' releases), 100 games per pairing at CCRL's 2 min + 1 s, on rented servers (about $4.40 in all). On the CCRL Blitz scale, by our own estimate: **0.3.0 about 2500 ± 35, 0.2.0 about 2150 ± 36**; the two authors' engines agree within a few points. The search's gain held against strangers: about +350, against +313 ± 50 measured against 0.2.0 itself. No time losses. Results in `results/outside-yardstick-2026-12-21.txt`; the harness lessons are in section 14, item 16.
+
+**First game review with Stockfish, 2026-12-21** (decision 45: Stockfish judges moves, nothing else). All 731 games of 0.3.0 against other engines (700 match games at 2 min + 1 s, 31 on Lichess), 46,137 moves after the opening book, at 250,000 nodes a position on a rented server (13 minutes, about $0.20). Per game: 0.68 blunders, 0.84 mistakes, 2.57 inaccuracies; average loss 44 centipawns a move. Findings, by cost: won positions not converted (46 games from +3 not won, 33 drawn, mostly by the fifty-move rule and repetition), middlegame blunders Calvin does not see (2.05 per 100 middlegame moves, three to four times other phases; 278 of 498 blunders unseen), few short tactics among blunders (53 of 498), the opponent's passed pawns undervalued (about 30 centipawns more optimism), pawn moves over-represented among blunders. Full report, scripts and data in `results/game-review-2026-12-21/`.
+
+**Search and network measured separately, 2026-12-21.** 0.3.0's search with the older network kira-9 against four outside engines: about 2150 ± 51 on the CCRL Blitz scale, against 2500 with kira-15 and 2150 for 0.2.0's search with kira-15. The network gain held against other engines, about +350 against +259 ± 41 in self-play. The fourth cell, 0.2.0's search with kira-9, came out at about 1760 ± 45, so search and network were each worth about 350 to 390 and together about 740, and to the precision of the test (about ± 85) the two simply add up. Results in `results/network-check-2026-12-21.txt`; about $2.65 of server time for the two runs. The day's reports (overnight tests, decision point, release notes of 0.3.0) are kept in `reports/2026-12-21/`.
+
+**Audit, 2026-12-21.** At David's request, an outside review of the whole project: the Rust, the chess, the plan and the restrictions, with reading of what engine authors publish. The report is `reports/2026-12-21/audit.md`.
+- Four faults filed as issues 1 to 4: null-move pruning never succeeds at depth 6 or more when Calvin is ahead; `bench` is too shallow to notice; the weekly fuzz run repeats itself; `score cp` is not in centipawns.
+- The first was confirmed by a test (not yet in the repository): with a material-count evaluator and White three pieces ahead, the null move at depth 6 with a positive score to beat gave up after 2 positions, and succeeded after 100 once two passes in a row were forbidden. Its effect on strength is not measured. Positions to finish depth 11 from three middlegames, released against patched: over 72 million (stopped) against 38.3 million, 6.7 against 9.1 million, 12.2 against 10.3 million.
+- Decisions 47 to 55 followed, and `PLAN.md` was rewritten around a new order of work. Its old sections moved to `docs/`.
+- No engine code changed. Calvin is still 0.3.0.

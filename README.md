@@ -8,7 +8,7 @@ We do not call this a clean-room implementation. The AI model was trained on pub
 
 ## Where it stands
 
-Calvin knows the rules, looks ahead and manages its clock. Its evaluation is a small network that has been through twenty rounds of learning from its own games, starting from random numbers. Its search has the first of the standard techniques that strong engines use to look deeper in the same time, each kept only after a match showed it helped. **It is still early.** It is not on any rating list yet.
+Calvin knows the rules, looks ahead and manages its clock. Its evaluation is a small network that has been through twenty rounds of learning from its own games, starting from random numbers. Its search has the first of the standard techniques that strong engines use to look deeper in the same time. Together they were measured as a large gain; one by one they were tested at a fixed number of positions a move, which is weaker evidence than a match on the clock, and they are being tested again ([issue 8](https://github.com/kunwon1/calvin/issues/8)). **It is still early.** It is not on any rating list yet.
 
 What has been measured:
 
@@ -18,7 +18,7 @@ What has been measured:
 
 Every match and review is in [`results/`](results).
 
-[`PLAN.md`](PLAN.md) has the goals, the design and the order of work.
+[`PLAN.md`](PLAN.md) has the goals and the order of work, and [`docs/`](docs) the rules, the decisions and the journal. An outside review of the whole project on 2026-12-21 is in [`reports/2026-12-21/audit.md`](reports/2026-12-21/audit.md); it found faults, now listed as [issues](https://github.com/kunwon1/calvin/issues), and changed the order of work.
 
 ## Releases
 

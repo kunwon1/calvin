@@ -3,7 +3,7 @@
 
 //! Checks that every departure from the project's standards is registered.
 //!
-//! PLAN.md section 6.1 has the policy. The register is DEVIATIONS.md, where an
+//! docs/standards.md section 6.1 has the policy. The register is DEVIATIONS.md, where an
 //! entry is a heading such as `## DEV-001: short title`, followed somewhere
 //! below by a line `Status: active` or `Status: retired`.
 

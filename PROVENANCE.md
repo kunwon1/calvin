@@ -1,6 +1,6 @@
 # Provenance
 
-Where each technique in this repository comes from. Techniques are implemented from papers and prose descriptions. No other engine's source code is read to implement a feature. The sourcing rules are in section 5 of [PLAN.md](PLAN.md).
+Where each technique in this repository comes from. Techniques are implemented from papers and prose descriptions. No other engine's source code is read to implement a feature. The sourcing rules are in section 5 of [docs/standards.md](docs/standards.md).
 
 The code is written by an AI model. The sources named here are the published origins of the ideas, which the model knew from its training; the papers were not opened again while the code was written.
 

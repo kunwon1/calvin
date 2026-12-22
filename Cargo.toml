@@ -20,7 +20,7 @@ kira-datagen = { path = "crates/kira-datagen" }
 kira-net = { path = "crates/kira-net" }
 kira-train = { path = "crates/kira-train" }
 
-# The single lint table for every crate. Exceptions follow PLAN.md section 6.1.
+# The single lint table for every crate. Exceptions follow docs/standards.md section 6.1.
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_docs = "deny"

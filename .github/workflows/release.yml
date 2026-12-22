@@ -3,7 +3,7 @@
 
 # Builds the programs for a release when a version tag such as v0.2.0 is
 # pushed, and attaches them to a draft release. Nothing is public until the
-# draft is looked at and published by hand (decision 37 in PLAN.md).
+# draft is looked at and published by hand (decision 37 in docs/decisions.md).
 
 name: Release
 

@@ -1,6 +1,6 @@
 # Deviations
 
-Every place where the code departs from the project's Rust standards is listed here. The policy is in section 6.1 of [PLAN.md](PLAN.md): a deviation is allowed only when there is no alternative, and it is recorded both here and in a comment beside the code.
+Every place where the code departs from the project's Rust standards is listed here. The policy is in section 6.1 of [docs/standards.md](docs/standards.md): a deviation is allowed only when there is no alternative, and it is recorded both here and in a comment beside the code.
 
 `cargo xtask deviations` checks that the code and this register agree, in both directions.
 

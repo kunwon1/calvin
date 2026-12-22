@@ -1,6 +1,6 @@
 # Architecture
 
-This describes the code as it is. [`PLAN.md`](PLAN.md) section 3 describes where it is going.
+This describes the code as it is. [`PLAN.md`](PLAN.md) section 4 describes where it is going.
 
 | Crate | What it does | Depends on |
 |---|---|---|
@@ -31,8 +31,8 @@ There are no third-party crates.
 - **At the end of the depth, exchanges are played out.** The first capture may be any; after it, only captures on the square where the last move landed. The usual way to keep this step small is to skip captures that lose material, which takes piece values, and Calvin has none until it learns them.
 - **Moves are ordered** by what the search itself found: the move remembered from an earlier search first, then captures and promotions, then the last two quiet moves that ended a search at the same ply (killer moves), then the other quiet moves by how often they ended searches (history). No piece values go in.
 - **Later moves are only asked whether they beat the first** (principal variation search), with a window one point wide, and searched again in full if one does.
-- **Shortcuts that change results, each kept only after a match showed it helped:**
-  - *Null move:* if passing the turn already scores at least beta in a search three plies shallower, the position is not searched in full. Not in check, at the root, below depth three, when a checkmate is at stake, or with only king and pawns, where zugzwang makes a pass misleading.
+- **Shortcuts that change results.** Each was kept after a match at a fixed number of positions a move; they are being tested again on the clock ([issue 8](https://github.com/kunwon1/calvin/issues/8)):
+  - *Null move:* if passing the turn already scores at least beta in a search three plies shallower, the position is not searched in full. A fault stops this from working at depth 6 or more when beta is above zero ([issue 1](https://github.com/kunwon1/calvin/issues/1)). Not in check, at the root, below depth three, when a checkmate is at stake, or with only king and pawns, where zugzwang makes a pass misleading.
   - *Late move reductions:* quiet moves late in the order are first searched one or two plies less, and again in full if they surprise. `Search::without_reductions` turns this off, for the test that a search `n` plies deep finds every checkmate in `n`.
   - *Check extension:* a position in check is searched one ply deeper.
 - **`TranspositionTable`** remembers searched positions. Its entries are pairs of atomic integers, and a pair whose halves come from different writes does not match any position, so threads can share it without locks or `unsafe`.

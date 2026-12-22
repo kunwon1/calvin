@@ -253,7 +253,7 @@ impl Watchdogs {
             .is_none_or(|when| now - when > WORKFLOW_FRESH)
         {
             lines.push(
-                "WARNING: GitHub is not running the watchdog on its schedule; see PLAN.md 12.3"
+                "WARNING: GitHub is not running the watchdog on its schedule; see docs/operations.md 12.3"
                     .to_string(),
             );
         }
