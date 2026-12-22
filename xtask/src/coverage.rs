@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! How much of the code the tests run.
+//!
+//! Of the report, three kinds of line matter, each a name and a value, so it
+//! is read without a crate for its format.
 
 use std::fmt::Write;
 

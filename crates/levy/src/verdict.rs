@@ -2,6 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Reading what fastchess says about a match.
+//!
+//! These are sentences because fastchess 1.8.3 offers nothing better: the file
+//! it saves (`config.json`) has the counts of games, but neither the test's
+//! decision nor the estimate of the strength.
 
 use std::fmt;
 

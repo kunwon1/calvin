@@ -96,7 +96,7 @@ Nothing here should make Calvin much stronger. All of it has to be right before 
   - The deviation check sees `#[cfg_attr(.., allow(..))]`. **Done 2026-12-22.**
   - Measure what overflow checks cost in the released build (old open item 5) by a timed match, and record it in `PERFORMANCE.md`. They stay on unless David decides otherwise.
   - *Done when* each has a test or a run that shows it.
-- **A9. Tooling on standard crates** ([issue 5](https://github.com/kunwon1/calvin/issues/5)). Not in the way of the chess work; do it between matches. *Done when* the issue's list is empty.
+- **A9. Tooling on standard crates** ([issue 5](https://github.com/kunwon1/calvin/issues/5)). Not in the way of the chess work; do it between matches. *Done when* the issue's list is empty. **All but the cloud tooling done 2026-12-22** (`docs/journal.md`); `xtask/src/cloud/` waits for issue 6.
 
 *Step A is done when* A1 to A8 are, and the game review has been run again on the fixed engine against the same seven opponents, so that there is a clean base to measure B and C against. That review is the first use of the measures in `docs/operations.md`, item 22.
 

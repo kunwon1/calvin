@@ -96,5 +96,5 @@ Bad input never stops the engine. It is reported as an `info string` line and le
 - **Updated views** must equal views worked out from nothing after every move of random games.
 - **Gradients** must match the measured change in the error.
 - **A miniature round of learning** goes from games to a network that plays.
-- **A fuzz run** feeds damaged positions and commands to the parsers.
+- **A fuzz run** feeds damaged positions and commands to the parsers, and shows the least damage that makes one fail.
 - **Games against the previous build** under an independent referee catch crashes, illegal moves and lost time.

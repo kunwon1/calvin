@@ -45,6 +45,12 @@ jobs:
           tar xzf cargo-deny-0.22.3-x86_64-unknown-linux-musl.tar.gz -C ~/.cargo/bin \
             --strip-components 1 cargo-deny-0.22.3-x86_64-unknown-linux-musl/cargo-deny
       - run: cargo xtask ci
+      - name: Check the licences with the reference tool
+        run: |
+          python3 -m venv "$RUNNER_TEMP/reuse"
+          "$RUNNER_TEMP/reuse/bin/pip" install --quiet --only-binary :all: \
+            --require-hashes --requirement .github/reuse-requirements.txt
+          "$RUNNER_TEMP/reuse/bin/reuse" lint
       - name: Check the newest commit message
         if: github.event_name == 'push'
         run: |

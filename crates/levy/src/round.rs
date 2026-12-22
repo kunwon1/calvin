@@ -280,13 +280,14 @@ fn gather(
 mod tests {
     use super::*;
     use crate::verdict::tests::ACCEPTED;
+    use tempfile::TempDir;
 
-    fn folders(name: &str) -> (PathBuf, Folders) {
-        let root = std::env::temp_dir().join(format!("levy-{name}-{}", std::process::id()));
+    fn folders() -> (TempDir, Folders) {
+        let root = tempfile::tempdir().unwrap();
         let folders = Folders {
-            networks: root.join("networks"),
-            results: root.join("results"),
-            work: root.join("work"),
+            networks: root.path().join("networks"),
+            results: root.path().join("results"),
+            work: root.path().join("work"),
         };
         for folder in [&folders.networks, &folders.results, &folders.work] {
             fs::create_dir_all(folder).unwrap();
@@ -327,7 +328,7 @@ mod tests {
 
     #[test]
     fn winners_are_kept_and_losers_are_not() {
-        let (root, folders) = folders("rounds");
+        let (_root, folders) = folders();
         let run = |output: String| {
             run_round(
                 &folders,
@@ -368,12 +369,11 @@ mod tests {
         assert!(second.contains("seed 2"));
         assert!(second.contains("option.EvalFile=round-002.kira"));
         assert!(second.ends_with("engine: abc\n"));
-        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
     fn training_uses_the_last_few_rounds() {
-        let (root, folders) = folders("window");
+        let (_root, folders) = folders();
         let records = generate(
             &Network::random(1),
             GameSettings { nodes: 60 },
@@ -394,12 +394,11 @@ mod tests {
         assert_eq!(count(1), records.len());
         assert_eq!(count(2), 2 * records.len());
         assert_eq!(count(4), 2 * records.len());
-        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
     fn a_failed_match_leaves_no_result() {
-        let (root, folders) = folders("failed");
+        let (root, folders) = folders();
         let fail = |_: &Contest| Err(LevyError::Faults(1));
         assert!(run_round(&folders, &plan(), describe, fail, |_| {}).is_err());
         assert!(
@@ -408,7 +407,7 @@ mod tests {
                 .is_none()
         );
         assert!(best_network(&folders.networks).unwrap().is_none());
-        fs::remove_dir_all(&root).unwrap();
+        root.close().unwrap();
         assert!(best_network(&folders.networks).is_err());
     }
 }

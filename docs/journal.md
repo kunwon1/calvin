@@ -128,3 +128,11 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - The issue listed six suspects from reading the code. Asking for memory while ordering moves was one, and was worth 17%. The largest cost, clearing an empty list of moves at every position, was not among them: it was 23% of the time, and removing it gained 32%.
 - The usual profilers needed a download or an administrator, so a small one was written, `results/profile-2026-12-22/sample.py`. It uses only what Windows has.
 - Issue 7 stays open for its items about the exchange search, which step B5 rewrites.
+
+**The tooling on standard crates, 2026-12-22** (step A9, issue 5). Everything on the issue's list outside `xtask/src/cloud/`, which waits for issue 6. The engine still has no third-party code.
+- **Command lines** are read by `clap`, in `xtask`, `levy`, `kira-datagen` and `kira-train`. All but `xtask` now take `--name value` instead of `name=value`, and a learning round is `levy learn`. `--help` lists everything.
+- **`unsafe` and lint exceptions** are looked for in the tokens that `proc-macro2` finds, not in lines of text. `syn` was the plan, but to it the inside of a macro is only tokens too. The old check missed an `allow` that stood on a line of its own after another attribute in a `cfg_attr`; a test for that failed before and passes now.
+- **The fuzz run** gets its damage from `proptest`, which then looks for the least damage that still fails. With a fault planted in the position parser, the old and the new run both found it with each of three seeds, but only the new one said which input did it. It is 1.7 times as slow. It still has no feedback from coverage: that needs `cargo-fuzz`, a nightly compiler and an entry point with `unsafe`.
+- **Licences:** `reuse` runs in CI beside our own check, which stays because it needs no Python before a commit and is stricter about source files.
+- **Temporary folders** in tests come from `tempfile`, which removes them even when a test fails.
+- **Kept, with the reason beside the code:** reading what fastchess says (its saved file has no decision and no estimate), reading game records (chess crates are not allowed), and reading the coverage report (three kinds of line).

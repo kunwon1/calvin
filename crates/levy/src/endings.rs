@@ -5,6 +5,10 @@
 //!
 //! The result alone hid a bug once: Calvin kept giving away won games by
 //! repetition. This looks for that and for anything like it.
+//!
+//! The record of games is read by hand, here and in the rest of Levy, because
+//! chess crates are not allowed (docs/standards.md, section 5) and only a few
+//! tags and comments matter.
 
 use std::collections::BTreeMap;
 use std::fmt;

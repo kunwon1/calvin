@@ -9,7 +9,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::{env, fs, io, process};
+use std::{env, fs, io};
 
 /// What fastchess says at the end of a match that the new build won.
 const ANSWER: &str = "\
@@ -84,18 +84,20 @@ fn script(folder: &Path, name: &str, text: &str) -> io::Result<PathBuf> {
 
 #[test]
 fn a_match_between_builds_is_written_down_once() {
-    let folder = env::temp_dir().join(format!("levy-match-{}", process::id()));
-    fs::create_dir_all(&folder).unwrap();
+    let folder = tempfile::tempdir().unwrap();
+    let folder = folder.path();
     fs::write(folder.join("book.pgn"), "").unwrap();
     fs::write(folder.join("answer.txt"), ANSWER).unwrap();
     fs::write(folder.join("games.pgn"), GAMES).unwrap();
-    script(&folder, "engine", ENGINE).unwrap();
-    let runner = script(&folder, "runner", RUNNER).unwrap();
+    script(folder, "engine", ENGINE).unwrap();
+    let runner = script(folder, "runner", RUNNER).unwrap();
     let run = || {
         Command::new(env!("CARGO_BIN_EXE_levy"))
-            .args(["match", "name=trial", "new=engine.cmd", "old=engine.cmd"])
-            .args(["openings=book.pgn", "about=a test"])
-            .current_dir(&folder)
+            .args(["match", "--name=trial", "--new=engine.cmd"])
+            .args(["--old=engine.cmd", "--openings=book.pgn"])
+            .args(["--about", "a test", "--elo0", "-5", "--elo1=0"])
+            .arg("--no-adjudication")
+            .current_dir(folder)
             .env("FASTCHESS", &runner)
             .output()
             .unwrap()
@@ -105,16 +107,15 @@ fn a_match_between_builds_is_written_down_once() {
     assert!(output.status.success(), "{complaint}");
     let result = fs::read_to_string(folder.join("results/trial.txt")).unwrap();
     for words in [
-        "decision: passed: better\n  Elo: 90.00",
+        "decision: passed: not worse\n  Elo: 90.00",
         "games: 2 decided\nlost on time: 0 by the new build, 1 by the old\n",
         "new: Stand-in, bench 100 nodes 200 nps, git blob ",
         "-each tc=8+0.08 option.Hash=16 option.Threads=1 -srand 1 -rounds 10000 ",
-        "-sprt elo0=0 elo1=10 ",
+        "-sprt elo0=-5 elo1=0 alpha=0.05 beta=0.05 model=logistic\n",
         "\nabout: a test\ncomputer: ",
         "\nrunner: stand-in runner\nopenings: book.pgn, git blob ",
     ] {
         assert!(result.contains(words), "{words} is not in {result}");
     }
     assert!(!run().status.success(), "a result was replaced");
-    fs::remove_dir_all(folder).unwrap();
 }

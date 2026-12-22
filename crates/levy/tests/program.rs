@@ -4,7 +4,7 @@
 //! Runs the real program.
 
 use std::process::{Command, Output};
-use std::{env, fs, io, process};
+use std::{fs, io};
 
 fn run(folder: &str, arguments: &[&str]) -> io::Result<Output> {
     Command::new(env!("CARGO_BIN_EXE_levy"))
@@ -19,16 +19,17 @@ fn run(folder: &str, arguments: &[&str]) -> io::Result<Output> {
 /// with nothing decided.
 #[test]
 fn a_round_without_a_match_decides_nothing() {
-    let folder = env::temp_dir().join(format!("levy-program-{}", process::id()));
-    fs::create_dir_all(&folder).unwrap();
+    let folder = tempfile::tempdir().unwrap();
+    let folder = folder.path();
     fs::write(folder.join("book.pgn"), "").unwrap();
     let small = [
-        "games=2",
-        "nodes=30",
-        "epochs=1",
-        "window=1",
-        "match-nodes=50",
-        "openings=book.pgn",
+        "learn",
+        "--games=2",
+        "--nodes=30",
+        "--epochs=1",
+        "--window=1",
+        "--match-nodes=50",
+        "--openings=book.pgn",
     ];
     let output = run(&folder.to_string_lossy(), &small).unwrap();
     assert!(!output.status.success());
@@ -42,15 +43,14 @@ fn a_round_without_a_match_decides_nothing() {
     assert!(folder.join("target/kira/round-001.kira").is_file());
     assert_eq!(fs::read_dir(folder.join("networks")).unwrap().count(), 0);
     assert_eq!(fs::read_dir(folder.join("results")).unwrap().count(), 0);
-    fs::remove_dir_all(folder).unwrap();
 }
 
 /// Eight games: a player that sees itself half a pawn ahead wins three times in
 /// four, and one that sees itself half a pawn behind once in four.
 #[test]
 fn what_a_score_is_worth_is_written_down_once() {
-    let folder = env::temp_dir().join(format!("levy-centipawns-{}", process::id()));
-    fs::create_dir_all(&folder).unwrap();
+    let folder = tempfile::tempdir().unwrap();
+    let folder = folder.path();
     let game = |score: &str, result: &str| {
         format!(
             "[Event \"Test\"]\n[White \"New\"]\n[Black \"Old\"]\n[Result \"{result}\"]\n\n\
@@ -69,9 +69,9 @@ fn what_a_score_is_worth_is_written_down_once() {
             &folder.to_string_lossy(),
             &[
                 "centipawns",
-                "name=worth",
-                "games=games.pgn",
-                "about=a test",
+                "--name=worth",
+                "--games=games.pgn",
+                "--about=a test",
             ],
         )
         .unwrap()
@@ -92,24 +92,29 @@ fn what_a_score_is_worth_is_written_down_once() {
     // Games that were all won do not show what a score is worth.
     fs::write(folder.join("games.pgn"), game("+0.50", "1-0")).unwrap();
     assert!(!find().status.success());
-    fs::remove_dir_all(folder).unwrap();
 }
 
 #[test]
 fn mistakes_stop_it() {
-    let folder = env::temp_dir().to_string_lossy().into_owned();
+    let folder = tempfile::tempdir().unwrap();
+    let folder = folder.path().to_string_lossy();
     for arguments in [
-        &["games"][..],
-        &["games=x"],
-        &["game=3"],
-        &["window=0"],
+        &[][..],
+        &["learn", "--games"],
+        &["learn", "--games=x"],
+        &["learn", "--game=3"],
+        &["learn", "--window=0"],
         &["match"],
-        &["match", "name=a/b"],
-        &["match", "name=a", "new=git", "old=git"],
-        &["match", "name=a", "new=git", "old=git", "adjudicate=x"],
-        &["centipawns", "name=a", "games=no-such-file"],
-        &["centipawns", "name=a.b", "games=no-such-file"],
+        &["match", "--name=a", "--new=git", "--old=git"],
+        &["centipawns", "--name=a", "--games=no-such-file"],
     ] {
-        assert!(!run(&folder, arguments).unwrap().status.success());
+        let output = run(&folder, arguments).unwrap();
+        assert!(!output.status.success(), "{arguments:?}");
+    }
+    // Everything else is right here, so it is the name that is refused.
+    for name in ["--name=a/b", "--name=a.b", "--name="] {
+        let output = run(&folder, &["centipawns", name, "--games=no-such-file"]).unwrap();
+        let complaint = String::from_utf8_lossy(&output.stderr);
+        assert!(complaint.contains("must be a plain name"), "{complaint}");
     }
 }

@@ -25,7 +25,7 @@ Every check is a `cargo xtask` task. The hooks and CI run the same tasks, so a c
 A change to the search or the engine is decided by Levy, playing the new build against the old one on the clock:
 
 ```
-cargo run --release -p levy -- match name=NAME new=PROGRAM old=PROGRAM about="what changed"
+cargo run --release -p levy -- match --name NAME --new PROGRAM --old PROGRAM --about "what changed"
 ```
 
 It writes `results/NAME.txt`. Unless told otherwise it plays at 8 s + 0.08 with one thread and Hash 16, and asks whether the new build gains (`elo0=0 elo1=10`); `elo0=-5 elo1=0` asks whether it loses nothing, and `tc=40+0.4` confirms a large change. Run nothing else on the computer meanwhile: look at "lost on time" in the result, which should be zero or close to it. It needs fastchess in the same way.

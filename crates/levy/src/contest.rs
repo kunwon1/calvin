@@ -232,7 +232,7 @@ mod tests {
             most_games: 401,
             at_once: 5,
             seed: 7,
-            record: std::env::temp_dir().join(format!("levy-{}.pgn", std::process::id())),
+            record: "C:/My Games/games.pgn".into(),
         }
     }
 
@@ -262,7 +262,7 @@ mod tests {
     fn folders_are_left_out_of_the_record() {
         let line = contest().without_folders();
         assert!(line.contains("cmd=calvin.exe name=New"), "{line}");
-        assert!(line.contains("-pgnout file=levy-"), "{line}");
+        assert!(line.contains("-pgnout file=games.pgn "), "{line}");
         assert!(line.contains("elo0=0 elo1=10"));
     }
 
@@ -287,18 +287,16 @@ mod tests {
     #[test]
     fn a_runner_that_fails_or_is_missing_is_an_error() {
         let run = |runner: &str| {
-            let record = format!("levy-{runner}-{}.pgn", std::process::id());
+            let folder = tempfile::tempdir().unwrap();
             let contest = Contest {
                 runner: runner.into(),
-                record: std::env::temp_dir().join(record),
+                record: folder.path().join("games.pgn"),
                 ..contest()
             };
             let error = run_fastchess(&contest.runner, &contest.arguments(), &contest.record);
             let error = error.unwrap_err();
-            fs::remove_file(&contest.record).unwrap();
             let log = contest.record.with_extension("log");
             let said = fs::read_to_string(&log).unwrap_or_default();
-            let _ = fs::remove_file(&log);
             (error, said)
         };
         // Git refuses the runner's arguments, on its error stream; that is

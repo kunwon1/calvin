@@ -9,13 +9,11 @@
 
 #![deny(clippy::indexing_slicing)]
 
-mod arguments;
 mod file;
 mod game;
 mod generate;
 mod record;
 
-pub use arguments::{ArgumentError, Arguments};
 pub use file::{DataError, read_records, write_records};
 pub use game::GameSettings;
 pub use generate::{Data, generate};

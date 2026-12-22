@@ -5,12 +5,24 @@
 //!
 //! The damage is random but comes from a seed, which is printed first: the same
 //! seed gives the same damage, so a failure can be repeated, and another seed
-//! gives other damage. A panic anywhere in the engine ends the run with a
-//! failure.
+//! gives other damage. A panic anywhere in the engine is a failure.
+//!
+//! `proptest` makes the damage. When something fails, it looks for the least
+//! damage that still does, and that is what is shown.
 
-use calvin_core::{Position, Rng};
+use std::cell::Cell;
+use std::fmt::Debug;
+
+use calvin_core::Position;
+use proptest::collection::vec;
+use proptest::prelude::{Strategy, any};
+use proptest::sample::{Index, select};
+use proptest::test_runner::{Config, RngAlgorithm, TestCaseError, TestError, TestRng, TestRunner};
 
 use crate::{TaskError, TaskResult, say};
+
+/// How many lines the engine is given before it is started again.
+const LINES: u32 = 100;
 
 const POSITIONS: [&str; 4] = [
     "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
@@ -48,51 +60,84 @@ pub fn check(rounds: u32, seed: u64) -> TaskResult {
 /// Damages input and feeds it to both parsers. Returns how many positions
 /// were still valid.
 fn feed(rounds: u32, seed: u64) -> Result<u32, TaskError> {
-    let alphabet: Vec<char> = ALPHABET.chars().collect();
-    let mut rng = Rng::new(seed);
-    let mut understood = 0_u32;
-    for _ in 0..rounds {
-        let text = damage(POSITIONS, &alphabet, &mut rng);
-        understood += u32::from(try_position(&text)?);
-    }
-    let mut lines = String::new();
-    for _ in 0..rounds {
-        lines.push_str(&damage(COMMANDS, &alphabet, &mut rng));
+    let understood = Cell::new(0_u32);
+    search(rounds, seed, &damaged(&POSITIONS), |text| {
+        understood.set(understood.get() + u32::from(try_position(&text)?));
+        Ok(())
+    })?;
+    let size = usize::try_from(LINES).unwrap_or(1);
+    let lines = vec(damaged(&COMMANDS), size);
+    search(rounds.div_ceil(LINES), seed, &lines, |lines| {
         // Nothing tested here depends on how long the engine thinks.
-        lines.push_str("\nstop\n");
+        let lines: Vec<String> = lines.iter().map(|line| format!("{line}\nstop\n")).collect();
+        try_commands(&lines.concat())
+    })?;
+    Ok(understood.get())
+}
+
+/// Tries `rounds` inputs. If one fails, finds the simplest that does.
+fn search<S: Strategy>(
+    rounds: u32,
+    seed: u64,
+    inputs: &S,
+    test: impl Fn(S::Value) -> TaskResult,
+) -> TaskResult
+where
+    S::Value: Debug,
+{
+    let config = Config {
+        cases: rounds,
+        // The seed is all it takes to repeat a failure.
+        failure_persistence: None,
+        ..Config::default()
+    };
+    let mut bytes = [0; 32];
+    for (byte, given) in bytes.iter_mut().zip(seed.to_le_bytes()) {
+        *byte = given;
     }
-    try_commands(&lines)?;
-    Ok(understood)
+    let rng = TestRng::from_seed(RngAlgorithm::ChaCha, &bytes);
+    let result = TestRunner::new_with_rng(config, rng).run(inputs, |input| {
+        test(input).map_err(|error| TestCaseError::fail(error.to_string()))
+    });
+    result.map_err(|error| {
+        TaskError::Usage(match error {
+            TestError::Fail(reason, input) => format!("{reason}\nthe input was: {input:?}"),
+            TestError::Abort(reason) => reason.to_string(),
+        })
+    })
 }
 
 /// One of the samples with up to four small random changes.
-fn damage<const N: usize>(samples: [&str; N], alphabet: &[char], rng: &mut Rng) -> String {
-    let mut text: Vec<char> = rng
-        .choose(&samples)
-        .map_or("", |text| text)
-        .chars()
-        .collect();
-    let changes = rng.next_u64() % 5;
-    for _ in 0..changes {
-        let places: Vec<usize> = (0..text.len()).collect();
-        let Some(&place) = rng.choose(&places) else {
-            break;
-        };
-        let letter = rng.choose(alphabet).copied().unwrap_or(' ');
-        match rng.next_u64() % 4 {
-            0 => {
-                text.remove(place);
-            }
-            1 => text.insert(place, letter),
-            2 => text.truncate(place),
-            _ => {
-                if let Some(changed) = text.get_mut(place) {
-                    *changed = letter;
-                }
+fn damaged(samples: &'static [&'static str]) -> impl Strategy<Value = String> {
+    let letters: Vec<char> = ALPHABET.chars().collect();
+    let change = (any::<Index>(), 0..4_u8, select(letters));
+    (select(samples), vec(change, 0..=4)).prop_map(|(sample, changes)| {
+        let mut text: Vec<char> = sample.chars().collect();
+        for (place, kind, letter) in changes {
+            damage(&mut text, place, kind, letter);
+        }
+        text.into_iter().collect()
+    })
+}
+
+/// Changes some text in one place, unless there is none left.
+fn damage(text: &mut Vec<char>, place: Index, kind: u8, letter: char) {
+    if text.is_empty() {
+        return;
+    }
+    let place = place.index(text.len());
+    match kind {
+        0 => {
+            text.remove(place);
+        }
+        1 => text.insert(place, letter),
+        2 => text.truncate(place),
+        _ => {
+            if let Some(changed) = text.get_mut(place) {
+                *changed = letter;
             }
         }
     }
-    text.into_iter().collect()
 }
 
 /// Reads a position. If it is valid, checks that it behaves like one.
@@ -172,10 +217,43 @@ mod tests {
     }
 
     #[test]
+    fn failures_are_made_simple() {
+        let failure = |test: fn(&str) -> TaskResult| {
+            let result = search(1000, 1, &damaged(&["abcdef"]), |text| test(&text));
+            result.unwrap_err().to_string()
+        };
+        // One letter less is the least damage there is.
+        let shorter = failure(|text| {
+            if text.chars().count() == 6 {
+                Ok(())
+            } else {
+                Err(TaskError::Usage("too short".to_string()))
+            }
+        });
+        assert_eq!(shorter, "too short\nthe input was: \"bcdef\"");
+        let panicking = failure(|text| {
+            assert!(text.starts_with('a'), "the first letter is gone");
+            Ok(())
+        });
+        assert!(
+            panicking.contains("the first letter is gone"),
+            "{panicking}"
+        );
+    }
+
+    #[test]
     fn damage_changes_things() {
-        let mut rng = Rng::new(1);
-        let changed = (0..100).filter(|_| damage(["abc"], &['x'], &mut rng) != "abc");
-        assert!(changed.count() > 50);
-        assert_eq!(damage([], &[], &mut rng), "");
+        let changed = Cell::new(0);
+        search(100, 1, &damaged(&["abc"]), |text| {
+            changed.set(changed.get() + u32::from(text != "abc"));
+            Ok(())
+        })
+        .unwrap();
+        assert!(changed.get() > 50);
+        search(100, 1, &damaged(&[""]), |text| {
+            assert_eq!(text, "");
+            Ok(())
+        })
+        .unwrap();
     }
 }

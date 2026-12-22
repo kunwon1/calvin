@@ -2,6 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Checks that every file says who owns it and under what licence.
+//!
+//! CI also runs `reuse`, the reference tool, which knows every rule. This
+//! check stays beside it because it needs no Python, so it can run before
+//! every commit, and because it is stricter in one way: every source file must
+//! have a header of its own, under this project's licence.
 
 use std::path::Path;
 

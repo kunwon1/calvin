@@ -1,10 +1,11 @@
 # SPDX-FileCopyrightText: 2026 David Moore
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Settings for cargo-deny, which checks every dependency. There are none yet.
+# Settings for cargo-deny, which checks every dependency. Only the tooling has
+# any; `cargo xtask dependencies` keeps them out of the engine.
 
 [licenses]
-allow = ["GPL-3.0-or-later"]
+allow = ["Apache-2.0", "GPL-3.0-or-later", "MIT", "Unicode-3.0"]
 
 [bans]
 multiple-versions = "deny"

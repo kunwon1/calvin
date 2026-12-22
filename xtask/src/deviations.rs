@@ -7,8 +7,7 @@
 //! entry is a heading such as `## DEV-001: short title`, followed somewhere
 //! below by a line `Status: active` or `Status: retired`.
 
-use crate::source::code_only;
-use crate::{TaskResult, problems, shell};
+use crate::{TaskResult, problems, shell, source};
 
 /// How many lines above a deviation its identifier may stand.
 const REACH: usize = 4;
@@ -33,16 +32,20 @@ fn find_problems(register: &str, sources: &[(String, String)]) -> Vec<String> {
     let (active, mut problems) = active_entries(register);
     let mut used = Vec::new();
     for (file, text) in sources {
-        let code = code_only(text);
-        let lines: Vec<&str> = text.lines().collect();
-        for (index, line) in code.lines().enumerate() {
-            if !is_deviation(line) {
+        let places = match source::deviations(text) {
+            Ok(places) => places,
+            Err(error) => {
+                problems.push(format!("{file}: cannot be read as Rust: {error}"));
                 continue;
             }
+        };
+        let lines: Vec<&str> = text.lines().collect();
+        for number in places {
+            // Lines are counted from one.
             let nearby = lines
-                .get(index.saturating_sub(REACH)..=index)
+                .get(number.saturating_sub(REACH + 1)..number)
                 .unwrap_or(&[]);
-            let place = format!("{file}:{}", index + 1);
+            let place = format!("{file}:{number}");
             match nearby.iter().rev().find_map(|line| identifier(line)) {
                 None => problems.push(format!("{place}: deviation without an identifier")),
                 Some(id) if active.contains(&id) => used.push(id),
@@ -56,24 +59,6 @@ fn find_problems(register: &str, sources: &[(String, String)]) -> Vec<String> {
         }
     }
     problems
-}
-
-/// Whether a line of code, without comments and strings, breaks a standard.
-fn is_deviation(code: &str) -> bool {
-    let tight: String = code.split_whitespace().collect();
-    let has_unsafe = code
-        .split(|c: char| !c.is_alphanumeric() && c != '_')
-        .any(|word| word == "unsafe");
-    // An attribute under a condition may have its parts on lines of their own.
-    let conditional = |lint: &str| {
-        tight.starts_with(lint)
-            || tight.contains("cfg_attr(") && tight.contains(&format!(",{lint}"))
-    };
-    has_unsafe
-        || ["[allow(", "[expect(", "coverage(off)"]
-            .iter()
-            .any(|attribute| tight.contains(attribute))
-        || ["allow(", "expect("].into_iter().any(conditional)
 }
 
 /// The first identifier such as `DEV-001` in some text.
@@ -134,17 +119,24 @@ mod tests {
             "#[coverage(off)]",
             "#[cfg_attr(test, allow(dead_code))]",
             "#![cfg_attr(\n    not(test),\n    expect(dead_code)\n)]",
+            "#[cfg_attr(\n    test,\n    inline, allow(dead_code)\n)]",
+            "#[\n    allow\n    (dead_code)\n]",
         ] {
             assert_eq!(found("# Register\n", source).len(), 1, "{source}");
         }
         for source in [
             "#[cfg_attr(test, derive(Debug))]",
             "let a = b.expect(\"c\");",
+            "let a = both(\n    b,\n    expect(c),\n);",
         ] {
             assert_eq!(found("# Register\n", source).len(), 0, "{source}");
         }
         let source = "// DEV-001\nunsafe { f() }\n";
         assert_eq!(found(RETIRED, source).len(), 1);
+        // The comment is too far away to belong to it.
+        let source = format!("// DEV-001\n{}unsafe {{ f() }}\n", "\n".repeat(REACH));
+        assert_eq!(found(ACTIVE, &source).len(), 2);
+        assert_eq!(found("# Register\n", "fn f() {").len(), 1);
     }
 
     #[test]

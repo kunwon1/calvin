@@ -24,56 +24,123 @@ mod vectorised;
 
 use std::fmt;
 use std::io::{self, Write};
+use std::path::PathBuf;
 use std::process::ExitCode;
+
+use clap::{Parser, Subcommand};
 
 use shell::{cargo, git};
 
-const USAGE: &str = "usage: cargo xtask <task>
+/// Everything that is done to Calvin by a program. The git hooks and CI call
+/// these tasks too.
+#[derive(Debug, Parser)]
+#[command(name = "cargo xtask", bin_name = "cargo xtask")]
+struct Options {
+    #[command(subcommand)]
+    task: Task,
+}
 
-checks
-  format          formatting is what rustfmt produces
-  lint            no Clippy or compiler warnings
-  test            all tests
-  doc             documentation builds without warnings
-  licences        every source file has its licence header
-  deviations      code and DEVIATIONS.md agree
-  dependencies    licences, advisories, and nothing third-party in the engine
-  coverage        tests cover enough code, and no less than before
-                  (--update records an improvement)
-  perft           all published move counts, in a release build
-  fuzz [ROUNDS [SEED]]
-                  the parsers survive damaged input; another seed, other
-                  damage
-  vectorised      Kira's busiest loops use vector instructions
-  bench           the engine's fingerprint is the one last declared
-  self-play [N [PROGRAM]]
-                  N games under fastchess without a fault, against another
-                  build of the engine if one is named
-  ci              everything except self-play
+#[derive(Debug, Subcommand)]
+enum Task {
+    /// Check: formatting is what rustfmt produces.
+    Format,
+    /// Check: no Clippy or compiler warnings.
+    Lint,
+    /// Check: all tests.
+    Test,
+    /// Check: documentation builds without warnings.
+    Doc,
+    /// Check: every source file has its licence header.
+    Licences,
+    /// Check: code and DEVIATIONS.md agree.
+    Deviations,
+    /// Check: licences, advisories, and nothing third-party in the engine.
+    Dependencies,
+    /// Check: tests cover enough code, and no less than before.
+    Coverage {
+        /// Record an improvement.
+        #[arg(long)]
+        update: bool,
+    },
+    /// Check: all published move counts, in a release build.
+    Perft,
+    /// The same in this build.
+    #[command(hide = true)]
+    PerftHere,
+    /// Check: the parsers survive damaged input.
+    Fuzz {
+        /// How many damaged inputs to give each parser.
+        #[arg(default_value_t = 20_000)]
+        rounds: u32,
+        /// Another seed gives other damage.
+        #[arg(default_value_t = 1)]
+        seed: u64,
+    },
+    /// Check: Kira's busiest loops use vector instructions.
+    Vectorised,
+    /// Check: the engine's fingerprint is the one last declared.
+    Bench,
+    /// Check: games under fastchess end without a fault.
+    SelfPlay {
+        /// How many games to play.
+        #[arg(default_value_t = 100)]
+        games: u32,
+        /// Another build of the engine to play against.
+        opponent: Option<String>,
+    },
+    /// Check: everything except self-play.
+    #[command(alias = "pre-push")]
+    Ci,
+    /// Git: use the hooks in .githooks.
+    InstallHooks,
+    /// Git: the quick checks, with tests for what is being changed.
+    PreCommit,
+    /// Git: the form of a commit message.
+    CommitMsg {
+        /// The file that holds the message.
+        file: String,
+    },
+    /// Tool: search for magic numbers and write them to calvin-core.
+    FindMagics,
+    /// Tool: take new positions for `calvin bench` from self-play games.
+    /// Speeds from before and after cannot be compared.
+    FindBenchPositions,
+    /// Rented servers (`OVHcloud` project calvin-dev; none lives over 12 hours).
+    #[command(subcommand)]
+    Cloud(CloudTask),
+}
 
-git hooks
-  install-hooks   use the hooks in .githooks
-  pre-commit, commit-msg FILE, pre-push
-
-tools
-  find-magics     search for magic numbers and write them to calvin-core
-  find-bench-positions
-                  take new positions for `calvin bench` from self-play games;
-                  speeds from before and after cannot be compared
-
-rented servers (OVHcloud project calvin-dev; none lives over 12 hours)
-  cloud up [SIZE [HOURS]]
-                  rent one server that deletes itself after HOURS (4), once
-                  every safeguard is in place and you have said yes
-  cloud run FOLDER
-                  copy FOLDER to the server, run its job.sh, wait, bring back
-                  its results folder and log, then delete the server
-  cloud fetch FOLDER
-                  the waiting part of run, for a run that was interrupted
-  cloud status    every server, and when each will be deleted
-  cloud reap      delete every server past its deadline or 12 hours old
-  cloud down      delete every server and wait until OVH confirms
-";
+#[derive(Debug, Subcommand)]
+enum CloudTask {
+    /// Rent one server that deletes itself, once every safeguard is in place
+    /// and you have said yes.
+    Up {
+        /// The size, and after how many hours to delete it (4).
+        #[arg(
+            value_name = "SIZE [HOURS]",
+            trailing_var_arg = true,
+            allow_hyphen_values = true
+        )]
+        request: Vec<String>,
+    },
+    /// Copy a folder to the server, run its job.sh, wait, bring back its
+    /// results folder and log, then delete the server.
+    Run {
+        /// The folder with the job.
+        folder: PathBuf,
+    },
+    /// The waiting part of run, for a run that was interrupted.
+    Fetch {
+        /// The folder with the job.
+        folder: PathBuf,
+    },
+    /// Every server, and when each will be deleted.
+    Status,
+    /// Delete every server past its deadline or 12 hours old.
+    Reap,
+    /// Delete every server and wait until OVH confirms.
+    Down,
+}
 
 /// Why a task failed.
 #[derive(Debug)]
@@ -104,9 +171,7 @@ impl std::error::Error for TaskError {}
 type TaskResult = Result<(), TaskError>;
 
 fn main() -> ExitCode {
-    let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
-    match run(&arguments) {
+    match execute(Options::parse().task) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             // If even standard error is gone, there is nobody left to tell.
@@ -121,23 +186,31 @@ fn say(line: &str) {
     let _ = writeln!(io::stdout(), "{line}");
 }
 
+/// Runs a task given as it would be on the command line.
 fn run(arguments: &[&str]) -> TaskResult {
-    match arguments {
-        ["format"] => cargo(&["fmt", "--all", "--check"]),
-        ["lint"] => lint(),
-        ["test"] => cargo(&["test", "--workspace", "--locked"]),
-        ["doc"] => shell::cargo_with(
+    let words = ["cargo xtask"].iter().chain(arguments);
+    match Options::try_parse_from(words) {
+        Ok(options) => execute(options.task),
+        Err(error) => Err(TaskError::Usage(error.to_string())),
+    }
+}
+
+fn execute(task: Task) -> TaskResult {
+    match task {
+        Task::Format => cargo(&["fmt", "--all", "--check"]),
+        Task::Lint => lint(),
+        Task::Test => cargo(&["test", "--workspace", "--locked"]),
+        Task::Doc => shell::cargo_with(
             "RUSTDOCFLAGS",
             "-D warnings",
             &["doc", "--workspace", "--no-deps", "--locked"],
         ),
-        ["licences"] => licences::check(),
-        ["deviations"] => deviations::check(),
-        ["dependencies"] => dependencies::check(),
-        ["coverage"] => coverage::check(false),
-        ["coverage", "--update"] => coverage::check(true),
+        Task::Licences => licences::check(),
+        Task::Deviations => deviations::check(),
+        Task::Dependencies => dependencies::check(),
+        Task::Coverage { update } => coverage::check(update),
         // Counting billions of moves needs a release build.
-        ["perft"] => cargo(&[
+        Task::Perft => cargo(&[
             "run",
             "--quiet",
             "--release",
@@ -147,16 +220,12 @@ fn run(arguments: &[&str]) -> TaskResult {
             "--",
             "perft-here",
         ]),
-        ["perft-here"] => perft::check(),
-        ["fuzz"] => fuzz::check(20_000, 1),
-        ["fuzz", rounds] => fuzz::check(number(rounds)?, 1),
-        ["fuzz", rounds, seed] => fuzz::check(number(rounds)?, number(seed)?.into()),
-        ["vectorised"] => vectorised::check(),
-        ["bench"] => fingerprint::check(),
-        ["self-play"] => self_play::check(100, None),
-        ["self-play", games] => self_play::check(number(games)?, None),
-        ["self-play", games, opponent] => self_play::check(number(games)?, Some(opponent)),
-        ["ci" | "pre-push"] => all(&[
+        Task::PerftHere => perft::check(),
+        Task::Fuzz { rounds, seed } => fuzz::check(rounds, seed),
+        Task::Vectorised => vectorised::check(),
+        Task::Bench => fingerprint::check(),
+        Task::SelfPlay { games, opponent } => self_play::check(games, opponent.as_deref()),
+        Task::Ci => all(&[
             "format",
             "licences",
             "deviations",
@@ -170,35 +239,37 @@ fn run(arguments: &[&str]) -> TaskResult {
             "vectorised",
             "bench",
         ]),
-        ["install-hooks"] => git(&["config", "core.hooksPath", ".githooks"]),
-        ["pre-commit"] => pre_commit(),
-        ["commit-msg", file] => {
-            let message = shell::read(file)?;
+        Task::InstallHooks => git(&["config", "core.hooksPath", ".githooks"]),
+        Task::PreCommit => pre_commit(),
+        Task::CommitMsg { file } => {
+            let message = shell::read(&file)?;
             problems(commit_message::problems(&message))?;
             fingerprint::check_commit(&message)
         }
-        ["cloud", "status"] => cloud::status(&mut cloud::Program::new()),
-        ["cloud", "reap"] => cloud::reap(&mut cloud::Program::new()),
-        ["cloud", "down"] => cloud::down(&mut cloud::Program::new()),
-        ["cloud", "run", folder] => {
-            cloud::job::run(&mut cloud::Program::new(), std::path::Path::new(folder))
-        }
-        ["cloud", "fetch", folder] => {
-            cloud::job::fetch(&mut cloud::Program::new(), std::path::Path::new(folder))
-        }
-        ["cloud", "up", rest @ ..] => {
-            let request = cloud::up::request(rest)?;
-            cloud::up::up(&mut cloud::Program::new(), &request)
-        }
-        ["find-magics"] => shell::write(
+        Task::FindMagics => shell::write(
             "crates/calvin-core/src/magic_numbers.rs",
             &magics::source_file(),
         ),
-        ["find-bench-positions"] => shell::write(
+        Task::FindBenchPositions => shell::write(
             "crates/calvin/src/bench_positions.rs",
             &bench_positions::source_file()?,
         ),
-        _ => Err(TaskError::Usage(USAGE.to_string())),
+        Task::Cloud(task) => execute_cloud(task),
+    }
+}
+
+fn execute_cloud(task: CloudTask) -> TaskResult {
+    let ovh = &mut cloud::Program::new();
+    match task {
+        CloudTask::Up { request } => {
+            let request: Vec<&str> = request.iter().map(String::as_str).collect();
+            cloud::up::up(ovh, &cloud::up::request(&request)?)
+        }
+        CloudTask::Run { folder } => cloud::job::run(ovh, &folder),
+        CloudTask::Fetch { folder } => cloud::job::fetch(ovh, &folder),
+        CloudTask::Status => cloud::status(ovh),
+        CloudTask::Reap => cloud::reap(ovh),
+        CloudTask::Down => cloud::down(ovh),
     }
 }
 
@@ -256,11 +327,6 @@ fn problems(problems: Vec<String>) -> TaskResult {
     }
 }
 
-fn number(text: &str) -> Result<u32, TaskError> {
-    text.parse()
-        .map_err(|_| TaskError::Usage(format!("not a number: {text}")))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -285,17 +351,25 @@ mod tests {
 
     #[test]
     fn unknown_tasks_show_the_usage() {
-        let error = run(&["dance"]).unwrap_err();
-        assert!(error.to_string().starts_with("usage"));
+        let error = run(&["dance"]).unwrap_err().to_string();
+        assert!(error.contains("Usage: cargo xtask <COMMAND>"), "{error}");
         for task in [
             &["fuzz", "many"][..],
             &["fuzz", "10", "any"],
             &["self-play", "many"],
             &["self-play", "many", "calvin"],
             &["cloud", "up", "many"],
+            &["cloud", "up", "c3-64", "--no-self-delete"],
+            &["coverage", "--updaet"],
         ] {
             assert!(matches!(run(task), Err(TaskError::Usage(_))), "{task:?}");
         }
+    }
+
+    #[test]
+    fn the_command_line_is_sound() {
+        use clap::CommandFactory;
+        Options::command().debug_assert();
     }
 
     #[test]
@@ -332,7 +406,8 @@ mod tests {
 
     #[test]
     fn commit_messages_are_read_from_a_file() {
-        let file = std::env::temp_dir().join(format!("calvin-{}", std::process::id()));
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("message");
         let file = file.to_string_lossy();
         shell::write(&file, "Add a test\n").unwrap();
         assert_eq!(
@@ -341,6 +416,5 @@ mod tests {
         );
         shell::write(&file, "add a test.\n").unwrap();
         assert!(run(&["commit-msg", &file]).is_err());
-        std::fs::remove_file(&*file).unwrap();
     }
 }

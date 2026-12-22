@@ -66,7 +66,7 @@ Items 3 to 10 of section 14 of the old `PLAN.md`, as they stood on 2026-12-21. `
    - The self-play check starts from random openings of our own, because Calvin always plays the same from the same position. Strength tests will use a published set, as decided.
    - A position that no game could produce in piece numbers is refused, as is one whose castling or en passant field does not fit the board.
    - Commit messages follow the form in `CONTRIBUTING.md`.
-   - The fuzz run is our own seeded one, because the usual Rust fuzzer needs a nightly compiler and third-party code.
+   - The fuzz run is our own seeded one, because the usual Rust fuzzer needs a nightly compiler and third-party code. (Since 2026-12-22 the `proptest` crate makes the damage.)
    - The wording of the additional permission for `kira-cuda` (5.3) waits until that crate exists.
 10. **Checks from section 7.5 that wait for the code they check:** thread sanitiser (multi-threaded search, build step 6). Mutation testing needs a tool that is not installed yet.
 

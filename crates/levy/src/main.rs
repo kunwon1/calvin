@@ -3,19 +3,9 @@
 
 //! Runs learning rounds, or a match between two builds of the engine.
 //!
-//! `levy match name=NAME new=PROGRAM old=PROGRAM tc=8+0.08 hash=16 threads=1
-//! elo0=0 elo1=10 games=N at-once=N seed=N about=TEXT` plays on the clock and
-//! writes `results/NAME.txt`. Only the first three are needed. Bounds of 0 and
-//! 10 ask whether the new build is better, -5 and 0 whether it is no worse.
-//! Nothing else should be running on the computer. Games that both sides see
-//! as over are ended early, unless `adjudicate=no`.
-//!
-//! `levy centipawns name=NAME games=RECORD player=New about=TEXT` finds what
-//! the scores of one player in recorded games are worth.
-//!
-//! Learning rounds:
-//! `levy rounds=N games=N nodes=N window=N epochs=N rate=X score-share=X
-//! fade=X match-nodes=N match-games=N threads=N`.
+//! `levy --help` lists what it does, and `levy match --help` what a match
+//! takes. A match plays on the clock and writes `results/NAME.txt`. Nothing
+//! else should be running on the computer meanwhile.
 //!
 //! Run it from the top folder of the repository, after building everything
 //! with `cargo build --release`. fastchess must be on the `PATH`, or named by
@@ -28,54 +18,175 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::{env, fs, thread};
 
-use kira_datagen::Arguments;
+use clap::{Args, Parser, Subcommand};
 use kira_train::{Lessons, TrainSettings};
 use levy::{Bounds, Build, Contest, Duel, Folders, Plan, Tally, play, run_round};
 
+/// The published opening set.
+const OPENINGS: &str = "openings/8moves_v3.pgn";
+
+/// Tests Calvin by playing matches, and teaches Kira.
+#[derive(Parser)]
+struct Options {
+    #[command(subcommand)]
+    task: Task,
+}
+
+#[derive(Subcommand)]
+enum Task {
+    /// Plays two builds of the engine against each other on the clock.
+    Match(MatchOptions),
+    /// Finds what the scores of one player in recorded games are worth.
+    Centipawns(CentipawnOptions),
+    /// Runs learning rounds.
+    Learn(LearnOptions),
+}
+
+#[derive(Args)]
+struct MatchOptions {
+    /// What to call the result, written to results/NAME.txt.
+    #[arg(long, value_parser = plain_name)]
+    name: String,
+    /// The build being tested.
+    #[arg(long, value_name = "PROGRAM")]
+    new: PathBuf,
+    /// The build it is measured against.
+    #[arg(long, value_name = "PROGRAM")]
+    old: PathBuf,
+    /// What the match is about, for the result.
+    #[arg(long, value_name = "TEXT")]
+    about: Option<String>,
+    /// Seconds for a game, and seconds more for every move.
+    #[arg(long, value_name = "CLOCK", default_value = "8+0.08")]
+    tc: String,
+    /// Megabytes each side may remember positions in.
+    #[arg(long, value_name = "N", default_value_t = 16)]
+    hash: u32,
+    /// Threads each side searches with.
+    #[arg(long, value_name = "N", default_value_t = 1)]
+    threads: u32,
+    /// The test fails if the new build is no better than this. Bounds of 0
+    /// and 10 ask whether it is better, -5 and 0 whether it is no worse.
+    #[arg(
+        long,
+        value_name = "ELO",
+        default_value_t = 0.0,
+        allow_negative_numbers = true
+    )]
+    elo0: f64,
+    /// The test passes if the new build is at least this much better.
+    #[arg(
+        long,
+        value_name = "ELO",
+        default_value_t = 10.0,
+        allow_negative_numbers = true
+    )]
+    elo1: f64,
+    /// When to give up.
+    #[arg(long, value_name = "N", default_value_t = 20_000)]
+    games: u32,
+    /// How many games to play at once.
+    #[arg(long, value_name = "N", default_value_t = games_at_once())]
+    at_once: usize,
+    /// Decides which openings are used.
+    #[arg(long, value_name = "N", default_value_t = 1)]
+    seed: u32,
+    /// The openings to start games from.
+    #[arg(long, value_name = "FILE", default_value = OPENINGS)]
+    openings: String,
+    /// Play on when both sides see a game as over.
+    #[arg(long)]
+    no_adjudication: bool,
+}
+
+#[derive(Args)]
+struct CentipawnOptions {
+    /// What to call the result, written to results/NAME.txt.
+    #[arg(long, value_parser = plain_name)]
+    name: String,
+    /// The record of the games.
+    #[arg(long, value_name = "FILE")]
+    games: String,
+    /// The player whose scores to look at.
+    #[arg(long, default_value = "New")]
+    player: String,
+    /// What the games are, for the result.
+    #[arg(long, value_name = "TEXT")]
+    about: Option<String>,
+}
+
+#[derive(Args)]
+struct LearnOptions {
+    /// How many rounds to run.
+    #[arg(long, value_name = "N", default_value_t = 1)]
+    rounds: u32,
+    /// Games to play for data in each round.
+    #[arg(long, value_name = "N", default_value_t = 6000)]
+    games: u32,
+    /// Positions to look at for each move of those games.
+    #[arg(long, value_name = "N", default_value_t = 2000)]
+    nodes: u64,
+    /// Threads to play them with.
+    #[arg(long, value_name = "N", default_value_t = processors())]
+    threads: NonZero<usize>,
+    /// How many rounds' data to train on, counting the newest.
+    #[arg(long, value_name = "N", default_value = "4")]
+    window: NonZero<u32>,
+    /// How many times to go through the data.
+    #[arg(long, value_name = "N", default_value_t = 10)]
+    epochs: u16,
+    /// How far to move the weights at first.
+    #[arg(long, value_name = "X", default_value_t = 0.001)]
+    rate: f32,
+    /// How much to learn from the search's score rather than from the result,
+    /// from 0 to 1.
+    #[arg(long, value_name = "X", default_value_t = Lessons::default().score_share)]
+    score_share: f32,
+    /// How much of a result is left for each move the game still went on for.
+    #[arg(long, value_name = "X", default_value_t = Lessons::default().fade)]
+    fade: f32,
+    /// Positions each side looks at for each move of the match.
+    #[arg(long, value_name = "N", default_value_t = 10_000)]
+    match_nodes: u64,
+    /// When to give up the match.
+    #[arg(long, value_name = "N", default_value_t = 4000)]
+    match_games: u32,
+    /// The openings to start the match's games from.
+    #[arg(long, value_name = "FILE", default_value = OPENINGS)]
+    openings: String,
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
-    let mut arguments = env::args().skip(1).peekable();
-    if arguments.next_if(|first| first == "match").is_some() {
-        hold_match(Arguments::new(arguments)?)
-    } else if arguments.next_if(|first| first == "centipawns").is_some() {
-        find_centipawns(Arguments::new(arguments)?)
-    } else {
-        learn(Arguments::new(arguments)?)
+    match Options::parse().task {
+        Task::Match(options) => hold_match(options),
+        Task::Centipawns(options) => find_centipawns(&options),
+        Task::Learn(options) => learn(&options),
     }
 }
 
 /// Plays one match between two builds and writes down the result.
-fn hold_match(mut arguments: Arguments) -> Result<(), Box<dyn Error>> {
-    let name = plain_name(&mut arguments)?;
+fn hold_match(options: MatchOptions) -> Result<(), Box<dyn Error>> {
+    let name = options.name;
     let root = env::current_dir()?;
-    let openings = arguments.take("openings")?;
-    let openings = openings.unwrap_or_else(|| "openings/8moves_v3.pgn".to_string());
     let work = root.join("target/levy");
     let duel = Duel {
         runner: runner(),
-        new: root.join(arguments.need::<String>("new")?),
-        old: root.join(arguments.need::<String>("old")?),
-        openings: root.join(&openings),
-        clock: arguments
-            .take("tc")?
-            .unwrap_or_else(|| "8+0.08".to_string()),
-        hash: arguments.take("hash")?.unwrap_or(16),
-        threads: arguments.take("threads")?.unwrap_or(1),
+        new: root.join(options.new),
+        old: root.join(options.old),
+        openings: root.join(&options.openings),
+        clock: options.tc,
+        hash: options.hash,
+        threads: options.threads,
         bounds: Bounds {
-            low: arguments.take("elo0")?.unwrap_or(0.0),
-            high: arguments.take("elo1")?.unwrap_or(10.0),
+            low: options.elo0,
+            high: options.elo1,
         },
-        most_games: arguments.take("games")?.unwrap_or(20_000),
-        at_once: arguments.take("at-once")?.unwrap_or_else(games_at_once),
-        seed: arguments.take("seed")?.unwrap_or(1),
-        adjudicate: match arguments.take::<String>("adjudicate")?.as_deref() {
-            None | Some("yes") => true,
-            Some("no") => false,
-            Some(other) => return Err(format!("adjudicate={other} must be yes or no").into()),
-        },
+        most_games: options.games,
+        at_once: options.at_once,
+        seed: options.seed,
+        adjudicate: !options.no_adjudication,
         record: work.join(format!("{name}.pgn")),
     };
-    let about: Option<String> = arguments.take("about")?;
-    arguments.finish()?;
 
     let new = Build::examine(&duel.new, duel.hash, duel.threads)?;
     say(&format!("new: {new}"));
@@ -85,37 +196,40 @@ fn hold_match(mut arguments: Arguments) -> Result<(), Box<dyn Error>> {
     fs::create_dir_all(root.join("results"))?;
     let context = format!(
         "{}computer: {} {}, {} processors\n{}",
-        about.map_or(String::new(), |about| format!("about: {about}\n")),
+        about_line(options.about.as_deref()),
         env::consts::OS,
         env::consts::ARCH,
         processors(),
-        context(&duel.runner, &openings)?,
+        context(&duel.runner, &options.openings)?,
     );
     let result = root.join("results").join(format!("{name}.txt"));
     say(&duel.report([&new, &old], &context, &result, Duel::play)?);
     Ok(())
 }
 
-/// What to call a result, which is also the name of its file.
-fn plain_name(arguments: &mut Arguments) -> Result<String, Box<dyn Error>> {
-    let name: String = arguments.need("name")?;
-    if name.contains(['/', '\\', '.']) {
-        return Err(format!("name={name} must be a plain name, not a path").into());
+/// Checks what to call a result, which is also the name of its file.
+fn plain_name(name: &str) -> Result<String, String> {
+    if name.is_empty() || name.contains(['/', '\\', '.']) {
+        return Err("it must be a plain name, not a path".to_string());
     }
-    Ok(name)
+    Ok(name.to_string())
+}
+
+/// What a result is about, on a line of its own if anything was said.
+fn about_line(about: Option<&str>) -> String {
+    about.map_or(String::new(), |about| format!("about: {about}\n"))
 }
 
 /// Finds the score with an even chance of winning and writes it down, with
 /// the table it was found from.
-fn find_centipawns(mut arguments: Arguments) -> Result<(), Box<dyn Error>> {
-    let name = plain_name(&mut arguments)?;
-    let games: String = arguments.need("games")?;
-    let player = arguments.take("player")?;
-    let player = player.unwrap_or_else(|| "New".to_string());
-    let about: Option<String> = arguments.take("about")?;
-    arguments.finish()?;
-
-    let tally = Tally::of_games(&fs::read_to_string(&games)?, &player);
+fn find_centipawns(options: &CentipawnOptions) -> Result<(), Box<dyn Error>> {
+    let CentipawnOptions {
+        name,
+        games,
+        player,
+        about,
+    } = options;
+    let tally = Tally::of_games(&fs::read_to_string(games)?, player);
     let scale = tally
         .scale()
         .ok_or("these games do not show what a score is worth")?;
@@ -125,9 +239,9 @@ fn find_centipawns(mut arguments: Arguments) -> Result<(), Box<dyn Error>> {
          {}games: {}, git blob {}, scores given by {player}",
         scale.even,
         scale.spread,
-        about.map_or(String::new(), |about| format!("about: {about}\n")),
-        Path::new(&games).file_name().unwrap_or_default().display(),
-        said_by(Path::new("git"), &["hash-object", "--no-filters", &games])?,
+        about_line(about.as_deref()),
+        Path::new(games).file_name().unwrap_or_default().display(),
+        said_by(Path::new("git"), &["hash-object", "--no-filters", games])?,
     );
     say(&found);
     let folder = env::current_dir()?.join("results");
@@ -170,36 +284,24 @@ fn say(line: &str) {
 }
 
 /// Runs learning rounds.
-fn learn(mut arguments: Arguments) -> Result<(), Box<dyn Error>> {
-    let rounds: u32 = arguments.take("rounds")?.unwrap_or(1);
-    let default = TrainSettings::default();
+fn learn(options: &LearnOptions) -> Result<(), Box<dyn Error>> {
     let mut plan = Plan {
-        games: arguments.take("games")?.unwrap_or(6000),
-        nodes: arguments.take("nodes")?.unwrap_or(2000),
-        threads: arguments.take("threads")?.unwrap_or_else(processors),
-        window: arguments
-            .take("window")?
-            .unwrap_or(NonZero::<u32>::MIN.saturating_add(3))
-            .get(),
+        games: options.games,
+        nodes: options.nodes,
+        threads: options.threads,
+        window: options.window.get(),
         training: TrainSettings {
-            epochs: arguments.take("epochs")?.unwrap_or(10),
-            rate: arguments.take("rate")?.unwrap_or(0.001),
+            epochs: options.epochs,
+            rate: options.rate,
             lessons: Lessons {
-                score_share: arguments
-                    .take("score-share")?
-                    .unwrap_or(default.lessons.score_share),
-                fade: arguments.take("fade")?.unwrap_or(default.lessons.fade),
+                score_share: options.score_share,
+                fade: options.fade,
             },
-            ..default
+            ..TrainSettings::default()
         },
         endgames: 100,
         context: String::new(),
     };
-    let match_nodes = arguments.take("match-nodes")?.unwrap_or(10_000);
-    let match_games = arguments.take("match-games")?.unwrap_or(4000);
-    let openings = arguments.take("openings")?;
-    let openings = openings.unwrap_or_else(|| "openings/8moves_v3.pgn".to_string());
-    arguments.finish()?;
 
     let root = env::current_dir()?;
     let folders = Folders {
@@ -214,7 +316,7 @@ fn learn(mut arguments: Arguments) -> Result<(), Box<dyn Error>> {
     let runner = runner();
     plan.context = format!(
         "{}source: git tree {} of crates{}\n",
-        context(&runner, &openings)?,
+        context(&runner, &options.openings)?,
         // This names the exact source code, whether it is committed yet or
         // not: compare with `git rev-parse COMMIT:crates`.
         said_by(Path::new("git"), &["write-tree", "--prefix=crates/"])?,
@@ -229,14 +331,14 @@ fn learn(mut arguments: Arguments) -> Result<(), Box<dyn Error>> {
         engine: root.join(&engine),
         new,
         old,
-        openings: root.join(&openings),
-        nodes: match_nodes,
-        most_games: match_games,
+        openings: root.join(&options.openings),
+        nodes: options.match_nodes,
+        most_games: options.match_games,
         at_once: games_at_once(),
         seed: number,
         record: folders.work.join(format!("round-{number:03}.pgn")),
     };
-    for _ in 0..rounds {
+    for _ in 0..options.rounds {
         let report = run_round(&folders, &plan, describe, play, say)?;
         for line in &report.verdict.summary {
             say(&format!("  {line}"));

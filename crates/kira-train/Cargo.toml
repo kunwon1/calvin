@@ -13,11 +13,13 @@ publish.workspace = true
 
 [dependencies]
 calvin-core.workspace = true
+clap.workspace = true
 kira-datagen.workspace = true
 kira-net.workspace = true
 
 [dev-dependencies]
 calvin-search.workspace = true
+tempfile.workspace = true
 
 [lints]
 workspace = true

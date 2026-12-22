@@ -295,7 +295,7 @@ mod tests {
             at_once: 5,
             seed: 7,
             adjudicate: true,
-            record: std::env::temp_dir().join(format!("duel-{}.pgn", std::process::id())),
+            record: "C:/My Games/games.pgn".into(),
         }
     }
 
@@ -369,7 +369,8 @@ mod tests {
 
     #[test]
     fn a_result_has_everything_and_is_never_replaced() {
-        let result = std::env::temp_dir().join(format!("duel-{}.txt", std::process::id()));
+        let folder = tempfile::tempdir().unwrap();
+        let result = folder.path().join("result.txt");
         let build = |name: &str, nodes: u32| Build {
             name: name.to_string(),
             bench: format!("{nodes} nodes 456 nps"),
@@ -395,7 +396,6 @@ mod tests {
         }
         let again = duel().report(builds, context, &result, |_| unreachable_match());
         assert!(matches!(again, Err(LevyError::Io(..))));
-        fs::remove_file(&result).unwrap();
     }
 
     fn unreachable_match() -> Result<Outcome, LevyError> {
@@ -408,7 +408,11 @@ mod tests {
         assert!(matches!(examine("no-such-engine"), LevyError::Io(..)));
         assert!(matches!(examine("git"), LevyError::Program(_)));
         assert!(output_of(Path::new("git"), &["no-such-command"]).is_err());
-        assert!(matches!(duel().play(), Err(LevyError::Io(..))));
-        fs::remove_file(duel().record).unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        let duel = Duel {
+            record: folder.path().join("games.pgn"),
+            ..duel()
+        };
+        assert!(matches!(duel.play(), Err(LevyError::Io(..))));
     }
 }

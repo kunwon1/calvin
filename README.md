@@ -56,7 +56,7 @@ Calvin learns in rounds. The best network so far plays thousands of games agains
 
 ```
 cargo build --release
-cargo run --release -p levy -- rounds=3 games=64000
+cargo run --release -p levy -- learn --rounds 3 --games 64000
 ```
 
 It needs [fastchess](https://github.com/Disservin/fastchess) on the `PATH`, or named by the `FASTCHESS` variable. Since round 11, each round plays 64,000 games, which takes a few minutes on a 32-processor rented server and much longer on a desktop; [`CONTRIBUTING.md`](CONTRIBUTING.md) describes the tasks that rent one. Training gives the same network on any machine, so a round can be checked anywhere.

@@ -20,6 +20,13 @@ kira-datagen = { path = "crates/kira-datagen" }
 kira-net = { path = "crates/kira-net" }
 kira-train = { path = "crates/kira-train" }
 
+# Third-party crates, for tooling only (decision 49). The engine has none, and
+# `cargo xtask dependencies` checks that.
+clap = { version = "4.6.10", default-features = false, features = ["derive", "error-context", "help", "std", "suggestions", "usage"] }
+proc-macro2 = { version = "1.0.107", default-features = false, features = ["span-locations"] }
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+tempfile = "3.27.0"
+
 # The single lint table for every crate. Exceptions follow docs/standards.md section 6.1.
 [workspace.lints.rust]
 unsafe_code = "forbid"
