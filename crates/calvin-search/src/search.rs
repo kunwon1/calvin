@@ -188,8 +188,9 @@ struct Worker<'a, E: Evaluator> {
     limits: &'a Limits,
     start: Instant,
     game: Game,
-    /// The evaluator's notes on the current position.
-    state: E::State,
+    /// The evaluator's notes on the positions that led here, the current one
+    /// last. Kept in a pile so that none has to be copied to come back to it.
+    states: Vec<E::State>,
     nodes: u64,
     /// Whether there is a move to play. Until then, time does not count.
     has_answer: bool,
@@ -214,7 +215,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             limits,
             start: Instant::now(),
             game: game.clone(),
-            state: search.evaluator.start(game.position()),
+            states: vec![search.evaluator.start(game.position())],
             nodes: 0,
             has_answer: false,
             lines: vec![Vec::new(); usize::from(MAX_PLY) + 1],
@@ -320,22 +321,28 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         alpha: Score,
         beta: Score,
     ) -> Option<Score> {
-        let before = self.play(mv);
+        let undo = self.play(mv);
         let reply = self.node(depth, ply + 1, -beta, -alpha);
-        self.take_back(mv, before);
+        self.take_back(mv, undo);
         reply.map(|score| -score)
     }
 
     /// Plays a move. Returns what is needed to take it back.
-    fn play(&mut self, mv: Move) -> (Undo, E::State) {
+    fn play(&mut self, mv: Move) -> Undo {
         let evaluator = self.search.evaluator;
-        let state = evaluator.play(&self.state, self.game.position(), mv);
-        (self.game.play(mv), mem::replace(&mut self.state, state))
+        let state = evaluator.play(self.state(), self.game.position(), mv);
+        self.states.push(state);
+        self.game.play(mv)
     }
 
-    fn take_back(&mut self, mv: Move, (undo, state): (Undo, E::State)) {
+    fn take_back(&mut self, mv: Move, undo: Undo) {
         self.game.take_back(mv, undo);
-        self.state = state;
+        self.states.pop();
+    }
+
+    /// The evaluator's notes on the current position.
+    fn state(&self) -> &E::State {
+        &self.states[self.states.len() - 1]
     }
 
     /// The score of the current position.
@@ -480,7 +487,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             return Some(self.score_without_moves(ply));
         }
         let in_check = position.in_check();
-        let evaluation = Score::evaluation(self.search.evaluator.evaluate(&self.state, position));
+        let evaluation = Score::evaluation(self.search.evaluator.evaluate(self.state(), position));
         if ply >= MAX_PLY {
             return Some(evaluation);
         }
@@ -497,9 +504,9 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             if !in_check && exchange.is_some_and(|square| square != mv.to()) {
                 continue;
             }
-            let before = self.play(mv);
+            let undo = self.play(mv);
             let reply = self.settle(ply + 1, -beta, -alpha, Some(mv.to()));
-            self.take_back(mv, before);
+            self.take_back(mv, undo);
             let score = -reply?;
             best = best.max(score);
             if score >= beta {
