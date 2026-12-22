@@ -1,0 +1,13 @@
+diff --git a/crates/calvin-search/src/search.rs b/crates/calvin-search/src/search.rs
+index 267a7cc..913e077 100644
+--- a/crates/calvin-search/src/search.rs
++++ b/crates/calvin-search/src/search.rs
+@@ -539,7 +539,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
+     /// asked right after a pass: two in a row only lead back to where they
+     /// began.
+     fn after_passing(&mut self, depth: u8, ply: u8, beta: Score) -> Option<Score> {
+-        const SHALLOWER: u8 = 3;
++        const SHALLOWER: u8 = u8::MAX;
+         let position = self.game.position();
+         if depth < SHALLOWER
+             || ply == 0

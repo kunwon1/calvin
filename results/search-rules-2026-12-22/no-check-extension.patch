@@ -1,0 +1,46 @@
+diff --git a/crates/calvin-search/src/search.rs b/crates/calvin-search/src/search.rs
+index 267a7cc..1424cc3 100644
+--- a/crates/calvin-search/src/search.rs
++++ b/crates/calvin-search/src/search.rs
+@@ -352,13 +352,6 @@ impl<'a, E: Evaluator> Worker<'a, E> {
+     /// in both cases the players would avoid this position, so nobody needs
+     /// to know more.
+     fn node(&mut self, depth: u8, ply: u8, mut alpha: Score, beta: Score) -> Option<Score> {
+-        // In check there are few moves and the danger is real: look one move
+-        // further.
+-        let depth = if self.game.position().in_check() && ply < MAX_PLY / 2 {
+-            depth.saturating_add(1)
+-        } else {
+-            depth
+-        };
+         if depth == 0 || ply >= MAX_PLY {
+             return self.settle(ply, alpha, beta, None);
+         }
+diff --git a/crates/calvin-search/tests/minimax.rs b/crates/calvin-search/tests/minimax.rs
+index 6bd908f..47ed208 100644
+--- a/crates/calvin-search/tests/minimax.rs
++++ b/crates/calvin-search/tests/minimax.rs
+@@ -10,7 +10,7 @@
+ //! the same tree.
+ 
+ use calvin_core::{MoveKind, Position, Rng, Square};
+-use calvin_search::{Game, Limits, MAX_PLY, Score, Search, StopSignal, TranspositionTable};
++use calvin_search::{Game, Limits, Score, Search, StopSignal, TranspositionTable};
+ 
+ /// Opinions that mean nothing but never change.
+ fn arbitrary(position: &Position) -> i32 {
+@@ -27,14 +27,6 @@ fn minimax(position: &mut Position, depth: u8, ply: u8, last: Option<Square>) ->
+         return Score::DRAW;
+     }
+     let in_check = position.in_check();
+-    // The check extension, as in the search: not at the root, and not among
+-    // the exchanges at the end of the depth, which `last` marks.
+-    let full_width = depth > 0 || last.is_none();
+-    let depth = if ply > 0 && in_check && full_width && ply < MAX_PLY / 2 {
+-        depth + 1
+-    } else {
+-        depth
+-    };
+     if moves.is_empty() {
+         return if in_check {
+             Score::mated_at(ply)
