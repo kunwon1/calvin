@@ -1,0 +1,16 @@
+decision: passed: not worse
+  Elo: 12.78 +/- 9.94, nElo: 15.47 +/- 12.02
+  LOS: 99.42 %, DrawRatio: 34.39 %, PairsRatio: 1.15
+  Games: 3210, Wins: 1195, Losses: 1077, Draws: 938, Points: 1664.0 (51.84 %)
+  Ptnml(0-2): [169, 320, 552, 352, 212], WL/DD Ratio: 3.15
+  LLR: 2.97 (100.7%) (-2.94, 2.94) [-5.00, 0.00]
+  SPRT ([-5.00, 0.00]) completed - H1 was accepted
+games: 2273 decided; 600 drawn by 3-fold repetition (43 from a lead); 160 drawn by fifty moves rule (21 from a lead); 169 drawn by insufficient mating material; 9 drawn by stalemate
+lost on time: 0 by the new build, 0 by the old
+new: Calvin 0.3.0, bench 4187446 nodes 1428750 nps, git blob e772a4f4bf1b211b64206e0c63c05604fcbdfa83
+old: Calvin 0.3.0, bench 4499877 nodes 1419978 nps, git blob c30941d1e4556bdbeb2a29424177fcd48ed16b2d
+match: -engine cmd=after.exe name=New -engine cmd=before.exe name=Old -openings file=8moves_v3.pgn format=pgn order=random -pgnout file=null-move-2026-12-22.pgn -each tc=8+0.08 option.Hash=16 option.Threads=1 -srand 2 -rounds 10000 -games 2 -repeat -concurrency 5 -sprt elo0=-5 elo1=0 alpha=0.05 beta=0.05 model=logistic
+about: issue 1, never pass twice in a row: commit 12e9f62 against 7f555d9; Intel Core i5-9500, nothing else heavy running
+computer: windows x86_64, 6 processors
+runner: fastchess alpha 1.8.3 compiled for windows-latest 20261107-d7b47e8 (CI)
+openings: openings/8moves_v3.pgn, git blob c291d996447a88f677ce32854e5057a98a36b61d
