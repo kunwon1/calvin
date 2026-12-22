@@ -64,10 +64,16 @@ fn is_deviation(code: &str) -> bool {
     let has_unsafe = code
         .split(|c: char| !c.is_alphanumeric() && c != '_')
         .any(|word| word == "unsafe");
+    // An attribute under a condition may have its parts on lines of their own.
+    let conditional = |lint: &str| {
+        tight.starts_with(lint)
+            || tight.contains("cfg_attr(") && tight.contains(&format!(",{lint}"))
+    };
     has_unsafe
         || ["[allow(", "[expect(", "coverage(off)"]
             .iter()
             .any(|attribute| tight.contains(attribute))
+        || ["allow(", "expect("].into_iter().any(conditional)
 }
 
 /// The first identifier such as `DEV-001` in some text.
@@ -126,8 +132,16 @@ mod tests {
             "#[allow(dead_code)]",
             "#![ expect(dead_code) ]",
             "#[coverage(off)]",
+            "#[cfg_attr(test, allow(dead_code))]",
+            "#![cfg_attr(\n    not(test),\n    expect(dead_code)\n)]",
         ] {
             assert_eq!(found("# Register\n", source).len(), 1, "{source}");
+        }
+        for source in [
+            "#[cfg_attr(test, derive(Debug))]",
+            "let a = b.expect(\"c\");",
+        ] {
+            assert_eq!(found("# Register\n", source).len(), 0, "{source}");
         }
         let source = "// DEV-001\nunsafe { f() }\n";
         assert_eq!(found(RETIRED, source).len(), 1);

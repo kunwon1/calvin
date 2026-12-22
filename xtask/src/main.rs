@@ -265,6 +265,24 @@ fn number(text: &str) -> Result<u32, TaskError> {
 mod tests {
     use super::*;
 
+    /// A job that hangs would otherwise run for six hours.
+    #[test]
+    fn every_job_has_a_time_limit() {
+        for name in ["ci", "cloud-reap", "release", "scheduled"] {
+            let workflow = shell::read(&format!(".github/workflows/{name}.yml")).unwrap();
+            let count = |start: &str| {
+                let lines = workflow.lines();
+                lines.filter(|line| line.starts_with(start)).count()
+            };
+            assert!(count("    runs-on: ") > 0, "{name}");
+            assert_eq!(
+                count("    runs-on: "),
+                count("    timeout-minutes: "),
+                "{name}"
+            );
+        }
+    }
+
     #[test]
     fn unknown_tasks_show_the_usage() {
         let error = run(&["dance"]).unwrap_err();

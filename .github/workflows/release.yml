@@ -18,8 +18,27 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  checked:
+    name: CI has passed on this commit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Look for a successful run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commit=$(git rev-parse HEAD)
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$commit&status=success" --jq .total_count)
+          echo "successful CI runs of $commit: $passed"
+          [ "$passed" -gt 0 ]
+
   build:
     name: Build for ${{ matrix.name }}
+    needs: checked
     strategy:
       fail-fast: true
       matrix:
@@ -27,6 +46,7 @@ jobs:
           - { name: windows-x86-64, os: windows-2025, program: calvin.exe, pack: zip }
           - { name: linux-x86-64, os: ubuntu-24.04, program: calvin, pack: tar.gz }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check the tag names the version being built
@@ -48,7 +68,7 @@ jobs:
           declared=$(echo "$message" | sed -n 's/^Bench: //p')
           measured=$(target/release/${{ matrix.program }} bench | tail -1 | cut -d' ' -f1)
           echo "bench $measured, declared ${declared:-none}"
-          [ -z "$declared" ] || [ "$declared" = "$measured" ]
+          [ -n "$declared" ] && [ "$declared" = "$measured" ]
       - name: Pack
         shell: bash
         run: |
@@ -69,6 +89,7 @@ jobs:
     name: Draft the release
     needs: build
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:

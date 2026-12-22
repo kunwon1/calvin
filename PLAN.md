@@ -90,10 +90,10 @@ Nothing here should make Calvin much stronger. All of it has to be right before 
 - **A7. Profile, then fix the hot path** ([issue 7](https://github.com/kunwon1/calvin/issues/7)). A sampling profiler is required; change nothing on suspicion. One commit for each fix, the `Bench:` number unchanged where the search's choices are unchanged, speed before and after in `PERFORMANCE.md`. *Done when* the issue's conditions are met. May run alongside A4 to A6.
 - **A8. Small repairs to the checks.**
   - The weekly fuzz run takes a new seed each time and prints it ([issue 3](https://github.com/kunwon1/calvin/issues/3)). **Done 2026-12-21.**
-  - The Miri job fails if it ran no tests, so that a renamed test cannot empty it.
-  - The release workflow fails if the tagged commit has no `Bench:` line to check, and runs only after CI has passed on that commit.
-  - Every CI job has a time limit.
-  - The deviation check sees `#[cfg_attr(.., allow(..))]`.
+  - The Miri job fails if it ran no tests, so that a renamed test cannot empty it. **Done 2026-12-22.**
+  - The release workflow fails if the tagged commit has no `Bench:` line to check, and runs only after CI has passed on that commit. **Done 2026-12-22.**
+  - Every CI job has a time limit. **Done 2026-12-22.**
+  - The deviation check sees `#[cfg_attr(.., allow(..))]`. **Done 2026-12-22.**
   - Measure what overflow checks cost in the released build (old open item 5) by a timed match, and record it in `PERFORMANCE.md`. They stay on unless David decides otherwise.
   - *Done when* each has a test or a run that shows it.
 - **A9. Tooling on standard crates** ([issue 5](https://github.com/kunwon1/calvin/issues/5)). Not in the way of the chess work; do it between matches. *Done when* the issue's list is empty.

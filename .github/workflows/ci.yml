@@ -24,6 +24,7 @@ jobs:
   checks:
     name: All checks
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,6 +58,7 @@ jobs:
       matrix:
         os: [windows-2025, macos-15]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: cargo xtask test
@@ -64,6 +66,7 @@ jobs:
   oldest-rust:
     name: Oldest supported Rust
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup toolchain install 1.100.0 --profile minimal
@@ -80,6 +83,7 @@ jobs:
           - { cpu: x86-64-v4, os: ubuntu-24.04 }
           - { cpu: generic, os: ubuntu-24.04-arm }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: cargo build --release --locked --package calvin
@@ -89,23 +93,32 @@ jobs:
   miri:
     name: Miri
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup toolchain install nightly-2026-12-01 --profile minimal --component miri,rust-src
       # Miri is far slower than a normal run, so the long random tests are left out.
-      - run: >-
-          cargo +nightly-2026-12-01 miri test --locked
-          --package calvin-core --package kira-net --lib --
-          --skip random --skip lookups_match --skip lines_between --skip computed_now
-          --skip changes_describe --skip following_moves
+      - shell: bash
+        run: |
+          cargo +nightly-2026-12-01 miri test --locked \
+            --package calvin-core --package kira-net --lib -- \
+            --skip random --skip lookups_match --skip lines_between --skip computed_now \
+            --skip changes_describe --skip following_moves | tee "$RUNNER_TEMP/miri"
+          # Tests that were renamed or moved must not leave this empty.
+          [ "$(grep -cE '^test result: ok\. [1-9]' "$RUNNER_TEMP/miri")" = 2 ]
       # The table and the stop signal are what threads share.
-      - run: >-
-          cargo +nightly-2026-12-01 miri test --locked --package calvin-search --lib --
-          stop:: score:: half_written
+      - shell: bash
+        run: |
+          cargo +nightly-2026-12-01 miri test --locked --package calvin-search --lib -- \
+            stop:: score:: half_written | tee "$RUNNER_TEMP/miri"
+          for name in stop:: score:: half_written; do
+            grep -qE "^test .*$name.* ok$" "$RUNNER_TEMP/miri" || { echo "no test $name ran"; exit 1; }
+          done
 
   self-play:
     name: Games against the previous build
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
