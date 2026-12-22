@@ -8,6 +8,7 @@
 //! stopping in the middle of one would evaluate a position nobody would leave
 //! alone.
 
+use std::cmp::Reverse;
 use std::mem;
 use std::time::{Duration, Instant};
 
@@ -199,6 +200,10 @@ struct Worker<'a, E: Evaluator> {
     /// For each side and each pair of squares, how often a quiet move between
     /// them ended a search, weighted by depth.
     history: Vec<i32>,
+    /// For each ply, a list to put its moves in order in.
+    orders: Vec<Vec<Move>>,
+    /// Room to sort quiet moves in: rank, place among the moves, move.
+    quiet: Vec<(Reverse<i32>, u16, Move)>,
 }
 
 impl<'a, E: Evaluator> Worker<'a, E> {
@@ -215,6 +220,8 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             lines: vec![Vec::new(); usize::from(MAX_PLY) + 1],
             killers: vec![[0; 2]; usize::from(MAX_PLY) + 1],
             history: vec![0; 2 * 4096],
+            orders: vec![Vec::new(); usize::from(MAX_PLY) + 1],
+            quiet: Vec::new(),
         }
     }
 
@@ -433,6 +440,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
                 self.extend_line(mv, ply);
             }
         }
+        self.orders[usize::from(ply)] = ordered;
         let entry = Entry {
             best: best_move,
             score: best.relative_to(ply),
@@ -584,34 +592,39 @@ impl<'a, E: Evaluator> Worker<'a, E> {
     ///
     /// No opinion on what the pieces are worth goes into it: only what the
     /// search itself found.
-    fn ordered(&self, moves: &MoveList, remembered: u16, ply: u8) -> Vec<Move> {
-        let killers = self.killers[usize::from(ply)];
-        let mut quiet: Vec<(i32, Move)> = moves
-            .iter()
-            .copied()
-            .filter(|mv| brief(*mv) != remembered && !is_forcing(*mv))
-            .map(|mv| {
-                let rank = if brief(mv) == killers[0] {
-                    i32::MAX
-                } else if brief(mv) == killers[1] {
-                    i32::MAX - 1
-                } else {
-                    self.history[self.history_index(mv)]
-                };
-                (rank, mv)
-            })
-            .collect();
-        // Stable, so ties keep the order the moves were made in.
-        quiet.sort_by_key(|&(rank, _)| std::cmp::Reverse(rank));
-        let first = moves.iter().copied().filter(|mv| brief(*mv) == remembered);
-        let forcing = moves
-            .iter()
-            .copied()
-            .filter(|mv| brief(*mv) != remembered && is_forcing(*mv));
-        first
-            .chain(forcing)
-            .chain(quiet.into_iter().map(|(_, mv)| mv))
-            .collect()
+    ///
+    /// The list is one used before, so that no memory has to be found for it.
+    /// Give it back to `orders` when done.
+    fn ordered(&mut self, moves: &MoveList, remembered: u16, ply: u8) -> Vec<Move> {
+        let ply = usize::from(ply);
+        let mut order = mem::take(&mut self.orders[ply]);
+        let mut quiet = mem::take(&mut self.quiet);
+        order.clear();
+        quiet.clear();
+        order.extend(moves.iter().filter(|mv| brief(**mv) == remembered));
+        for (place, &mv) in (0..).zip(moves.iter()) {
+            let brief = brief(mv);
+            if brief == remembered {
+                continue;
+            }
+            if is_forcing(mv) {
+                order.push(mv);
+                continue;
+            }
+            let rank = if brief == self.killers[ply][0] {
+                i32::MAX
+            } else if brief == self.killers[ply][1] {
+                i32::MAX - 1
+            } else {
+                self.history[self.history_index(mv)]
+            };
+            // The place breaks ties: they keep the order they were made in.
+            quiet.push((Reverse(rank), place, mv));
+        }
+        quiet.sort_unstable_by_key(|&(rank, place, _)| (rank, place));
+        order.extend(quiet.iter().map(|&(_, _, mv)| mv));
+        self.quiet = quiet;
+        order
     }
 
     /// Checkmate or stalemate.
