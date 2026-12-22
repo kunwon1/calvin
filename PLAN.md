@@ -201,7 +201,7 @@ Not scheduled. Each keeps its notes in `docs/background.md`.
 4. **Syzygy** (F6).
 5. **How far trust's precedence reaches** (`docs/standards.md`, section 9): the working reading is tools and test data around the engine only.
 6. **The yardstick for the Stockfish goal** is proposed, not agreed (`docs/background.md`). It does not matter for a long time.
-7. **Branch protection on `main`,** which `docs/standards.md` section 7.4 asks for, cannot be seen from the repository. Is it on?
+7. **Branch protection on `main`:** answered. David turned it on on 2026-12-21: every CI job must pass first, for administrators too, with no force pushes. `CONTRIBUTING.md` says how to push.
 
 ## 7. Where the old plan went
 

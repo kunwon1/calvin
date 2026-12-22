@@ -24,6 +24,17 @@ Every check is a `cargo xtask` task. The hooks and CI run the same tasks, so a c
 
 `cargo xtask cloud up`, `run`, `fetch`, `status`, `reap` and `down` rent, use and look after servers in the project's OVH account (to be cut back to renting and deleting once OpenBench runs the matches: [issue 6](https://github.com/kunwon1/calvin/issues/6)); no server may exist longer than 12 hours, and `up` asks before spending anything. They need OVH's `ovhcloud` program, logged in, on the `PATH` or named by the `OVHCLOUD` variable.
 
+## Pushing
+
+`main` is protected: it takes only commits that have passed every CI job. Push to a branch first, and when its checks are green, move `main` to the same commit:
+
+```
+git push origin HEAD:refs/heads/my-change
+git push origin HEAD:main
+```
+
+The list of required jobs is kept in the repository's settings on GitHub. When a job in `.github/workflows/ci.yml` is renamed, added or removed, change it there too, or `main` waits for a check that never comes.
+
 ## Rules
 
 - **Tests come with the change**, in the same commit. A bug gets a test that fails before it gets a fix.
