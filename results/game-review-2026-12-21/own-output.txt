@@ -1,0 +1,63 @@
+== A. Games from +3 or better that Calvin did not win
+46 games
+material at the peak (Calvin v opponent), most common:
+    3  QRRBN+4p v QRRBN+6p
+    2  QR+5p v QR+6p
+    1  QRRBB+6p v QRRBN+7p
+    1  B+2p v B+0p
+    1  RRB+4p v RRN+4p
+    1  QRRBBN+5p v QRRBNN+7p
+    1  QRRN+5p v QRRB+6p
+    1  QRRBNN+7p v QRRBBN+7p
+    1  RN+4p v RB+4p
+    1  QRRBBN+6p v QRRBNN+7p
+kind of position at the peak: {'queen and others': 32, 'rook and minor pieces': 5, 'minor-piece ending': 3, 'middlegame-like': 3, 'queen ending': 3}
+Calvin's own score at the peak (centipawns, its units): median 174.5 ; Stockfish's: median 448.0
+moves after the peak that each gave back 1.5 pawns or more: mean 3.0 ; games where a single such move did it: 14
+moves played from the peak to the end: median 70.0
+
+== A2. Drawn games from +3: Calvin's own score over its last 20 moves
+  new-vs-blunder-5.0.0   b  Calvin mean    +74  Stockfish mean    +75  final material QRB+3p v QR+3p
+  lichess-Cc5eV7oC       b  Calvin mean   +617  Stockfish mean   +780  final material Q+1p v +0p
+  new-vs-blunder-5.0.0   b  Calvin mean    +26  Stockfish mean     +0  final material R+1p v R+1p
+  new-vs-blunder-5.0.0   w  Calvin mean     +0  Stockfish mean     +0  final material +0p v +1p
+  new-vs-blunder-5.0.0   w  Calvin mean     -0  Stockfish mean     +0  final material +0p v R+0p
+  new-vs-blunder-7.1.0   w  Calvin mean    +50  Stockfish mean     +3  final material +1p v +0p
+  new-vs-blunder-5.0.0   w  Calvin mean    +12  Stockfish mean     +0  final material Q+0p v Q+0p
+  new-vs-blunder-5.0.0   w  Calvin mean   +181  Stockfish mean     +0  final material Q+1p v RB+1p
+  new-vs-blunder-5.0.0   b  Calvin mean    +95  Stockfish mean     +0  final material R+0p v B+1p
+  new-vs-blunder-5.0.0   w  Calvin mean   +162  Stockfish mean    +81  final material RB+2p v BN+3p
+  new-vs-blunder-7.1.0   b  Calvin mean   +129  Stockfish mean     +2  final material Q+1p v Q+2p
+  new-vs-blunder-7.1.0   w  Calvin mean     +0  Stockfish mean     +0  final material Q+1p v Q+1p
+  new-vs-blunder-8.0.0   w  Calvin mean    +19  Stockfish mean    +69  final material Q+4p v QB+4p
+  new-vs-blunder-7.1.0   b  Calvin mean     +0  Stockfish mean     +0  final material R+0p v R+0p
+  new-vs-blunder-7.1.0   b  Calvin mean   +193  Stockfish mean     +0  final material Q+0p v R+1p
+  new-vs-blunder-7.1.0   w  Calvin mean    +43  Stockfish mean     +0  final material Q+0p v RR+0p
+  new-vs-blunder-7.1.0   w  Calvin mean    +66  Stockfish mean     +0  final material B+1p v B+0p
+  new-vs-blunder-8.0.0   b  Calvin mean    +49  Stockfish mean     +0  final material Q+3p v Q+5p
+  new-vs-blunder-8.0.0   b  Calvin mean     +0  Stockfish mean     +1  final material B+2p v B+2p
+  new-vs-blunder-8.0.0   w  Calvin mean    +38  Stockfish mean    +71  final material QR+5p v QR+5p
+  new-vs-lynx-0.16.0     b  Calvin mean    +76  Stockfish mean     -6  final material Q+0p v RBN+0p
+  new-vs-lynx-0.16.0     w  Calvin mean  -7500  Stockfish mean  -1954  final material +0p v R+0p
+  new-vs-lynx-0.16.0     w  Calvin mean   -229  Stockfish mean   -252  final material QB+1p v QRB+2p
+  new-vs-lynx-0.19.0     w  Calvin mean     +3  Stockfish mean     -0  final material R+0p v R+0p
+  new-vs-lynx-0.19.0     b  Calvin mean    +67  Stockfish mean     +0  final material B+0p v +1p
+  new-vs-lynx-0.19.0     b  Calvin mean    +10  Stockfish mean     +0  final material +3p v +3p
+  new-vs-lynx-0.19.0     w  Calvin mean     +3  Stockfish mean     -1  final material R+0p v R+0p
+  new-vs-lynx-0.19.0     b  Calvin mean   +349  Stockfish mean   +184  final material Q+0p v N+0p
+  new-vs-lynx-0.19.0     b  Calvin mean   +207  Stockfish mean     +0  final material B+3p v B+1p
+  new-vs-lynx-1.3.0      w  Calvin mean    +86  Stockfish mean     +0  final material Q+1p v Q+2p
+  new-vs-lynx-1.3.0      w  Calvin mean    +47  Stockfish mean     +2  final material +1p v N+0p
+  new-vs-lynx-1.3.0      b  Calvin mean     +0  Stockfish mean     +0  final material R+0p v R+0p
+  new-vs-lynx-1.3.0      w  Calvin mean   -293  Stockfish mean     -7  final material +0p v B+1p
+
+== B. Endings Stockfish scores +3 or better for Calvin: Calvin's own score (its units)
+  queen and others         4380 moves  Calvin median   +393  share where Calvin says under +1.5:  7.7%
+  rook and minor pieces    1785 moves  Calvin median   +606  share where Calvin says under +1.5:  0.8%
+  rook ending               855 moves  Calvin median   +603  share where Calvin says under +1.5:  0.7%
+  minor-piece ending        740 moves  Calvin median   +614  share where Calvin says under +1.5:  0.9%
+  pawn ending               148 moves  Calvin median   +890  share where Calvin says under +1.5:  1.4%
+  queen ending               50 moves  Calvin median  +1013  share where Calvin says under +1.5:  0.0%
+
+  the same for middlegame-like positions:
+  middlegame-like          1103 moves  Calvin median   +391  share under +1.5:  3.7%

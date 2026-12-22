@@ -1,0 +1,26 @@
+== calvin-new vs blunder-5.0.0, tc=120+1
+Elo: 315.35 +/- 75.46, nElo: 487.60 +/- 68.10
+Games: 100, Wins: 77, Losses: 5, Draws: 18, Points: 86.0 (86.00 %)
+Ptnml(0-2): [0, 1, 4, 17, 28], WL/DD Ratio: inf
+lost on time: 0
+crashes or illegal moves: 0
+== calvin-new vs blunder-7.1.0, tc=120+1
+Elo: 99.95 +/- 57.05, nElo: 127.39 +/- 68.10
+Games: 100, Wins: 49, Losses: 21, Draws: 30, Points: 64.0 (64.00 %)
+Ptnml(0-2): [2, 6, 15, 16, 11], WL/DD Ratio: 2.75
+lost on time: 0
+crashes or illegal moves: 0
+== calvin-new vs blunder-8.0.0: skipped, it failed its uci check
+== calvin-old vs blunder-5.0.0, tc=120+1
+Elo: 85.04 +/- 51.79, nElo: 117.36 +/- 68.10
+Games: 100, Wins: 55, Losses: 31, Draws: 14, Points: 62.0 (62.00 %)
+Ptnml(0-2): [1, 4, 27, 6, 12], WL/DD Ratio: 12.50
+lost on time: 0
+crashes or illegal moves: 0
+== calvin-old vs blunder-7.1.0, tc=120+1
+Elo: -214.85 +/- 82.49, nElo: -234.33 +/- 68.10
+Games: 100, Wins: 15, Losses: 70, Draws: 15, Points: 22.5 (22.50 %)
+Ptnml(0-2): [25, 13, 7, 2, 3], WL/DD Ratio: inf
+lost on time: 0
+crashes or illegal moves: 0
+== calvin-old vs blunder-8.0.0: skipped, it failed its uci check

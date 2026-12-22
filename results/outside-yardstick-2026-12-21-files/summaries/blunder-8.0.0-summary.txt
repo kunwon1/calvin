@@ -1,0 +1,12 @@
+== calvin-new vs blunder-8.0.0, tc=120+1
+Elo: -88.74 +/- 60.85, nElo: -104.95 +/- 68.10
+Games: 100, Wins: 26, Losses: 51, Draws: 23, Points: 37.5 (37.50 %)
+Ptnml(0-2): [13, 11, 17, 6, 3], WL/DD Ratio: 4.67
+lost on time: 0
+crashes or illegal moves: 0
+== calvin-old vs blunder-8.0.0, tc=120+1
+Elo: -401.92 +/- 93.30, nElo: -680.65 +/- 68.10
+Games: 100, Wins: 3, Losses: 85, Draws: 12, Points: 9.0 (9.00 %)
+Ptnml(0-2): [35, 12, 3, 0, 0], WL/DD Ratio: inf
+lost on time: 0
+crashes or illegal moves: 0

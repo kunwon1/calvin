@@ -1,0 +1,8 @@
+269 unseen blunders from match games
+small (2,000,000 nodes): plays the blunder again 149; plays another move 120, of which Stockfish rates 69 at least 1.5 pawns better
+   depth reached: median 10
+large (16,000,000 nodes): plays the blunder again 146; plays another move 123, of which Stockfish rates 90 at least 1.5 pawns better
+   depth reached: median 12
+   opening       14 blunders; fixed by eight times the search: 3 (21%)
+   middlegame   171 blunders; fixed by eight times the search: 60 (35%)
+   endgame       84 blunders; fixed by eight times the search: 27 (32%)

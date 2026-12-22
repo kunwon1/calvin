@@ -1,0 +1,40 @@
+== calvin-new vs lynx-0.19.0, tc=120+1
+Elo: 123.02 +/- 63.93, nElo: 144.45 +/- 68.10
+Games: 100, Wins: 55, Losses: 21, Draws: 24, Points: 67.0 (67.00 %)
+Ptnml(0-2): [2, 6, 14, 12, 16], WL/DD Ratio: 3.67
+lost on time: 0
+crashes or illegal moves: 0
+== calvin-new vs lynx-1.3.0, tc=120+1
+Elo: -99.95 +/- 51.83, nElo: -139.95 +/- 68.10
+Games: 100, Wins: 25, Losses: 53, Draws: 22, Points: 36.0 (36.00 %)
+Ptnml(0-2): [9, 17, 19, 3, 2], WL/DD Ratio: 18.00
+lost on time: 0
+crashes or illegal moves: 0
+== calvin-new vs minimalchess-0.4.1: skipped, it failed its uci check
+== calvin-new vs minimalchess-0.5: skipped, it failed its uci check
+== calvin-old vs lynx-0.13.0, tc=120+1
+Elo: 412.80 +/- 104.85, nElo: 657.77 +/- 68.10
+Games: 100, Wins: 87, Losses: 4, Draws: 9, Points: 91.5 (91.50 %)
+Ptnml(0-2): [0, 0, 4, 9, 37], WL/DD Ratio: inf
+lost on time: 0
+crashes or illegal moves: 11
+== calvin-old vs lynx-0.16.0, tc=120+1
+Elo: 168.40 +/- 71.21, nElo: 191.72 +/- 68.10
+Games: 100, Wins: 63, Losses: 18, Draws: 19, Points: 72.5 (72.50 %)
+Ptnml(0-2): [2, 5, 9, 14, 20], WL/DD Ratio: inf
+lost on time: 0
+crashes or illegal moves: 0
+== calvin-old vs lynx-0.19.0, tc=120+1
+Elo: -205.04 +/- 73.35, nElo: -244.29 +/- 68.10
+Games: 100, Wins: 12, Losses: 65, Draws: 23, Points: 23.5 (23.50 %)
+Ptnml(0-2): [23, 13, 9, 4, 1], WL/DD Ratio: 2.00
+lost on time: 0
+crashes or illegal moves: 0
+== calvin-old vs lynx-1.3.0, tc=120+1
+Elo: -330.23 +/- 103.24, nElo: -404.10 +/- 68.10
+Games: 100, Wins: 9, Losses: 83, Draws: 8, Points: 13.0 (13.00 %)
+Ptnml(0-2): [36, 4, 8, 2, 0], WL/DD Ratio: 7.00
+lost on time: 0
+crashes or illegal moves: 0
+== calvin-old vs minimalchess-0.4.1: skipped, it failed its uci check
+== calvin-old vs minimalchess-0.5: skipped, it failed its uci check

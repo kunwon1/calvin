@@ -1,0 +1,38 @@
+Search and network, separately, against other engines, 2026-12-21.
+
+The outside-engine test (outside-yardstick-2026-12-21.txt) measured Calvin 0.3.0 and
+0.2.0, which share the network kira-15 and differ in their search. This check measures
+the network: 0.3.0's search with the older network kira-9, loaded through the option
+EvalFile, against the four strongest opponents of that test. A fourth cell, 0.2.0's
+search with kira-9, was played against weaker opponents suited to its expected strength,
+and completes a 2 x 2 grid.
+
+Same conditions as the outside-engine test: 100 games per pairing at 2 min + 1 s (the
+CCRL Blitz time control), fastchess v1.8.3-alpha on a rented OVH C3-64, 30 games at
+once, Hash 16, openings 8moves_v3.pgn in random order (seed 47), colours swapped.
+Ratings are the CCRL Blitz complete list computed on 2026-12-20. Jobs, summaries and
+games: outside-yardstick-2026-12-21-files/.
+
+0.3.0's search with kira-9, wins-draws-losses (kira-15's scores from the earlier test):
+
+opponent         CCRL    kira-9                kira-15
+Lynx 0.19.0      2343    23.0%  14-18-68       67.0%
+Blunder 7.1.0    2387    18.0%   9-18-73       64.0%
+Lynx 1.3.0       2652     6.5%   2-9-89        36.0%
+Blunder 8.0.0    2653     8.5%   3-11-86       37.5%
+
+No game was lost on time. About 1 hour 33 minutes of server time, about $1.35.
+
+Rating on the CCRL Blitz scale that best explains the scores (+/- 95%, from these games
+only, not counting the list's own uncertainty of about 20):
+
+                      0.2.0's search     0.3.0's search
+kira-15               2152 +/- 36        2499 +/- 35
+kira-9                (running)          2151 +/- 51
+
+Reading, modestly: with 0.3.0's search, kira-15 is about 350 stronger than kira-9
+against other engines, more than the +259 +/- 41 measured between the two in self-play
+(kira-15-vs-kira-9-2026-12-21.txt). Gains measured in self-play held against other
+engines, for the network as for the search (search-steps-2026-12-21.txt). The search
+upgrade and the network upgrade were each worth about 350 on this scale. The fourth
+cell will show whether the two simply add up.

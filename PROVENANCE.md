@@ -56,3 +56,12 @@ Other engines Calvin has played against, in test matches only (decision 42). Not
 |---|---|---|---|---|
 | Lynx, by Eduardo Cáceres | 0.13.0, 0.16.0, 0.19.0, 1.3.0 | MIT | [GitHub releases](https://github.com/lynx-chess/Lynx/releases), Linux programs, checked by SHA-256 | `results/outside-yardstick-2026-12-21.txt` |
 | Blunder, by Christian Dean | 5.0.0, 7.1.0, 8.0.0 | MIT | [GitHub releases](https://github.com/deanmchris/blunder/releases), Linux programs, checked by SHA-256 | `results/outside-yardstick-2026-12-21.txt` |
+
+## Analysis
+
+Programs used to judge Calvin's games after they are played (decision 45). Their evaluations never become training data, never go into the engine, and are never used to tune anything directly.
+
+| Program | Version | Licence | From | Used for |
+|---|---|---|---|---|
+| Stockfish | 19 (`stockfish-windows-x86-64-universal` here, SHA-256 `3c8bf1f9ea66a09350a40df4f632288285ac206d99f33ab5842c408fc30b48a7`; `stockfish-linux-x86-64-universal` on servers, SHA-256 `9defc0d4e55d49c65a6d042f3e571a39fcea499ade6dbe741b53b8c65e03611f`) | GPL-3.0 | [GitHub releases](https://github.com/official-stockfish/Stockfish/releases/tag/sf_19) | Finding and classifying Calvin's mistakes: `results/game-review-2026-12-21/` |
+| python-chess | 2.0.0 | GPL-3.0 | PyPI | Running Stockfish and reading games in the review scripts |

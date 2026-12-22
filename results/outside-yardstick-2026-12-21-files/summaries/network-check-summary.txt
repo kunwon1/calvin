@@ -1,0 +1,24 @@
+== calvin-new vs lynx-0.19.0, tc=120+1
+Elo: -209.91 +/- 63.35, nElo: -290.61 +/- 68.10
+Games: 100, Wins: 14, Losses: 68, Draws: 18, Points: 23.0 (23.00 %)
+Ptnml(0-2): [21, 14, 13, 2, 0], WL/DD Ratio: 12.00
+lost on time: 0
+crashes or illegal moves: 0
+== calvin-new vs lynx-1.3.0, tc=120+1
+Elo: -463.16 +/- 115.75, nElo: -819.04 +/- 68.10
+Games: 100, Wins: 2, Losses: 89, Draws: 9, Points: 6.5 (6.50 %)
+Ptnml(0-2): [39, 9, 2, 0, 0], WL/DD Ratio: inf
+lost on time: 0
+crashes or illegal moves: 0
+== calvin-new vs blunder-7.1.0, tc=120+1
+Elo: -263.42 +/- 67.15, nElo: -392.59 +/- 68.10
+Games: 100, Wins: 9, Losses: 73, Draws: 18, Points: 18.0 (18.00 %)
+Ptnml(0-2): [25, 14, 11, 0, 0], WL/DD Ratio: 4.50
+lost on time: 0
+crashes or illegal moves: 0
+== calvin-new vs blunder-8.0.0, tc=120+1
+Elo: -412.80 +/- 104.85, nElo: -657.77 +/- 68.10
+Games: 100, Wins: 3, Losses: 86, Draws: 11, Points: 8.5 (8.50 %)
+Ptnml(0-2): [37, 9, 4, 0, 0], WL/DD Ratio: 3.00
+lost on time: 0
+crashes or illegal moves: 0

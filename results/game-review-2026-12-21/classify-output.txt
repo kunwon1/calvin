@@ -1,0 +1,19 @@
+== blunder types
+positional or long-term     445  (244 where Calvin thought its move was fine)
+walks into a combination     24  (20 where Calvin thought its move was fine)
+leaves material hanging      21  (9 where Calvin thought its move was fine)
+lets a pawn promote           5  (3 where Calvin thought its move was fine)
+allows mate                   3  (2 where Calvin thought its move was fine)
+
+== blunder types by phase
+opening {'positional or long-term': 36, 'leaves material hanging': 1}
+middlegame {'positional or long-term': 289, 'walks into a combination': 21, 'leaves material hanging': 17, 'lets a pawn promote': 2}
+endgame {'positional or long-term': 120, 'walks into a combination': 3, 'leaves material hanging': 3, 'allows mate': 3, 'lets a pawn promote': 3}
+
+opponent's punishing reply is a check: 35  a capture: 138
+
+== drawn games where Calvin was +3 or better: how they ended
+fifty-move rule                15
+threefold repetition           13
+insufficient material          4
+other (agreed or adjudicated)  1

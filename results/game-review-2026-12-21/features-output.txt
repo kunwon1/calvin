@@ -1,0 +1,14 @@
+opponent has a passed pawn on its 5th rank or further, after Calvin's move:
+  all moves (sample) 19.5%   positional blunders 19.6%
+Calvin has such a passed pawn:
+  all moves 17.8%   positional blunders 12.6%
+piece moved (all moves / positional blunders):
+  pawn     16.7%   21.8%
+  knight    9.4%   12.4%
+  bishop   13.7%   16.0%
+  rook     20.1%   18.9%
+  queen    19.7%   18.4%
+  king     20.3%   12.6%
+position before the blunder: Counter({'winning (>+2)': 209, 'worse': 99, 'level': 96, 'better (+0.5..+2)': 41})
+eval drop of positional blunders, pawns: median 2.57
+positional blunders by phase: Counter({'middlegame': 289, 'endgame': 120, 'opening': 36})
