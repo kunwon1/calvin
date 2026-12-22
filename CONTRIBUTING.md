@@ -30,6 +30,7 @@ Every check is a `cargo xtask` task. The hooks and CI run the same tasks, so a c
 - **Coverage does not go down.** After raising it, record the new level with `cargo xtask coverage --update`.
 - **No `unsafe`, no lint exceptions**, unless there is no alternative and it is registered. See [`DEVIATIONS.md`](DEVIATIONS.md).
 - **No code or data from other chess engines.** Name the source of any technique in [`PROVENANCE.md`](PROVENANCE.md).
+- **Other engines only as opponents or judges.** They may play Calvin in test matches, and Stockfish may judge Calvin's games after they are played (PLAN.md decisions 42 and 45). Their moves and evaluations never go into training data, into the engine, or into tuning.
 - **No hand-written chess knowledge** beyond the rules, not even piece values.
 
 ## Commit messages

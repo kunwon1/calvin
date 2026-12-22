@@ -2,6 +2,21 @@
 
 Speed measurements, including what the project's safety rules cost. Each entry names the machine, the build and the command, so it can be repeated.
 
+## 2026-12-21: the search of Calvin 0.3.0
+
+`calvin bench`, one thread, Calvin 0.3.0 (kira-15 built in):
+
+| Version | Positions looked at | Positions a second |
+|---|---|---|
+| 0.2.0 | 651,154 | about 1.7 million |
+| 0.3.0, with five search steps | 495,964 | about 1.32 million |
+
+- The new search looks at fewer positions to reach the same depth, but each one costs a little more. Ordering moves by what ended earlier searches, and checking whether a late move gives check, both add work per position.
+- At equal time, 0.3.0 still beat 0.2.0 by +313 ± 50 Elo (`results/search-steps-2026-12-21.txt`).
+- **Machine:** Intel i5-9500, Windows 10, one thread, two runs with the Lichess bot playing at the same time, so the speeds are on the slow side.
+- **On a rented OVH C3-64,** the same build counted 1.96 to 2.18 million positions a second, and 0.2.0 2.39 to 2.65 million, in single runs at the start of each outside-engine job.
+- **Build:** Rust 1.100.1, release profile, no CPU-specific options.
+
 ## 2026-12-20: Kira updated move by move, and the trainer
 
 `calvin bench`, one thread, with a hidden layer twice as large as before:

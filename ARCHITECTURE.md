@@ -89,8 +89,8 @@ Bad input never stops the engine. It is reported as an `info string` line and le
 - **Move counts** for six positions are compared with published ones.
 - **A second move generator** in `calvin-core/tests/reference.rs`, which shares no code or method with the real one, must agree with it at every step of random games.
 - **Random games** check that taking back a move restores the position exactly and that text forms survive a round trip.
-- **A search without shortcuts** in `calvin-search/tests/minimax.rs` tries every move, and alpha-beta must give exactly the same score.
-- **Forced checkmates** from our own random positions, confirmed by a separate solver, must be found in exactly the right number of moves with an evaluation that wants to lose.
+- **A search without shortcuts** in `calvin-search/tests/minimax.rs` tries every move, extending in check as the real search does, and the real search must give exactly the same score.
+- **Forced checkmates** from our own random positions, confirmed by a separate solver, must be found with an evaluation that wants to lose: in exactly the right number of moves with late move reductions switched off, and within two moves more with them on.
 - **Updated views** must equal views worked out from nothing after every move of random games.
 - **Gradients** must match the measured change in the error.
 - **A miniature round of learning** goes from games to a network that plays.

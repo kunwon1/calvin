@@ -8,14 +8,15 @@ We do not call this a clean-room implementation. The AI model was trained on pub
 
 ## Where it stands
 
-Calvin knows the rules, looks ahead and manages its clock. Its evaluation is a small network that has been through twenty rounds of learning from its own games, starting from random numbers. Its search has the first of the standard techniques that strong engines use to look deeper in the same time, each kept only after a match showed it helped. **It is still early.** It does not always finish won endgames, and it has not been measured on any rating list.
+Calvin knows the rules, looks ahead and manages its clock. Its evaluation is a small network that has been through twenty rounds of learning from its own games, starting from random numbers. Its search has the first of the standard techniques that strong engines use to look deeper in the same time, each kept only after a match showed it helped. **It is still early.** It is not on any rating list yet.
 
-What has been measured, against Calvin's own earlier versions only:
+What has been measured:
 
-- The search in version 0.3.0 beat 0.2.0 by 313 ± 50 Elo over 208 games at 30 seconds plus 0.3 a move.
-- The network built into 0.2.0 beat the one in 0.1.0 by 197 ± 17 Elo over 2,000 games at 10,000 positions a move.
+- **Against other engines:** 700 games of version 0.3.0 against four versions of Lynx and three of Blunder, at 2 minutes plus 1 second, put it at about **2500 ± 35** on the scale of the CCRL Blitz list, and 0.2.0 at about 2150 ± 36. This is our own estimate, from games on rented servers, not a CCRL rating.
+- **Against its own earlier versions:** the search in 0.3.0 beat 0.2.0 by 313 ± 50 Elo over 208 games at 30 seconds plus 0.3 a move. The network built into 0.2.0 beat the one in 0.1.0 by 197 ± 17 Elo over 2,000 games at 10,000 positions a move. Both gains held up against the other engines.
+- **Its weaknesses**, from a review of those games with Stockfish: it gives back advantages in the middlegame, where most of its mistakes are. It also undervalues the opponent's passed pawns.
 
-Gains measured that way overstate what other opponents would see. Every match is in [`results/`](results).
+Every match and review is in [`results/`](results).
 
 [`PLAN.md`](PLAN.md) has the goals, the design and the order of work.
 
@@ -25,7 +26,7 @@ Ready-built programs for Windows and Linux are on the [releases page](https://gi
 
 ## Play it on Lichess
 
-Calvin plays on Lichess as [calvinbot9000](https://lichess.org/@/calvinbot9000), a bot account that plays the latest release and announces its version when a game starts. Anyone can challenge it to blitz or rapid, rated or casual. Its rating there is the first outside measure of its strength; it is new, so the rating is still settling. Every finished game is published, by version, in [calvin-archives](https://github.com/kunwon1/calvin-archives).
+Calvin plays on Lichess as [calvinbot9000](https://lichess.org/@/calvinbot9000), a bot account that plays the latest release and announces its version when a game starts. Anyone can challenge it to bullet, blitz or rapid, rated or casual. Its rating there is one more outside measure of its strength; it is new, so the rating is still settling. Every finished game is published, by version, in [calvin-archives](https://github.com/kunwon1/calvin-archives).
 
 ## Running it
 
