@@ -30,43 +30,66 @@ pub enum MoveKind {
 }
 
 /// A move of one piece, meaningful only in the position it was generated for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Move {
-    from: Square,
-    to: Square,
-    kind: MoveKind,
-}
+///
+/// Packed into 16 bits: six for each square, then four for the kind. Lists of
+/// moves are made and copied at every position of a search, so their size
+/// counts.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Move(u16);
 
 impl Move {
     pub(crate) const fn new(from: Square, to: Square, kind: MoveKind) -> Self {
-        Self { from, to, kind }
+        let kind = match kind {
+            MoveKind::Quiet => 0,
+            MoveKind::DoublePush => 1,
+            MoveKind::Capture => 2,
+            MoveKind::EnPassant => 3,
+            MoveKind::Castle(CastlingSide::King) => 4,
+            MoveKind::Castle(CastlingSide::Queen) => 5,
+            MoveKind::Promotion(PromotionPiece::Knight) => 6,
+            MoveKind::Promotion(PromotionPiece::Bishop) => 7,
+            MoveKind::Promotion(PromotionPiece::Rook) => 8,
+            MoveKind::Promotion(PromotionPiece::Queen) => 9,
+        };
+        Self(from as u16 | (to as u16) << 6 | kind << 12)
     }
 
     /// The square the piece leaves.
     #[must_use]
     pub const fn from(self) -> Square {
-        self.from
+        Square::ALL[(self.0 & 63) as usize]
     }
 
     /// The square the piece arrives on.
     #[must_use]
     pub const fn to(self) -> Square {
-        self.to
+        Square::ALL[(self.0 >> 6 & 63) as usize]
     }
 
     /// What kind of move this is.
     #[must_use]
     pub const fn kind(self) -> MoveKind {
-        self.kind
+        match self.0 >> 12 {
+            0 => MoveKind::Quiet,
+            1 => MoveKind::DoublePush,
+            2 => MoveKind::Capture,
+            3 => MoveKind::EnPassant,
+            4 => MoveKind::Castle(CastlingSide::King),
+            5 => MoveKind::Castle(CastlingSide::Queen),
+            6 => MoveKind::Promotion(PromotionPiece::Knight),
+            7 => MoveKind::Promotion(PromotionPiece::Bishop),
+            8 => MoveKind::Promotion(PromotionPiece::Rook),
+            _ => MoveKind::Promotion(PromotionPiece::Queen),
+        }
     }
 
     /// The move as a chess program would write it.
     #[must_use]
     pub const fn text(self) -> MoveText {
         MoveText {
-            from: self.from,
-            to: self.to,
-            promotion: match self.kind {
+            from: self.from(),
+            to: self.to(),
+            promotion: match self.kind() {
                 MoveKind::Promotion(piece) => Some(piece),
                 _ => None,
             },
@@ -77,6 +100,12 @@ impl Move {
 impl fmt::Display for Move {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.text().fmt(f)
+    }
+}
+
+impl fmt::Debug for Move {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self} ({:?})", self.kind())
     }
 }
 
@@ -221,7 +250,29 @@ mod tests {
 
     #[test]
     fn moves_are_small() {
-        assert!(size_of::<Move>() <= 4);
+        assert_eq!(size_of::<Move>(), 2);
+    }
+
+    #[test]
+    fn nothing_is_lost_in_packing() {
+        let mut kinds = vec![
+            MoveKind::Quiet,
+            MoveKind::DoublePush,
+            MoveKind::Capture,
+            MoveKind::EnPassant,
+        ];
+        kinds.extend(CastlingSide::ALL.map(MoveKind::Castle));
+        kinds.extend(PromotionPiece::ALL.map(MoveKind::Promotion));
+        for from in Square::ALL {
+            for to in Square::ALL {
+                for &kind in &kinds {
+                    let mv = Move::new(from, to, kind);
+                    assert_eq!((mv.from(), mv.to(), mv.kind()), (from, to, kind));
+                }
+            }
+        }
+        let mv = Move::new(Square::E1, Square::G1, kinds[4]);
+        assert_eq!(format!("{mv:?}"), "e1g1 (Castle(King))");
     }
 
     #[test]
