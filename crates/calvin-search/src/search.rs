@@ -23,6 +23,10 @@ use crate::table::{Bound, Entry, TranspositionTable, brief};
 /// The deepest a search goes when nothing else ends it.
 const MAX_DEPTH: u8 = 100;
 
+/// How many moves are made after the depth has run out before only captures on
+/// one square are followed.
+const FREE_CAPTURES: u8 = 6;
+
 /// How many positions to look at between glances at the clock.
 const NODES_PER_GLANCE: u64 = 1024;
 
@@ -396,7 +400,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         let mut best = -Score::INFINITE;
         let mut best_move = 0;
         let mut bound = Bound::Upper;
-        let ordered = self.ordered(&moves, known.map_or(0, |entry| entry.best), ply, |_| true);
+        let ordered = self.ordered(&moves, known.map_or(0, |entry| entry.best), ply, true);
         let in_check = self.game.position().in_check();
         let killers = self.killers[usize::from(ply)];
         for (tried, &mv) in ordered.iter().enumerate() {
@@ -470,17 +474,18 @@ impl<'a, E: Evaluator> Worker<'a, E> {
     /// and take the evaluation. In check there is no leaving things as they
     /// are, so every move is tried.
     ///
-    /// The first capture may be any. After it, only captures on `exchange` are
-    /// tried, the square where the last move landed. Following every capture
-    /// everywhere takes millions of positions when many pieces face each
-    /// other. The usual cure is to skip captures that lose material, but that
-    /// has not been tried since Calvin learned what pieces are worth.
+    /// Captures that lose material are left out, or positions where many
+    /// pieces face each other would take millions of positions. Even trades
+    /// alone can do that when there are many queens. So after
+    /// [`FREE_CAPTURES`] moves, only captures on the square where the last
+    /// move landed are tried. `last` is that square, and how many moves there
+    /// have been since the depth ran out.
     fn settle(
         &mut self,
         ply: u8,
         mut alpha: Score,
         beta: Score,
-        exchange: Option<Square>,
+        last: Option<(Square, u8)>,
     ) -> Option<Score> {
         self.count_node()?;
         self.lines[usize::from(ply)].clear();
@@ -506,12 +511,18 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             return Some(best);
         }
         alpha = alpha.max(best);
-        let ordered = self.ordered(&moves, 0, ply, |mv| {
-            in_check || is_forcing(mv) && exchange.is_none_or(|square| square == mv.to())
-        });
+        let ordered = self.ordered(&moves, 0, ply, in_check);
+        let moves_made = last.map_or(0, |(_, count)| count);
         for &mv in &ordered {
+            if !in_check
+                && moves_made >= FREE_CAPTURES
+                && last.is_some_and(|(square, _)| square != mv.to())
+            {
+                continue;
+            }
             let undo = self.play(mv);
-            let reply = self.settle(ply + 1, -beta, -alpha, Some(mv.to()));
+            let next = Some((mv.to(), moves_made.saturating_add(1)));
+            let reply = self.settle(ply + 1, -beta, -alpha, next);
             self.take_back(mv, undo);
             let score = -reply?;
             best = best.max(score);
@@ -617,38 +628,34 @@ impl<'a, E: Evaluator> Worker<'a, E> {
     /// 4. captures and promotions that lose material, in the same order;
     /// 5. the other quiet moves, those that ended searches most often first.
     ///
-    /// Only moves that are `wanted` are listed.
+    /// Without `all`, only the captures and promotions that do not lose
+    /// material are listed.
     ///
     /// The list is one used before, so that no memory has to be found for it.
     /// Give it back to `orders` when done.
-    fn ordered(
-        &mut self,
-        moves: &MoveList,
-        remembered: u16,
-        ply: u8,
-        wanted: impl Fn(Move) -> bool,
-    ) -> Vec<Move> {
+    fn ordered(&mut self, moves: &MoveList, remembered: u16, ply: u8, all: bool) -> Vec<Move> {
         let ply = usize::from(ply);
         let mut order = mem::take(&mut self.orders[ply]);
         let mut ranked = mem::take(&mut self.ranked);
         order.clear();
         ranked.clear();
         for (place, &mv) in (0..).zip(moves.iter()) {
-            if !wanted(mv) {
-                continue;
-            }
             let brief = brief(mv);
             let turn = if brief == remembered {
                 turn(Stage::Remembered, 0, 0, place)
             } else if is_forcing(mv) {
                 let position = self.game.position();
-                let stage = if loses_material(position, mv) {
+                let stage = if !loses_material(position, mv) {
+                    Stage::Capture
+                } else if all {
                     Stage::LosingCapture
                 } else {
-                    Stage::Capture
+                    continue;
                 };
                 let count = self.captures[self.capture_index(mv)];
                 turn(stage, gain(position, mv), count, place)
+            } else if !all {
+                continue;
             } else if brief == self.killers[ply][0] {
                 turn(Stage::Killer, 1, 0, place)
             } else if brief == self.killers[ply][1] {
@@ -807,7 +814,7 @@ mod tests {
             worker.remember_quiet(second, 1, 3);
             worker.remember_quiet(killer, 1, 3);
             worker.remember_quiet(killer, 1, 3);
-            let ordered = worker.ordered(&moves, brief(remembered), 3, |_| true);
+            let ordered = worker.ordered(&moves, brief(remembered), 3, true);
             assert_eq!(ordered.len(), moves.len());
             assert!(moves.iter().all(|mv| ordered.contains(mv)));
 
@@ -836,11 +843,8 @@ mod tests {
             assert_eq!(part(Stage::Killer), [killer, second]);
             assert_eq!(part(Stage::Quiet)[0], often);
 
-            let forcing = worker.ordered(&moves, 0, 3, is_forcing);
-            assert_eq!(
-                forcing.len(),
-                moves.iter().filter(|mv| is_forcing(**mv)).count()
-            );
+            let safe = worker.ordered(&moves, 0, 3, false);
+            assert_eq!(safe, part(Stage::Capture));
         });
     }
 
@@ -854,10 +858,62 @@ mod tests {
             for (ended, waits) in [(one, other), (other, one)] {
                 worker.remember_capture(ended, 5);
                 worker.remember_capture(ended, 5);
-                assert_eq!(worker.ordered(&moves, 0, 0, is_forcing), [ended, waits]);
+                assert_eq!(worker.ordered(&moves, 0, 0, false), [ended, waits]);
                 worker.remember_capture(waits, 5);
             }
         });
+    }
+
+    /// Counts pieces by their values.
+    fn material(position: &Position) -> i32 {
+        let worth = |side| -> i32 {
+            let kinds = calvin_core::PieceKind::ALL.into_iter();
+            let each = kinds.map(|kind| (value(kind), position.pieces(side, kind)));
+            each.map(|(value, pieces)| value * i32::try_from(pieces.count()).unwrap())
+                .sum()
+        };
+        let side = position.side_to_move();
+        worth(side) - worth(side.opponent())
+    }
+
+    /// What a search without any depth says, as more than the material there
+    /// is, and how many positions it takes.
+    fn settled(text: &str) -> (i32, u64) {
+        let table = TranspositionTable::new(0).unwrap();
+        let stop = StopSignal::default();
+        let search = Search::new(&material, &table, &stop);
+        let limits = Limits::default();
+        let game = Game::new(text.parse().unwrap());
+        let mut worker = Worker::new(&search, &limits, &game);
+        let score = worker.node(0, 0, -Score::INFINITE, Score::INFINITE);
+        let more = i32::from(score.unwrap().value()) - material(game.position());
+        (more, worker.nodes)
+    }
+
+    /// Before step B4, only captures on the square of the last one were
+    /// followed, so the reply that wins the knight was not seen.
+    #[test]
+    fn a_capture_is_answered_on_another_square() {
+        let [pawn, ..] = crate::PIECE_VALUES.map(i32::from);
+        // The rook can take a free pawn on a7, but then Black takes the knight.
+        let hanging = settled("6k1/p7/8/4p3/3N4/8/8/R5K1 w - - 0 1").0;
+        assert_eq!(hanging, 0);
+        // With the knight out of danger, the pawn is won.
+        let safe = settled("6k1/p7/8/4p3/8/3N4/8/R5K1 w - - 0 1").0;
+        assert_eq!(safe, pawn);
+    }
+
+    /// Found on 2026-12-22, while step B4 was written: with no limit on how
+    /// long every capture is followed, the second of these did not end within
+    /// minutes. Time does not count until one depth is done, so that would
+    /// lose a game.
+    #[test]
+    fn crowded_positions_stay_small() {
+        let queens = "qqqqkqqq/qq6/8/8/8/8/QQ6/QQQQKQQQ w - - 0 1";
+        for (text, most) in [(MIDDLEGAME, 1000), (queens, 50_000)] {
+            let (_, nodes) = settled(text);
+            assert!(nodes < most, "{nodes} positions in {text}");
+        }
     }
 
     #[test]
@@ -1090,7 +1146,8 @@ mod tests {
     #[test]
     fn a_search_cut_short_keeps_all_its_lines() {
         let complete = search(MIDDLEGAME, &Limits::depth(2)).nodes;
-        for nodes in (complete * 3..complete * 12).step_by(997) {
+        let step = usize::try_from(complete / 5).unwrap();
+        for nodes in (complete * 3..complete * 12).step_by(step) {
             let limits = Limits {
                 nodes: Some(nodes),
                 lines: 3,

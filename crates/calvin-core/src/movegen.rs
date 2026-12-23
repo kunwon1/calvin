@@ -247,6 +247,14 @@ mod tests {
     }
 
     #[test]
+    fn a_pinned_pawn_cannot_capture_en_passant() {
+        // Both pawns stand beside e5, but the one on d5 shields its king.
+        let moves = moves("3r2k1/8/8/3PpP2/8/8/8/3K4 w - e6 0 1");
+        assert!(moves.contains(&"f5e6".to_string()));
+        assert!(!moves.contains(&"d5e6".to_string()));
+    }
+
+    #[test]
     fn double_check_allows_only_king_moves() {
         let moves = moves("4r1k1/8/8/8/8/3n4/8/R2QK3 w - - 0 1");
         assert_eq!(moves.len(), 2);

@@ -16,7 +16,7 @@ The code is written by an AI model. The sources named here are the published ori
 | Dead positions (insufficient material) | `position.rs` | FIDE Laws of Chess, article 5.2.2 |
 | Alpha-beta search | `calvin-search/src/search.rs` | Donald Knuth and Ronald Moore, "An Analysis of Alpha-Beta Pruning" (1975) |
 | Searching one move deeper each time (iterative deepening) | `search.rs` | David Slate and Lawrence Atkin, "Chess 4.5: The Northwestern University Chess Program" (1977) |
-| Playing out exchanges at the end of the depth (quiescence search) | `search.rs` | Claude Shannon, "Programming a Computer for Playing Chess" (1950). Following only recaptures is a known restriction, described on the Chess Programming Wiki, "Quiescence Search"; the exact rule is our own |
+| Playing out exchanges at the end of the depth (quiescence search) | `search.rs` | Claude Shannon, "Programming a Computer for Playing Chess" (1950). Leaving out captures that lose material, and following only recaptures from some depth on, are known restrictions, described on the Chess Programming Wiki, "Quiescence Search"; the limit of six moves is our own first guess |
 | Transposition table | `table.rs` | Richard Greenblatt, Donald Eastlake and Stephen Crocker, "The Greenblatt Chess Program" (1967) |
 | Remembering recurring positions separately | `game.rs` | Our own fix for a problem described by Murray Campbell, "The Graph-History Interaction: On Ignoring Position History" (1985). It covers the common case, not all of it |
 | Sharing the table without locks | `table.rs` | Robert Hyatt and Timothy Mann, "A Lock-less Transposition Table Implementation for Parallel Search Chess Engines" (2002) |

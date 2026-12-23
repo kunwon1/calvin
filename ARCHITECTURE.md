@@ -28,7 +28,7 @@ There are no third-party crates.
 
 - **`Search::run`** searches one move deep, then two, and so on until a limit is reached, so there is always an answer ready. Each round is an alpha-beta search.
 - **`Evaluator`** is the plug for an evaluation. It can keep notes on each position, so that after a move it only works out what changed. The search does not depend on Kira.
-- **At the end of the depth, exchanges are played out.** The first capture may be any; after it, only captures on the square where the last move landed. The usual way to keep this step small is to skip captures that lose material, which step B4 will try now that Calvin has learned piece values.
+- **At the end of the depth, captures are played out**, on every square, except those that lose material by `exchange`. In check every move is tried. After six moves only captures on the square where the last one landed are followed, because with many queens on the board even trades alone would never end.
 - **Moves are ordered** in five stages: the move remembered from an earlier search; captures and promotions that do not lose material by `exchange`, the most valuable prize first, then those that ended searches most often; the last two quiet moves that ended a search at the same ply (killer moves); the captures that lose material; the other quiet moves by how often they ended searches (history).
 - **Later moves are only asked whether they beat the first** (principal variation search), with a window one point wide, and searched again in full if one does.
 - **Shortcuts that change results.** Each was kept after a match at a fixed number of positions a move; they are being tested again on the clock ([issue 8](https://github.com/kunwon1/calvin/issues/8)):

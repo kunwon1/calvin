@@ -10,7 +10,9 @@
 //! the same tree.
 
 use calvin_core::{MoveKind, Position, Rng, Square};
-use calvin_search::{Game, Limits, MAX_PLY, Score, Search, StopSignal, TranspositionTable};
+use calvin_search::{
+    Game, Limits, MAX_PLY, Score, Search, StopSignal, TranspositionTable, exchange,
+};
 
 /// Opinions that mean nothing but never change.
 fn arbitrary(position: &Position) -> i32 {
@@ -20,8 +22,9 @@ fn arbitrary(position: &Position) -> i32 {
 
 /// The score of a position, found by trying everything.
 ///
-/// `last` is where the last move landed, once the depth has run out.
-fn minimax(position: &mut Position, depth: u8, ply: u8, last: Option<Square>) -> Score {
+/// `last` is where the last move landed, once the depth has run out, and how
+/// many moves there have been since.
+fn minimax(position: &mut Position, depth: u8, ply: u8, last: Option<(Square, u8)>) -> Score {
     let moves = position.legal_moves();
     if ply > 0 && position.has_insufficient_material() {
         return Score::DRAW;
@@ -53,10 +56,12 @@ fn minimax(position: &mut Position, depth: u8, ply: u8, last: Option<Square>) ->
             mv.kind(),
             MoveKind::Capture | MoveKind::EnPassant | MoveKind::Promotion(_)
         );
-        let in_exchange = last.is_none_or(|square| square == mv.to());
-        if everything || forcing && in_exchange {
+        // After six moves, only captures on the square of the last one.
+        let follows = last.is_none_or(|(square, count)| count < 6 || square == mv.to());
+        if everything || forcing && follows && exchange(position, mv) >= 0 {
             let undo = position.make(mv);
-            let last = (depth == 0).then_some(mv.to());
+            let count = last.map_or(0, |(_, count)| count);
+            let last = (depth == 0).then_some((mv.to(), count + 1));
             best = best.max(-minimax(position, depth.saturating_sub(1), ply + 1, last));
             position.unmake(mv, undo);
         }
