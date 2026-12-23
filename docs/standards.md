@@ -87,7 +87,7 @@ Enforced by the compiler or linter, not by convention:
 | `unwrap`, `expect`, `panic!`, panicking indexing on outside input | Clippy restriction lints in input-handling crates | `Result` with real error types, exhaustive `match` |
 | Blanket `#[allow(...)]` | Clippy `allow_attributes` lints | `#[expect(lint, reason = "...")]`, registered as a deviation |
 | Nightly-only features | Pinned stable toolchain | Stable Rust only |
-| Silent integer overflow | Overflow checks on in all profiles, including shipped builds, until a measurement justifies otherwise | Arithmetic with the intended behaviour stated |
+| Silent integer overflow | Overflow checks on in all profiles, including shipped builds (measured, decision 56) | Arithmetic with the intended behaviour stated |
 
 ### 6.3 Safe designs for the three hot spots
 

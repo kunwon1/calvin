@@ -54,7 +54,7 @@ Items 3 to 10 of section 14 of the old `PLAN.md`, as they stood on 2026-12-21. `
 
 3. **How far trust's precedence reaches** (section 9): the working reading is harness-side only; confirm with David if a case arises that touches the engine or training.
 4. **Coverage floors:** revisit once real code exists.
-5. **Overflow checks in shipped builds:** revisit with a measurement.
+5. **Overflow checks in shipped builds:** measured, and kept (decision 56).
 6. **Exact CUDA 12.9 patch release and driver version:** confirm at trainer design time.
 7. **Which vendor intrinsics need `unsafe`:** check official documentation if the vector-inference deviation is ever attempted.
 8. **Yardstick for the Stockfish goal** (2.1) is proposed, not agreed. It does not matter for a long time.

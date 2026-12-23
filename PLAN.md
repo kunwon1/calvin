@@ -94,11 +94,11 @@ Nothing here should make Calvin much stronger. All of it has to be right before 
   - The release workflow fails if the tagged commit has no `Bench:` line to check, and runs only after CI has passed on that commit. **Done 2026-12-22.**
   - Every CI job has a time limit. **Done 2026-12-22.**
   - The deviation check sees `#[cfg_attr(.., allow(..))]`. **Done 2026-12-22.**
-  - Measure what overflow checks cost in the released build (old open item 5) by a timed match, and record it in `PERFORMANCE.md`. They stay on unless David decides otherwise. **Measured 2026-12-23:** 1 to 3% in speed, and no gain of 10 Elo without them.
+  - Measure what overflow checks cost in the released build (old open item 5) by a timed match, and record it in `PERFORMANCE.md`. **Measured 2026-12-23:** 1 to 3% in speed, and no gain of 10 Elo without them. They stay on (decision 56).
   - *Done when* each has a test or a run that shows it.
 - **A9. Tooling on standard crates** ([issue 5](https://github.com/kunwon1/calvin/issues/5)). Not in the way of the chess work; do it between matches. *Done when* the issue's list is empty. **All but the cloud tooling done 2026-12-22** (`docs/journal.md`); `xtask/src/cloud/` waits for issue 6.
 
-*Step A is done when* A1 to A8 are, and the game review has been run again on the fixed engine against the same seven opponents, so that there is a clean base to measure B and C against. That review is the first use of the measures in `docs/operations.md`, item 22. Its job and its report are ready in `results/game-review-tool/`.
+*Step A is done when* A1 to A8 are. The game review that was to follow it is joined with that of B6 (decision 58). It is the first use of the measures in `docs/operations.md`, item 22. Its job and its report are ready in `results/game-review-tool/`.
 
 ### Step B. Captures and the exchange search
 
@@ -109,7 +109,7 @@ The audit's judgement, not yet a measurement: this is Calvin's largest weakness,
 - **B3. Order captures** (**done 2026-12-23**, +50 ± 24 Elo, `results/capture-matches-2026-12-23/`): most valuable victim first, then by how often such a capture ended a search (capture history, indexed by the piece that moves, the square, and the kind of piece taken); captures that lose material by B2 after the quiet killers.
 - **B4. Follow every capture at the leaves, not only recaptures on one square** (**done 2026-12-23**, +73 ± 29 Elo, same place), skipping those that lose material by B2. This replaces the rule in `ARCHITECTURE.md` and the finding in the journal for build step 2.
 - **B5. Use the table in the exchange search**, and stop generating every legal move there: generate captures (all moves when in check), and tell checkmate only when in check.
-- **B6. Measure what it did.** Run the game review again. *Expect* fewer blunders of the kinds "hanging material" and "combination", and fewer that Calvin did not see. If they have not fallen, say so in the journal: the audit's judgement was wrong, and the cause is to be looked for in the network (step D).
+- **B6. Measure what it did.** After B5 and C7, run the game review against the same seven opponents and compare it with that of 0.3.0 (decision 58). *Expect* fewer blunders of the kinds "hanging material" and "combination", and fewer that Calvin did not see. If they have not fallen, say so in the journal: the audit's judgement was wrong, and the cause is to be looked for in the network (step D).
 - **B7. Kira's piece values against the traditional ones.** After B4: two builds that differ only in `PIECE_VALUES`, one with Kira's, one with 1-3-3-5-9 on the same scale (a pawn as Kira has it). *Measuring only:* the traditional values live in a patch beside the result, never in the engine, and are not adopted even if they win; that would be a reason to tune Kira's on our own matches (step C6). A fixed number of games, not a gate: the two differ little (mainly bishop against knight, and two minor pieces against rook and pawn), so expect to need about 35,000 games for ±3 Elo, some 7 hours and $6 on a rented server. Ask David before renting.
 
 *Step B is done when* B1 to B5 are each kept or rejected by a match, and B6 and B7 are recorded.
@@ -124,7 +124,7 @@ The order follows the Chess Programming Wiki's "Search Progression". Each is imp
 - **C4. Late move reductions by formula**: growing with depth and with how late the move is (the logarithmic form), less for moves with a good history, more outside the main line.
 - **C5. History that also punishes**: when a quiet move ends a search, the quiet moves tried before it lose as much as it gains, with the bounded update the History Heuristic page describes.
 - **C6. Tuning by SPSA.** From here on, every number in the search is a named, tunable value, and a tuning run on our own games sets them. Use OpenBench's tuning (step F1) if it is up; otherwise a small tuner in tooling. Tune after C5 and again at the end of the step.
-- **C7. Aspiration windows, and principal variation search at the root.** A6 showed that each gains alone. Put both in, and test them together against neither.
+- **C7. Aspiration windows, and principal variation search at the root.** Taken first (decision 59). A6 showed that each gains alone. Put both in, and test them together against neither.
 - **C8. Late move pruning and futility pruning.**
 - **C9. Internal iterative reductions**: a position with no remembered move is searched a ply less deeply.
 - **C10. Whether the position is improving**, as an input to C2, C4 and C8.
@@ -200,9 +200,9 @@ Not scheduled. Each keeps its notes in `docs/background.md`.
 
 ## 6. Open questions for David
 
-1. **Where OpenBench runs** (issue 6): his computer, a small server that is always on, or someone's hosted instance.
+1. **Where OpenBench runs** (issue 6): answered, on a small rented server that is always on (decision 57). Its price is still to be approved.
 2. **The budget for step D:** generating 100 million positions and more is tens of dollars, not cents.
-3. **Overflow checks in released builds:** A8 measured 1 to 3% in speed and no gain of 10 Elo without them; David to decide. The proposal is to keep them.
+3. **Overflow checks in released builds:** answered, they stay (decision 56).
 4. **Syzygy** (F6).
 5. **How far trust's precedence reaches** (`docs/standards.md`, section 9): the working reading is tools and test data around the engine only.
 6. **The yardstick for the Stockfish goal** is proposed, not agreed (`docs/background.md`). It does not matter for a long time.
