@@ -169,6 +169,7 @@ Each item is a new network, trained on the data of step D and kept by a match at
 - **E5. Inputs that depend on where the king stands** (king buckets). Needs far more data; last.
 - **E6. Inference that keeps up.** The views are worked out only for positions that are evaluated; the vector check in CI covers the new shapes; if safe code falls behind by a measured, SPRT-proven margin, the deviation procedure of `docs/standards.md`, section 6.1, applies.
 - **E7. A training framework, if ours is the limit** (decision 48). When a training run on our own trainer takes longer than making its data, try `bullet` on the same data and compare the networks. Our trainer stays in the tree as the reference.
+- **E8. Look into a more sophisticated network, with more features** (David, 2026-12-22). First research what richer inputs others describe, such as which pieces attack or defend each other, and what each costs in speed and data. Then try the promising ones after E1 to E5, each kept only by a match.
 
 *Step E is done when* each item is kept or rejected by a match and the built-in network is the best of them.
 
