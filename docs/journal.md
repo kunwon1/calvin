@@ -160,3 +160,8 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - **It needs a limit.** Without one, a position with nine queens on each side did not end within minutes, because queens can trade evenly almost without end, and Calvin does not look at the clock before its first depth is done. After six moves the old rule takes over: only the square of the last move. With a limit of four, six or eight moves, real positions took the same time within the noise; depth 1 of that queen position took 0.04, 0.19 and 1.2 seconds. Six is a guess between them.
 
 **Both capture steps gain, 2026-12-23.** In timed matches at 8 s + 0.08 on a rented server, captures in order (B3) scored +50 ± 24 Elo over 503 games, and following every capture (B4) another +73 ± 29 over 412. Both stay. The two together took 13 minutes and about $0.22.
+
+**Each rule of the search on its own, 2026-12-23** (steps A6 and A8). Eight timed matches on a rented server in 2 hours 13 minutes, for about $1.95; none of the 11,512 games was lost on time.
+- **All five rules of the search earn their place:** killer moves and history +161, late move reductions +113, null move +110, the check extension +16, principal variation search +14.
+- **Both rules rejected on 2026-12-21 gain after all:** principal variation search at the root +12, aspiration windows +31. The aspiration windows were written anew, and the search has been repaired since. They go in with step C7, tested together, as each was only tested alone.
+- **Overflow checks stay for now:** without them Calvin did not gain 10 Elo (-7 ± 12).

@@ -2,6 +2,17 @@
 
 Speed measurements, including what the project's safety rules cost. Each entry names the machine, the build and the command, so it can be repeated.
 
+## 2026-12-23: what overflow checks cost
+
+Calvin at commit `cc03236`, built with overflow checks and without, on a rented OVH C3-64:
+
+| Measure | With | Without | Difference |
+|---|---|---|---|
+| `bench`, ten runs each, first server | 2.64 million positions a second | 2.71 million | +2.9% |
+| `bench`, ten runs each, second server | 3.45 million | 3.49 million | +1.1% |
+
+In a timed match at 8 s + 0.08, the build without them scored -7 ± 12 Elo over 1,551 games, and the test for a gain of 10 failed. So the checks cost little, and any gain from leaving them out is too small to see (`results/server-matches-2026-12-22/`).
+
 ## 2026-12-22: the first profile, and what it led to
 
 The search was profiled for the first time ([issue 7](https://github.com/kunwon1/calvin/issues/7)), and the largest costs removed one by one. Calvin looks at **76% more positions a second** and makes exactly the same choices: `bench` counts 4,187,446 positions throughout.

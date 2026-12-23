@@ -1,0 +1,16 @@
+decision: passed: better
+  Elo: 161.44 +/- 38.83, nElo: 210.69 +/- 43.77
+  LOS: 100.00 %, DrawRatio: 23.97 %, PairsRatio: 8.20
+  Games: 242, Wins: 140, Losses: 35, Draws: 67, Points: 173.5 (71.69 %)
+  Ptnml(0-2): [4, 6, 29, 45, 37], WL/DD Ratio: 2.62
+  LLR: 2.96 (100.5%) (-2.94, 2.94) [0.00, 10.00]
+  SPRT ([0.00, 10.00]) completed - H1 was accepted
+games: 179 decided; 39 drawn by 3-fold repetition (5 from a lead); 11 drawn by adjudication; 7 drawn by fifty moves rule (1 from a lead); 11 drawn by insufficient mating material
+lost on time: 0 by the new build, 0 by the old
+new: Calvin 0.3.0, bench 4187446 nodes 3447493 nps, git blob 57493a935f744ac72ecbfb5a09361b40feee0f2e
+old: Calvin 0.3.0, bench 5021825 nodes 3828150 nps, git blob b85821b67d78ca9937c00f9fe90bb9a45bef40d7
+match: -engine cmd=main name=New -engine cmd=no-killers-history name=Old -openings file=8moves_v3.pgn format=pgn order=random -pgnout file=rule-killers-history.pgn -each tc=8+0.08 option.Hash=16 option.Threads=1 -srand 1 -rounds 10000 -games 2 -repeat -concurrency 30 -sprt elo0=0 elo1=10 alpha=0.05 beta=0.05 model=logistic -resign movecount=3 score=600 twosided=true -draw movenumber=34 movecount=8 score=20
+about: step A6: with killer moves and history against without, commit cc03236; a rented OVH C3-64, nothing else running
+computer: linux x86_64, 32 processors
+runner: fastchess alpha 1.8.3 compiled for ubuntu-22.04 20261107-d7b47e8 (CI)
+openings: openings/8moves_v3.pgn, git blob c291d996447a88f677ce32854e5057a98a36b61d

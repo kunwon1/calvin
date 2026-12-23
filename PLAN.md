@@ -86,7 +86,7 @@ Nothing here should make Calvin much stronger. All of it has to be right before 
 - **A3. Levy plays build against build on the clock** ([issue 8](https://github.com/kunwon1/calvin/issues/8), part 1). Two programs, time control, Hash, threads and SPRT bounds as arguments; game-pair counts kept; each build's `bench` number in the result file. *Done when* a match of 0.3.0 against 0.2.0 run this way reproduces the result in `results/search-steps-2026-12-21.txt` within its error, from one command. **Done 2026-12-22** (`levy match`): +278 ± 50, against +313 ± 50 before; `results/levy-first-match-2026-12-21.txt`.
 - **A4. `score cp` in centipawns** ([issue 4](https://github.com/kunwon1/calvin/issues/4)). Convert on output only. Fit the factor from Calvin's own games, score against result, so that 100 means an even chance of winning; keep the fitting code. Then redo the scale tables of the game review in the new unit, and switch on conventional adjudication in Levy's timed matches. *Done when* the factor, its code and the redone tables are in the repository. **Done 2026-12-22:** 111 units are 100 centipawns; `results/centipawns-2026-12-22.txt` and `results/game-review-2026-12-21/centipawns.md`.
 - **A5. The clock without increment** (`docs/operations.md`, item 21). Keep in reserve the `Move Overhead` for every move still expected, so the clock cannot fall below what the remaining moves need. A test that a long game at 10 minutes with a delay on every move does not run out; a match at a time control without increment, bounds [-5, 0]. *Done when* both pass. **First try rejected 2026-12-22:** keeping back 100 moves' worth cost 20 ± 11 Elo; `results/clock-no-increment-2026-12-22.txt`.
-- **A6. Each step of the 0.3.0 search, tested on its own** (issue 8, part 2). After A1 and A3: principal variation search, killers and history, null move, late move reductions, check extension, each against the search without it; and the two that were rejected, principal variation search at the root and aspiration windows, each alone. Keep, change or remove by result. *Done when* each has a timed result from Levy in `results/`. **Ready 2026-12-22, not yet played:** the seven versions and the script that plays them are in `results/search-rules-2026-12-22/`.
+- **A6. Each step of the 0.3.0 search, tested on its own** (issue 8, part 2). After A1 and A3: principal variation search, killers and history, null move, late move reductions, check extension, each against the search without it; and the two that were rejected, principal variation search at the root and aspiration windows, each alone. Keep, change or remove by result. *Done when* each has a timed result from Levy in `results/`. **Done 2026-12-23:** all seven gain, the two rejected ones included, so none is removed; `results/server-matches-2026-12-22/`. Adding the two is step C7.
 - **A7. Profile, then fix the hot path** ([issue 7](https://github.com/kunwon1/calvin/issues/7)). A sampling profiler is required; change nothing on suspicion. One commit for each fix, the `Bench:` number unchanged where the search's choices are unchanged, speed before and after in `PERFORMANCE.md`. *Done when* the issue's conditions are met. May run alongside A4 to A6. **Done 2026-12-22, but for the exchange search (B5):** 76% more positions a second, +118 ± 26 Elo; `PERFORMANCE.md`, `results/profile-2026-12-22/`, `results/hot-path-2026-12-22.txt`.
 - **A8. Small repairs to the checks.**
   - The weekly fuzz run takes a new seed each time and prints it ([issue 3](https://github.com/kunwon1/calvin/issues/3)). **Done 2026-12-21.**
@@ -94,7 +94,7 @@ Nothing here should make Calvin much stronger. All of it has to be right before 
   - The release workflow fails if the tagged commit has no `Bench:` line to check, and runs only after CI has passed on that commit. **Done 2026-12-22.**
   - Every CI job has a time limit. **Done 2026-12-22.**
   - The deviation check sees `#[cfg_attr(.., allow(..))]`. **Done 2026-12-22.**
-  - Measure what overflow checks cost in the released build (old open item 5) by a timed match, and record it in `PERFORMANCE.md`. They stay on unless David decides otherwise. The match is prepared, with those of A6, in `results/server-matches-2026-12-22/`.
+  - Measure what overflow checks cost in the released build (old open item 5) by a timed match, and record it in `PERFORMANCE.md`. They stay on unless David decides otherwise. **Measured 2026-12-23:** 1 to 3% in speed, and no gain of 10 Elo without them.
   - *Done when* each has a test or a run that shows it.
 - **A9. Tooling on standard crates** ([issue 5](https://github.com/kunwon1/calvin/issues/5)). Not in the way of the chess work; do it between matches. *Done when* the issue's list is empty. **All but the cloud tooling done 2026-12-22** (`docs/journal.md`); `xtask/src/cloud/` waits for issue 6.
 
@@ -124,7 +124,7 @@ The order follows the Chess Programming Wiki's "Search Progression". Each is imp
 - **C4. Late move reductions by formula**: growing with depth and with how late the move is (the logarithmic form), less for moves with a good history, more outside the main line.
 - **C5. History that also punishes**: when a quiet move ends a search, the quiet moves tried before it lose as much as it gains, with the bounded update the History Heuristic page describes.
 - **C6. Tuning by SPSA.** From here on, every number in the search is a named, tunable value, and a tuning run on our own games sets them. Use OpenBench's tuning (step F1) if it is up; otherwise a small tuner in tooling. Tune after C5 and again at the end of the step.
-- **C7. Aspiration windows, and principal variation search at the root** (unless A6 already settled them).
+- **C7. Aspiration windows, and principal variation search at the root.** A6 showed that each gains alone. Put both in, and test them together against neither.
 - **C8. Late move pruning and futility pruning.**
 - **C9. Internal iterative reductions**: a position with no remembered move is searched a ply less deeply.
 - **C10. Whether the position is improving**, as an input to C2, C4 and C8.
@@ -198,7 +198,7 @@ Not scheduled. Each keeps its notes in `docs/background.md`.
 
 1. **Where OpenBench runs** (issue 6): his computer, a small server that is always on, or someone's hosted instance.
 2. **The budget for step D:** generating 100 million positions and more is tens of dollars, not cents.
-3. **Overflow checks in released builds:** to be decided once A8 has measured their cost.
+3. **Overflow checks in released builds:** A8 measured 1 to 3% in speed and no gain of 10 Elo without them; David to decide. The proposal is to keep them.
 4. **Syzygy** (F6).
 5. **How far trust's precedence reaches** (`docs/standards.md`, section 9): the working reading is tools and test data around the engine only.
 6. **The yardstick for the Stockfish goal** is proposed, not agreed (`docs/background.md`). It does not matter for a long time.
