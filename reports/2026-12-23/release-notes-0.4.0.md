@@ -1,0 +1,50 @@
+*Draft of 2026-12-23. The gaps in [square brackets] wait for the game review and the last matches. Not published.*
+
+Calvin 0.4.0 looks much deeper in the same time than 0.3.0, with the same network. Calvin is a chess engine written in Rust whose evaluation is learned entirely from games it plays against itself, starting from random numbers. It is written with an AI assistant: the code is written by Claude, an AI model made by Anthropic, under the direction of David Moore.
+
+## What is new
+
+- **Better choices about captures:**
+  - the most promising captures are tried first, judged by playing out the exchange;
+  - at the end of a line, every capture that loses nothing is followed, not only recaptures on one square;
+  - only captures are generated where only captures are tried.
+- **Positions already far ahead are passed over** near the end of the search.
+- **The search starts from the last score** and looks near it first (aspiration windows, and principal variation search at the root). Earlier forms of both were rejected before 0.3.0; tried again in matches on the clock, they gain.
+- **A passed turn is never answered with another passed turn.**
+- **Faster code:** moves take 16 bits, and the search no longer asks for memory while it runs.
+- **Scores are shown in centipawns.**
+
+The piece values used to judge captures were read out of Calvin's own network. None were set by hand. The network is the one of 0.3.0.
+
+## What was measured
+
+Against Calvin's own earlier builds, under fastchess with balanced openings, 8 s + 0.08 a move unless stated:
+
+| Match | Games | Elo |
+|---|---|---|
+| **0.4.0 vs 0.3.0, 30 s + 0.3** | 300 | +417 ± 56 |
+| Captures in a better order | 500 | +50 ± 24 |
+| Every capture that loses nothing | 408 | +73 ± 29 |
+| Search from the last score | [C7] | [C7] |
+| Only captures generated | [B5] | [B5] |
+| Positions far ahead passed over | 232 | +142 ± 37 |
+
+No game in these matches was lost on time. The error bars are 95% intervals. The figures of the single steps run high, because each match stopped as soon as its result was clear. Gains against an engine's own earlier version also overstate what other opponents would see.
+
+Against engines by other authors: [rating on the CCRL Blitz scale from the game review; 0.3.0 was about 2500 ± 35].
+
+Every match is recorded in [`results/`](https://github.com/kunwon1/calvin/tree/v0.4.0/results).
+
+**Known weaknesses:** [from the game review].
+
+## The programs
+
+| File | For |
+|---|---|
+| `calvin-v0.4.0-windows-x86-64.zip` | Windows, any 64-bit Intel or AMD processor |
+| `calvin-v0.4.0-linux-x86-64.tar.gz` | Linux, the same processors |
+| `SHA256SUMS` | Fingerprints of both, to check a download |
+
+Calvin is a UCI engine: add the program to a chess GUI such as Cute Chess or Arena. The network is built in; no other files are needed. `calvin bench` should print 1415176 nodes.
+
+Both are built by the release workflow from commit [commit] with Rust 1.100.1. Licence: GPL-3.0-or-later.
