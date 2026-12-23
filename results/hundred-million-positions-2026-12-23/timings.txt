@@ -1,0 +1,6 @@
+setup 19
+build 59
+choose_teacher 240
+make_games 1914
+learn 960
+compare 769

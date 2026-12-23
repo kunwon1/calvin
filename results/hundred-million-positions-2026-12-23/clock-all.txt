@@ -1,0 +1,16 @@
+decision: passed: better
+  Elo: 105.93 +/- 33.40, nElo: 136.78 +/- 40.41
+  LOS: 100.00 %, DrawRatio: 28.17 %, PairsRatio: 3.86
+  Games: 284, Wins: 140, Losses: 56, Draws: 88, Points: 184.0 (64.79 %)
+  Ptnml(0-2): [6, 15, 40, 51, 30], WL/DD Ratio: 2.64
+  LLR: 2.95 (100.2%) (-2.94, 2.94) [0.00, 10.00]
+  SPRT ([0.00, 10.00]) completed - H1 was accepted
+games: 198 decided; 36 drawn by 3-fold repetition (4 from a lead); 28 drawn by adjudication; 14 drawn by fifty moves rule (2 from a lead); 11 drawn by insufficient mating material (4 from a lead); 1 drawn by stalemate
+lost on time: 0 by the new build, 0 by the old
+new: Calvin 0.4.0, bench 1566823 nodes 5078562 nps, git blob aeb542437d9819f3c7aaeecceab284879b9cf16b
+old: Calvin 0.4.0, bench 1574712 nodes 5087314 nps, git blob e9801079601252fbf484f1b1e9f07dcb32839f55
+match: -engine cmd=calvin-all name=New -engine cmd=calvin-candidate name=Old -openings file=8moves_v3.pgn format=pgn order=random -pgnout file=clock-all.pgn -each tc=8+0.08 option.Hash=16 option.Threads=1 -srand 1 -rounds 4000 -games 2 -repeat -concurrency 30 -sprt elo0=0 elo1=10 alpha=0.05 beta=0.05 model=logistic -resign movecount=3 score=600 twosided=true -draw movenumber=34 movecount=8 score=20
+about: step D3: the network from all four sets against the teacher; a rented OVH C3-64, nothing else running
+computer: linux x86_64, 32 processors
+runner: fastchess alpha 1.8.3 compiled for ubuntu-22.04 20261107-d7b47e8 (CI)
+openings: openings/8moves_v3.pgn, git blob c291d996447a88f677ce32854e5057a98a36b61d

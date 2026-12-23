@@ -1,0 +1,6 @@
+clock-candidate: decision: passed: better Elo: 90.51 +/- 32.85, nElo: 111.13 +/- 38.43 
+[21:39:33] the teacher is candidate.kira
+fixed-seed1: Elo: 99.39 +/- 6.98, nElo: 114.36 +/- 7.61 LOS: 100.00 %, DrawRatio: 33.12 %, PairsRatio: 2.99 
+fixed-seed2: Elo: 96.24 +/- 6.99, nElo: 110.32 +/- 7.61 LOS: 100.00 %, DrawRatio: 33.70 %, PairsRatio: 2.91 
+[22:36:13] the better network is all-seed1.kira
+clock-all: decision: passed: better Elo: 105.93 +/- 33.40, nElo: 136.78 +/- 40.41 
