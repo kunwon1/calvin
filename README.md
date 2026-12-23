@@ -64,7 +64,7 @@ Add `target/release/calvin` (`calvin.exe` on Windows) to your chess program as a
 
 ## Teaching it
 
-Calvin learns in rounds. The best network so far plays thousands of games against itself, a new network is trained on them, and the two play a match. The new one is kept only if it wins. This runs three rounds:
+Calvin learns in rounds. The best network so far plays thousands of games against itself, a new network is trained on those and all earlier ones since round 21, and the two play a match. The new one is kept only if it wins. This runs three rounds:
 
 ```
 cargo build --release
@@ -75,6 +75,13 @@ It needs [fastchess](https://github.com/Disservin/fastchess) on the `PATH`, or n
 
 - [`networks/`](networks) has every network that was kept. Calvin plays with any of them through the option `EvalFile`.
 - [`results/`](results) has the outcome of every round, including the failures, and how to repeat it.
+
+The training games are too large to keep here, but anyone can make them again, byte for byte. Since round 21 each result names the source code, the network, the seed and the fingerprint of its data:
+
+```
+cargo run --release -p kira-datagen -- --network networks/kira-15.kira --seed 21 --games 64000 --nodes 2000 --out round-021.data
+git hash-object --no-filters round-021.data
+```
 
 ## Working on it
 

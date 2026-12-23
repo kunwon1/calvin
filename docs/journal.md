@@ -223,3 +223,5 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - **The same data gives a different network than before,** as the plan said it would, this once. Rounds up to 20 can be repeated only with 0.4.0 or older.
 - **The training loss now means something else:** it is measured just before the network learns from each position, not after the epoch, which saves going through everything twice. It is a little higher for that. The loss on positions kept aside, which decides, is measured as before.
 - **At most 2 million positions are kept aside** by `kira-train`, however many there are.
+
+**Training on everything, 2026-12-23** (step D2). `levy learn` no longer looks back four rounds but trains on every round from 21 on, the first that the fixed search will play (`--since` chooses another). Rounds 1 to 20 are left out: their games were played by the faulty search. Data stays out of the repository, since 100 million positions are 3.2 GB; the seed, the network, the source and now a fingerprint of the file are in each result, so anyone can make it again and check.

@@ -27,7 +27,7 @@ fn a_round_without_a_match_decides_nothing() {
         "--games=2",
         "--nodes=30",
         "--epochs=1",
-        "--window=1",
+        "--since=1",
         "--match-nodes=50",
         "--openings=book.pgn",
     ];
@@ -103,7 +103,7 @@ fn mistakes_stop_it() {
         &["learn", "--games"],
         &["learn", "--games=x"],
         &["learn", "--game=3"],
-        &["learn", "--window=0"],
+        &["learn", "--since=0"],
         &["match"],
         &["match", "--name=a", "--new=git", "--old=git"],
         &["centipawns", "--name=a", "--games=no-such-file"],

@@ -129,9 +129,10 @@ struct LearnOptions {
     /// Threads to play them with.
     #[arg(long, value_name = "N", default_value_t = processors())]
     threads: NonZero<usize>,
-    /// How many rounds' data to train on, counting the newest.
-    #[arg(long, value_name = "N", default_value = "4")]
-    window: NonZero<u32>,
+    /// The first round whose data to train on, with all that came after it.
+    /// Rounds 1 to 20 were played by a search with faults.
+    #[arg(long, value_name = "N", default_value = "21")]
+    since: NonZero<u32>,
     /// How many times to go through the data.
     #[arg(long, value_name = "N", default_value_t = 10)]
     epochs: u16,
@@ -289,7 +290,7 @@ fn learn(options: &LearnOptions) -> Result<(), Box<dyn Error>> {
         games: options.games,
         nodes: options.nodes,
         threads: options.threads,
-        window: options.window.get(),
+        since: options.since.get(),
         training: TrainSettings {
             epochs: options.epochs,
             rate: options.rate,

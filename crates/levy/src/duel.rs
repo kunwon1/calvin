@@ -111,13 +111,18 @@ impl Build {
         if !matches!(words[..], [_, "nodes", _, "nps"]) {
             return Err(LevyError::Program(bench));
         }
-        let path = program.display().to_string();
         Ok(Self {
             name: name.to_string(),
-            blob: output_of(Path::new("git"), &["hash-object", "--no-filters", &path])?,
+            blob: blob(program)?,
             bench,
         })
     }
+}
+
+/// The fingerprint git would give a file.
+pub(crate) fn blob(path: &Path) -> Result<String, LevyError> {
+    let path = path.display().to_string();
+    output_of(Path::new("git"), &["hash-object", "--no-filters", &path])
 }
 
 impl fmt::Display for Build {

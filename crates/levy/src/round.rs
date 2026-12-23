@@ -14,6 +14,7 @@ use kira_net::Network;
 use kira_train::{Lessons, TrainSettings, export, train};
 
 use crate::contest::Contest;
+use crate::duel::blob;
 use crate::error::LevyError;
 use crate::finish::{Finishing, finishing};
 use crate::verdict::{Decision, Verdict};
@@ -41,8 +42,9 @@ pub struct Plan {
     pub nodes: u64,
     /// Threads to play them with. Does not change the data.
     pub threads: NonZero<usize>,
-    /// How many rounds' data to train on, counting this one.
-    pub window: u32,
+    /// The first round whose data to train on, with all that came after it. A
+    /// round before it trains on its own data only.
+    pub since: u32,
     /// How to train. The seed is replaced by the round's number, and the first
     /// round ignores scores, which then come from random numbers.
     pub training: TrainSettings,
@@ -129,6 +131,7 @@ pub fn run_round(
     let path = data_path(folders, number);
     let file = File::create(&path).map_err(LevyError::about(&path))?;
     write_records(BufWriter::new(file), &data.records).map_err(LevyError::about(&path))?;
+    let fingerprint = blob(&path)?;
     say(&format!(
         "{} positions, {} games decided",
         data.records.len(),
@@ -184,6 +187,7 @@ pub fn run_round(
         number,
         opponent: &best_name,
         decided: data.decided,
+        fingerprint: &fingerprint,
         trained_on,
         settings: &settings,
         loss,
@@ -206,6 +210,8 @@ struct Facts<'a> {
     number: u32,
     opponent: &'a str,
     decided: usize,
+    /// Of the file of data, for whoever makes it again.
+    fingerprint: &'a str,
     trained_on: u64,
     settings: &'a TrainSettings,
     loss: f64,
@@ -230,8 +236,8 @@ impl Facts<'_> {
             "games: {}
 won endgames finished: {}
 opponent: {opponent}
-data: {} games by {opponent}, seed {}, {} positions a move, {} games decided
-trained on: {} positions from the last {} rounds
+data: {} games by {opponent}, seed {}, {} positions a move, {} games decided, git blob {}
+trained on: {} positions from rounds {} to {}
 training: {:?}
 loss on positions kept aside: {:.5}
 match: {}
@@ -242,8 +248,10 @@ match: {}
             self.number,
             plan.nodes,
             self.decided,
+            self.fingerprint,
             self.trained_on,
-            plan.window.min(self.number),
+            plan.since.min(self.number),
+            self.number,
             self.settings,
             self.loss,
             contest.without_folders(),
@@ -268,7 +276,7 @@ fn gather(
     newest: usize,
 ) -> Result<(RecordFiles, Vec<Record>), LevyError> {
     let mut training = RecordFiles::default();
-    for round in number.saturating_sub(plan.window - 1).max(1)..=number {
+    for round in plan.since.min(number)..=number {
         let path = data_path(folders, round);
         training.add(&path).map_err(|error| match error {
             DataError::Io(error) => LevyError::about(&path)(error),
@@ -303,7 +311,7 @@ mod tests {
             games: 6,
             nodes: 60,
             threads: NonZero::new(2).unwrap(),
-            window: 2,
+            since: 2,
             training: TrainSettings {
                 epochs: 2,
                 batch: 64,
@@ -370,12 +378,15 @@ mod tests {
         assert!(second.contains("opponent: kira-1\n"));
         assert!(second.contains("score_share: 0.5"));
         assert!(second.contains("seed 2"));
+        let data = blob(&data_path(&folders, 2)).unwrap();
+        assert_eq!(data.len(), 40);
+        assert!(second.contains(&format!(" decided, git blob {data}\n")));
         assert!(second.contains("option.EvalFile=round-002.kira"));
         assert!(second.ends_with("engine: abc\n"));
     }
 
     #[test]
-    fn training_uses_the_last_few_rounds() {
+    fn training_uses_every_round_since_the_first() {
         let (_root, folders) = folders();
         let records = generate(
             &Network::random(1),
@@ -395,8 +406,12 @@ mod tests {
             usize::try_from(training.count()).unwrap() + aside.len()
         };
         assert_eq!(count(1), records.len());
-        assert_eq!(count(2), 2 * records.len());
-        assert_eq!(count(4), 2 * records.len());
+        assert_eq!(count(2), records.len());
+        assert_eq!(count(3), 2 * records.len());
+        assert_eq!(count(4), 3 * records.len());
+        fs::remove_file(data_path(&folders, 3)).unwrap();
+        let lost = gather(&folders, &plan(), 4, 0).unwrap_err().to_string();
+        assert!(lost.contains("round-003.data"), "{lost}");
     }
 
     #[test]
