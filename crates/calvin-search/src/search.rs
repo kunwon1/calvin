@@ -452,16 +452,9 @@ impl<'a, E: Evaluator> Worker<'a, E> {
 
         let key = self.game.memory_key(ply);
         let known = self.search.table.find(key);
-        if let Some(entry) = known.filter(|entry| entry.depth >= depth) {
-            let score = entry.score.seen_from(ply);
-            let decides = match entry.bound {
-                Bound::Exact => true,
-                Bound::Lower => score >= beta,
-                Bound::Upper => score <= alpha,
-            };
-            if decides {
-                return Some(score);
-            }
+        let deep = known.filter(|entry| entry.depth >= depth);
+        if let Some(score) = deep.and_then(|entry| entry.decides(ply, alpha, beta)) {
+            return Some(score);
         }
 
         let moves = self.game.position().legal_moves();
@@ -552,7 +545,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
     /// pieces face each other would take millions of positions. Even trades
     /// alone can do that when there are many queens. So after
     /// [`FREE_CAPTURES`] moves, only captures on the square where the last
-    /// move landed are tried. `last` is that square, and how many moves there
+    /// move landed are tried. Stalemate is not noticed here. `last` is that square, and how many moves there
     /// have been since the depth ran out.
     fn settle(
         &mut self,
@@ -567,31 +560,44 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             return Some(Score::DRAW);
         }
         let position = self.game.position();
-        let moves = position.legal_moves();
-        if moves.is_empty() {
-            return Some(self.score_without_moves(ply));
+        let evaluate = || Score::evaluation(self.search.evaluator.evaluate(self.state(), position));
+        if ply >= MAX_PLY {
+            return Some(evaluate());
+        }
+        // Where only some captures are followed, the score is no use to others.
+        let moves_made = last.map_or(0, |(_, count)| count);
+        let only = last.filter(|_| moves_made >= FREE_CAPTURES);
+        let key = self.game.memory_key(ply);
+        let known = self.search.table.find(key).filter(|_| only.is_none());
+        if let Some(score) = known.and_then(|entry| entry.decides(ply, alpha, beta)) {
+            return Some(score);
         }
         let in_check = position.in_check();
-        let evaluation = Score::evaluation(self.search.evaluator.evaluate(self.state(), position));
-        if ply >= MAX_PLY {
-            return Some(evaluation);
-        }
         let mut best = if in_check {
             -Score::INFINITE
         } else {
-            evaluation
+            evaluate()
         };
         if best >= beta {
             return Some(best);
         }
-        alpha = alpha.max(best);
-        let ordered = self.ordered(&moves, 0, ply, in_check);
-        let moves_made = last.map_or(0, |(_, count)| count);
+        let moves = if in_check {
+            position.legal_moves()
+        } else {
+            position.legal_captures()
+        };
+        if in_check && moves.is_empty() {
+            return Some(Score::mated_at(ply));
+        }
+        let mut best_move = known.map_or(0, |entry| entry.best);
+        let mut bound = Bound::Upper;
+        if best > alpha {
+            alpha = best;
+            bound = Bound::Exact;
+        }
+        let ordered = self.ordered(&moves, best_move, ply, in_check);
         for &mv in &ordered {
-            if !in_check
-                && moves_made >= FREE_CAPTURES
-                && last.is_some_and(|(square, _)| square != mv.to())
-            {
+            if !in_check && only.is_some_and(|(square, _)| square != mv.to()) {
                 continue;
             }
             let undo = self.play(mv);
@@ -600,15 +606,29 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             self.take_back(mv, undo);
             let score = -reply?;
             best = best.max(score);
+            if score > alpha {
+                best_move = brief(mv);
+            }
             if score >= beta {
+                bound = Bound::Lower;
                 break;
             }
             if score > alpha {
                 alpha = score;
+                bound = Bound::Exact;
                 self.extend_line(mv, ply);
             }
         }
         self.orders[usize::from(ply)] = ordered;
+        if only.is_none() {
+            let entry = Entry {
+                best: best_move,
+                score: best.relative_to(ply),
+                depth: 0,
+                bound,
+            };
+            self.search.table.store(key, entry);
+        }
         Some(best)
     }
 
@@ -715,21 +735,20 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         ranked.clear();
         for (place, &mv) in (0..).zip(moves.iter()) {
             let brief = brief(mv);
+            let position = self.game.position();
+            if !all && (!is_forcing(mv) || loses_material(position, mv)) {
+                continue;
+            }
             let turn = if brief == remembered {
                 turn(Stage::Remembered, 0, 0, place)
             } else if is_forcing(mv) {
-                let position = self.game.position();
-                let stage = if !loses_material(position, mv) {
-                    Stage::Capture
-                } else if all {
+                let stage = if all && loses_material(position, mv) {
                     Stage::LosingCapture
                 } else {
-                    continue;
+                    Stage::Capture
                 };
                 let count = self.captures[self.capture_index(mv)];
                 turn(stage, gain(position, mv), count, place)
-            } else if !all {
-                continue;
             } else if brief == self.killers[ply][0] {
                 turn(Stage::Killer, 1, 0, place)
             } else if brief == self.killers[ply][1] {
@@ -1017,6 +1036,24 @@ mod tests {
                 assert_eq!(found.score, right.score, "{off} off in {text}");
             }
         }
+    }
+
+    #[test]
+    fn a_position_is_settled_only_once() {
+        let table = TranspositionTable::new(1).unwrap();
+        let stop = StopSignal::default();
+        let search = Search::new(&arbitrary, &table, &stop);
+        let limits = Limits::default();
+        let game = Game::new(MIDDLEGAME.parse().unwrap());
+        let settle = |alpha, beta| {
+            let mut worker = Worker::new(&search, &limits, &game);
+            let score = worker.settle(1, alpha, beta, None).unwrap();
+            (score, worker.nodes)
+        };
+        let (score, nodes) = settle(-Score::INFINITE, Score::INFINITE);
+        assert!(nodes > 1);
+        assert_eq!(settle(-Score::INFINITE, Score::INFINITE), (score, 1));
+        assert_eq!(settle(score, score.just_above()), (score, 1));
     }
 
     #[test]

@@ -35,6 +35,22 @@ impl Position {
         moves
     }
 
+    /// Every legal capture and promotion, in the order `legal_moves` has them.
+    /// Empty says nothing about checkmate or stalemate.
+    #[must_use]
+    pub fn legal_captures(&self) -> MoveList {
+        let mut moves = MoveList::new();
+        let mut generator = Generator::new(self, &mut moves);
+        generator.wanted = self.pieces_of(self.side_to_move().opponent());
+        generator.king_moves();
+        if !generator.checkers.has_several() {
+            generator.piece_moves();
+            generator.pawn_moves();
+            generator.en_passant();
+        }
+        moves
+    }
+
     /// The pieces of the side to move that stand alone between their king and
     /// an enemy slider.
     fn pinned(&self) -> Bitboard {
@@ -65,6 +81,9 @@ struct Generator<'a> {
     /// Where a piece other than the king may arrive: anywhere not held by its
     /// own side, or when in check, only where it stops the check.
     targets: Bitboard,
+    /// Where moves are asked for: everywhere, or only onto enemy pieces.
+    /// Promotions are always asked for.
+    wanted: Bitboard,
     moves: &'a mut MoveList,
 }
 
@@ -85,6 +104,7 @@ impl<'a> Generator<'a> {
             checkers,
             pinned: position.pinned(),
             targets: stops_check & !position.pieces_of(us),
+            wanted: Bitboard::FULL,
             moves,
         }
     }
@@ -100,7 +120,7 @@ impl<'a> Generator<'a> {
 
     /// Adds a move to each target, as a capture where there is a piece.
     fn add(&mut self, from: Square, targets: Bitboard) {
-        for to in targets {
+        for to in targets & self.wanted {
             let kind = if self.occupied.contains(to) {
                 MoveKind::Capture
             } else {
@@ -113,7 +133,8 @@ impl<'a> Generator<'a> {
     fn king_moves(&mut self) {
         // The king does not shelter squares behind it from a slider.
         let without_king = self.occupied ^ self.king.into();
-        let safe = (attacks::king(self.king) & !self.position.pieces_of(self.us))
+        let near = attacks::king(self.king) & self.wanted;
+        let safe = (near & !self.position.pieces_of(self.us))
             .into_iter()
             .filter(|&to| !self.attacked(to, without_king))
             .collect();
@@ -164,7 +185,7 @@ impl<'a> Generator<'a> {
                 }
             }
             if from.rank() == first_rank {
-                for to in self.pushed(one) & targets {
+                for to in self.pushed(one) & targets & self.wanted {
                     self.moves.push(Move::new(from, to, MoveKind::DoublePush));
                 }
             }
@@ -235,6 +256,34 @@ mod tests {
         let stalemate: Position = "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1".parse().unwrap();
         assert!(stalemate.legal_moves().is_empty());
         assert!(!stalemate.in_check());
+    }
+
+    #[test]
+    fn captures_are_the_captures_among_all_moves() {
+        let mut rng = crate::Rng::new(5);
+        let (mut promotions, mut in_check) = (0, 0);
+        for _ in 0..200 {
+            let mut position = Position::start();
+            for _ in 0..200 {
+                let all = position.legal_moves();
+                let is_quiet = |mv: &Move| {
+                    matches!(
+                        mv.kind(),
+                        MoveKind::Quiet | MoveKind::DoublePush | MoveKind::Castle(_)
+                    )
+                };
+                let expected: Vec<Move> = all.iter().copied().filter(|mv| !is_quiet(mv)).collect();
+                assert_eq!(position.legal_captures().to_vec(), expected, "{position}");
+                let promotes = |mv: &Move| matches!(mv.kind(), MoveKind::Promotion(_));
+                promotions += usize::from(expected.iter().any(promotes));
+                in_check += usize::from(position.in_check() && !expected.is_empty());
+                let Some(&mv) = rng.choose(&all) else {
+                    break;
+                };
+                position.make(mv);
+            }
+        }
+        assert!(promotions > 50 && in_check > 50, "{promotions} {in_check}");
     }
 
     #[test]

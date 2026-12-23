@@ -169,3 +169,10 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 **Two rules at the root, 2026-12-22** (step C7; its match has not been played). Later moves at the root are first only asked whether they beat the best, and from depth five the score is first looked for within 40 units of the last one.
 - `bench` went from 2,959,227 to 2,689,796 positions, and takes 1.32 seconds where it took 1.46. Over the 79 positions of step B3, to depth 9, the total time fell by 3% and the typical position's by 2%, so the match may be a close one.
 - A test expects the score in eleven wrong or right places and finds the same one each time.
+
+**A quicker search of captures, 2026-12-22** (step B5; its match has not been played). Where the depth has run out, only captures and promotions are generated, nothing is generated when leaving things as they are is already good enough, and results are kept in the table.
+- **`bench` takes a third less time**, 0.84 seconds where it took 1.28, and went from 2,689,796 to 2,527,886 positions. Over the 79 positions of step B3, to depth 9, the total time fell by 25% and the typical position's by 22%.
+- **Most of it comes from not generating every move.** Without the table `bench` takes 0.93 seconds, against 0.89 with it in the same runs.
+- **Stalemate is no longer noticed there**, which the plan asked for. A position without moves is noticed one move before the depth runs out, as before.
+- **Tried and left out:** keeping also the positions where leaving things as they are was enough. It saved nothing.
+- **To watch:** results of depth zero replace deeper ones left over from earlier moves of the game. The match will tell whether that hurts.

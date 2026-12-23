@@ -41,8 +41,11 @@ fn minimax(position: &mut Position, depth: u8, ply: u8, last: Option<(Square, u8
     if moves.is_empty() {
         return if in_check {
             Score::mated_at(ply)
-        } else {
+        } else if depth > 0 {
             Score::DRAW
+        } else {
+            // Among the exchanges, stalemate is not noticed.
+            Score::evaluation(arbitrary(position))
         };
     }
     let everything = depth > 0 || in_check;

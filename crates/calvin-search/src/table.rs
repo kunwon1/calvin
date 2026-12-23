@@ -35,6 +35,20 @@ pub(crate) struct Entry {
     pub(crate) bound: Bound,
 }
 
+impl Entry {
+    /// The score at `ply`, if it settles whether the true one lies above
+    /// `alpha`, below `beta`, or where between them.
+    pub(crate) fn decides(self, ply: u8, alpha: Score, beta: Score) -> Option<Score> {
+        let score = self.score.seen_from(ply);
+        let enough = match self.bound {
+            Bound::Exact => true,
+            Bound::Lower => score >= beta,
+            Bound::Upper => score <= alpha,
+        };
+        enough.then_some(score)
+    }
+}
+
 /// A move in 16 bits. Two legal moves in one position are never the same.
 pub(crate) fn brief(mv: Move) -> u16 {
     let promotion = match mv.kind() {
