@@ -189,7 +189,7 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - **Evaluating in the main search costs about 2%.** Nothing uses it yet, so it goes in with C2, which has to win that back.
 - The version with the table works and is tested. It is on the branch `keep-evaluations` (`2050faf`), for when a larger network makes evaluations dear.
 
-**Positions far ahead are passed over, 2026-12-22** (step C2, with C1 inside; its match has not been played). With at most six plies left, a position whose evaluation is far enough above the target is not searched.
+**Positions far ahead are passed over, 2026-12-22** (step C2, with C1 inside). **It gains 142 ± 37 Elo** over 232 games at 8 s + 0.08. With at most six plies left, a position whose evaluation is far enough above the target is not searched.
 - **The margin was chosen by measuring four.** For every sixteenth position passed over in `bench`, the search it saves was done after all, to see whether the score would have fallen short of the target:
 
 | Margin for each ply, in Kira's units | `bench` | Time | Wrongly passed over |
