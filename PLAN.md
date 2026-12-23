@@ -110,8 +110,9 @@ The audit's judgement, not yet a measurement: this is Calvin's largest weakness,
 - **B4. Follow every capture at the leaves, not only recaptures on one square**, skipping those that lose material by B2. This replaces the rule in `ARCHITECTURE.md` and the finding in the journal for build step 2.
 - **B5. Use the table in the exchange search**, and stop generating every legal move there: generate captures (all moves when in check), and tell checkmate only when in check.
 - **B6. Measure what it did.** Run the game review again. *Expect* fewer blunders of the kinds "hanging material" and "combination", and fewer that Calvin did not see. If they have not fallen, say so in the journal: the audit's judgement was wrong, and the cause is to be looked for in the network (step D).
+- **B7. Kira's piece values against the traditional ones.** After B4: two builds that differ only in `PIECE_VALUES`, one with Kira's, one with 1-3-3-5-9 on the same scale (a pawn as Kira has it). *Measuring only:* the traditional values live in a patch beside the result, never in the engine, and are not adopted even if they win; that would be a reason to tune Kira's on our own matches (step C6). A fixed number of games, not a gate: the two differ little (mainly bishop against knight, and two minor pieces against rook and pawn), so expect to need about 35,000 games for ±3 Elo, some 7 hours and $6 on a rented server. Ask David before renting.
 
-*Step B is done when* B1 to B5 are each kept or rejected by a match, and B6 is recorded.
+*Step B is done when* B1 to B5 are each kept or rejected by a match, and B6 and B7 are recorded.
 
 ### Step C. The rest of the search, in the published order
 
