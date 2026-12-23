@@ -24,6 +24,7 @@
 
 mod game;
 mod limits;
+mod piece_values;
 mod score;
 mod search;
 mod stop;
@@ -31,6 +32,7 @@ mod table;
 
 pub use game::Game;
 pub use limits::{Clock, Limits, TimeBudget};
+pub use piece_values::PIECE_VALUES;
 pub use score::{MAX_PLY, Score};
 pub use search::{Evaluator, Line, Outcome, Report, Search};
 pub use stop::StopSignal;

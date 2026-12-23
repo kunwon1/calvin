@@ -378,6 +378,7 @@ version = "0.3.0"
 dependencies = [
  "calvin",
  "calvin-core",
+ "calvin-search",
  "clap",
  "kira-datagen",
  "kira-net",

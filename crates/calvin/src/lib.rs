@@ -32,7 +32,8 @@ fn random_network() -> Network {
 }
 
 /// The network Calvin plays with unless told otherwise.
-fn built_in_network() -> Network {
+#[must_use]
+pub fn built_in_network() -> Network {
     // The tests load this very file, so there is never a need to fall back.
     Network::from_bytes(BEST_NETWORK).unwrap_or_else(|_| random_network())
 }

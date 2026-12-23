@@ -6,3 +6,4 @@
 # These bytes are not ours to change, or not text.
 *.pgn -text
 *.kira binary
+*.data binary

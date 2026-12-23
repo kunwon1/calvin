@@ -136,3 +136,9 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - **Licences:** `reuse` runs in CI beside our own check, which stays because it needs no Python before a commit and is stricter about source files.
 - **Temporary folders** in tests come from `tempfile`, which removes them even when a test fails.
 - **Kept, with the reason beside the code:** reading what fastchess says (its saved file has no decision and no estimate), reading game records (chess crates are not allowed), and reading the coverage report (three kinds of line).
+
+**Piece values from Kira, 2026-12-22** (step B1). Pawn 1.00, knight 3.30, bishop 3.81, rook 5.49, queen 10.00; a pawn is 84 of the network's units. `cargo xtask find-piece-values` takes each piece off each of 4,038 saved positions and averages how much worse Kira thinks its owner then stands. The search does not use the values yet, so `bench` is the same.
+- **They are steady where they should be.** Another 400 games with other seeds gave 3.25, 3.78, 5.49 and 9.99. The seven networks from Kira 9 to Kira 15 all put the pieces in the same order, and the values against a pawn grew slowly, a knight from 2.76 to 3.30. No kind of piece was worth less than nothing on average anywhere.
+- **They change with the stage of the game**, mostly because a pawn is worth more later: 64 units with 23 to 32 pieces on the board, 101 with 13 to 22, 154 with 3 to 12. In the last group a knight is 1.97 pawns and a queen 5.91. Kira's score also flattens when one side is far ahead, which makes every piece look smaller there. One set of values is an average over all of this.
+- **To watch in step B2:** half a pawn between bishop and knight means that an exchange search will call bishop for knight a loss. Whether that helps is for the match to say.
+- The positions are a saved file and not played again each time, because the games depend on the search: any change to it would have changed the values.

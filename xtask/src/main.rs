@@ -17,6 +17,7 @@ mod fuzz;
 mod licences;
 mod magics;
 mod perft;
+mod piece_values;
 mod self_play;
 mod shell;
 mod source;
@@ -105,6 +106,12 @@ enum Task {
     /// Tool: take new positions for `calvin bench` from self-play games.
     /// Speeds from before and after cannot be compared.
     FindBenchPositions,
+    /// Tool: save new positions for `find-piece-values` from self-play games.
+    /// Values from before and after cannot be compared.
+    FindPiecePositions,
+    /// Tool: read out of Kira what the pieces are worth and write it to
+    /// calvin-search. To be run whenever the engine gets a new network.
+    FindPieceValues,
     /// Rented servers (`OVHcloud` project calvin-dev; none lives over 12 hours).
     #[command(subcommand)]
     Cloud(CloudTask),
@@ -254,6 +261,11 @@ fn execute(task: Task) -> TaskResult {
             "crates/calvin/src/bench_positions.rs",
             &bench_positions::source_file()?,
         ),
+        Task::FindPiecePositions => {
+            use piece_values::{GAMES, NODES, POSITIONS};
+            piece_values::find_positions(POSITIONS, GAMES, NODES)
+        }
+        Task::FindPieceValues => piece_values::find_values(piece_values::VALUES),
         Task::Cloud(task) => execute_cloud(task),
     }
 }

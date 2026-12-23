@@ -149,6 +149,14 @@ impl Network {
         views
     }
 
+    /// The views with a piece taken off its square, to ask what it was worth.
+    #[must_use]
+    pub fn without(&self, views: &Views, piece: Piece, square: Square) -> Views {
+        let mut views = views.clone();
+        self.change(&mut views, piece, square, i16::wrapping_sub);
+        views
+    }
+
     /// Puts a piece into both views or takes it out.
     fn change(
         &self,
@@ -285,6 +293,19 @@ mod tests {
                 position.make(mv);
                 assert_eq!(views, network.look(&position), "{mv} to {position}");
             }
+        }
+    }
+
+    #[test]
+    fn taking_a_piece_off_equals_looking_without_it() {
+        let network = Network::random(1);
+        let with: Position = "4k3/8/8/3n4/8/8/4P3/4K3 w - - 0 1".parse().unwrap();
+        let bare: Position = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1".parse().unwrap();
+        for square in with.occupied() {
+            let piece = with.piece_on(square).unwrap();
+            let views = network.without(&network.look(&with), piece, square);
+            let is_knight = piece.kind == calvin_core::PieceKind::Knight;
+            assert_eq!(views == network.look(&bare), is_knight);
         }
     }
 

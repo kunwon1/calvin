@@ -39,6 +39,7 @@ There are no third-party crates.
 - **A position that has already come up in the game is remembered separately** from its first time. The board is the same, but a draw by repetition is one step closer, and a score from the first time would hide that.
 - **`Score`** keeps evaluations and checkmates apart, so no evaluation can outrank a checkmate.
 - **`Clock::budget`** shares out the time left as two limits: a share to aim for, a thirtieth of it plus three quarters of the increment, and a hard limit three times that, never more than a tenth of what is left, so the clock recovers instead of running dry. The constants are our own guesses.
+- **`PIECE_VALUES`** says what the pieces are worth, read out of Kira. Nothing uses it yet.
 - **When to stop.** A new depth is started only within the move's share, and only if it is expected to finish within the hard limit, at five times as long as the last one took; on a fixed time per move, it is always started. The search stops at the hard limit whatever it is doing. If time runs out in the middle of a depth, the best move found so far still counts: the previous best is searched first, so anything that beats it does so at the new depth too. Time does not count until one depth is done, so there is always a searched move.
 
 The search is deterministic: without a time limit, the same position, limits and table contents give the same result on every machine.

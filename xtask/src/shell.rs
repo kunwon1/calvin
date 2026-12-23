@@ -97,7 +97,12 @@ pub fn read_bytes(path: &str) -> Result<Vec<u8>, TaskError> {
 
 /// Replaces a text file, given its path from the repository root.
 pub fn write(path: &str, text: &str) -> TaskResult {
-    fs::write(root().join(path), text).map_err(|error| TaskError::Io(path.to_string(), error))
+    write_bytes(path, text.as_bytes())
+}
+
+/// Replaces a file, given its path from the repository root.
+pub fn write_bytes(path: &str, bytes: &[u8]) -> TaskResult {
+    fs::write(root().join(path), bytes).map_err(|error| TaskError::Io(path.to_string(), error))
 }
 
 #[cfg(test)]

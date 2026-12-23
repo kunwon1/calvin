@@ -10,7 +10,7 @@ Until 2026-12-21 these were sections 4 to 11 of `PLAN.md`. The section numbers a
 
 - **Rules are built in.** Calvin's move generator is the interface that only permits legal moves. The rules are not learned, because search needs an exact implementation of them to look ahead at all.
 - **Everything else is learned from our own simulations.** No public datasets, no pre-trained networks, no borrowed evaluation or probability tables. Kira starts as random numbers. Calvin plays itself, the rules decide who won, Kira is trained to predict the result, and the loop repeats.
-- **Piece values inside the search are learned too, and the search may use them** (decision 47). Ordering captures, judging exchanges and following every capture at the leaves all need to know what the pieces are worth. Calvin never takes those numbers from a book or from a person. It reads them out of Kira or tunes them on the results of its own games, as it tunes every other number, and the code that produces them is kept in the repository.
+- **Piece values inside the search are learned too, and the search may use them** (decision 47). Ordering captures, judging exchanges and following every capture at the leaves all need to know what the pieces are worth. Calvin never takes those numbers from a book or from a person. It reads them out of Kira (`cargo xtask find-piece-values`, again for every new network) or tunes them on the results of its own games, as it tunes every other number, and the code that produces them is kept in the repository.
 - **Expect a slow start.** Random play seldom reaches checkmate, so early games are mostly draws and carry little signal.
 - **Scope.** "Zero" covers what Kira knows. The search techniques are human-designed algorithms.
 
