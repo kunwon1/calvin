@@ -1,0 +1,2 @@
+b3-capture-order b3 b2 step B3: captures in order against before
+b4-every-capture b4 b3 step B4: every capture that loses nothing followed, against recaptures on one square
