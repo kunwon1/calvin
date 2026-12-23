@@ -36,5 +36,6 @@ The definitions are those of the review of 2026-12-21, section 2.
   - The rating's error is ±30, not ±35, because the two games of a pair are now counted together.
 - **Judging again** three of the games gave the same 94 moves, with small differences in Stockfish's scores (7 centipawns in the middle).
 - **The whole job was rehearsed on Linux** with the real opponents, Stockfish and fingerprints, and stand-ins for fastchess, Calvin and the installing. Still untried: real matches started by this script on a server.
+- **Again for `fb765ea`** (step C2): the rehearsal on Linux once more, and on Windows eight real games against Blunder 7.1.0 at 5 s + 0.05, with every step of the review and the report on them.
 
 `calvin-0.3.0.json` holds the 700 match games only, so that a new review compares like with like. Its scores are in centipawns: Calvin 0.3.0's own unit is turned into them as in `centipawns.md` of that review.

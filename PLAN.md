@@ -135,7 +135,7 @@ The order follows the Chess Programming Wiki's "Search Progression". Each is imp
 - **C15. Repetition and the fifty-move rule in the table**: no table cut-offs in the main line, none when the fifty-move count is nearly up; a draw score when a repetition is one move away and the mover is behind. Take up only if the game review still shows leads ending in repetition or fifty-move draws.
 - **C16. Remove what no longer pays.** After C13, test again without the check extension and without killers, bounds [-5, 0]; what the search does as well without, goes.
 
-After every four or five kept items: a release (decision 37), the match against the seven outside engines, and the game review.
+After every four or five kept items: a release (decision 37) and the game review, whose 700 games are also the match against the seven outside engines.
 
 **With the next release, renew the GitHub page** (David, 2026-12-22):
 - A graph of Calvin's Elo by release, in `README.md`, drawn by `cargo xtask chart`: one point for each release, only ratings measured against other engines (David, 2026-12-22). Each release adds a line to `docs/strength.txt`.
