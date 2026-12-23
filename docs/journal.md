@@ -142,3 +142,8 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - **They change with the stage of the game**, mostly because a pawn is worth more later: 64 units with 23 to 32 pieces on the board, 101 with 13 to 22, 154 with 3 to 12. In the last group a knight is 1.97 pawns and a queen 5.91. Kira's score also flattens when one side is far ahead, which makes every piece look smaller there. One set of values is an average over all of this.
 - **To watch in step B2:** half a pawn between bishop and knight means that an exchange search will call bishop for knight a loss. Whether that helps is for the match to say.
 - The positions are a saved file and not played again each time, because the games depend on the search: any change to it would have changed the values.
+
+**An exchange evaluation, 2026-12-22** (step B2). `exchange` adds up the captures on one square, each side always taking with its least valuable piece and stopping when going on does not pay. The search does not use it yet, so `bench` is the same.
+- **Checked against the rules.** A test plays out every legal way to go on capturing on the square. Over the 6,806 captures in the 4,038 saved positions the two agree on 99.7%. Those positions are quiet, so the test also takes every position one move later, 283,911 captures: 99.5% have the same value, and 99.8% the same answer to whether the capture loses material.
+- **What it gets wrong** is what it does not look at: in the cases read, mostly pinned pieces and checks. Seeing pins would cost time at every call for a few captures in a thousand, so it is left out.
+- **It takes about 40 ns a capture** on this computer, where finding the legal moves of a position takes about 250.

@@ -22,6 +22,7 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+mod exchange;
 mod game;
 mod limits;
 mod piece_values;
@@ -30,6 +31,7 @@ mod search;
 mod stop;
 mod table;
 
+pub use exchange::exchange;
 pub use game::Game;
 pub use limits::{Clock, Limits, TimeBudget};
 pub use piece_values::PIECE_VALUES;
