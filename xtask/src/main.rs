@@ -7,6 +7,7 @@
 //! in CI" mean the same thing.
 
 mod bench_positions;
+mod chart;
 mod cloud;
 mod commit_message;
 mod coverage;
@@ -101,6 +102,8 @@ enum Task {
         /// The file that holds the message.
         file: String,
     },
+    /// Tool: draw the chart in README.md from docs/strength.txt.
+    Chart,
     /// Tool: search for magic numbers and write them to calvin-core.
     FindMagics,
     /// Tool: take new positions for `calvin bench` from self-play games.
@@ -253,6 +256,7 @@ fn execute(task: Task) -> TaskResult {
             problems(commit_message::problems(&message))?;
             fingerprint::check_commit(&message)
         }
+        Task::Chart => chart::draw(),
         Task::FindMagics => shell::write(
             "crates/calvin-core/src/magic_numbers.rs",
             &magics::source_file(),
@@ -346,7 +350,7 @@ mod tests {
     /// A job that hangs would otherwise run for six hours.
     #[test]
     fn every_job_has_a_time_limit() {
-        for name in ["ci", "cloud-reap", "release", "scheduled"] {
+        for name in ["ci", "cloud-reap", "macos", "release", "scheduled"] {
             let workflow = shell::read(&format!(".github/workflows/{name}.yml")).unwrap();
             let count = |start: &str| {
                 let lines = workflow.lines();

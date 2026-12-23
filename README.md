@@ -10,13 +10,10 @@ We do not call this a clean-room implementation. The AI model was trained on pub
 
 Calvin knows the rules, looks ahead and manages its clock. Its evaluation is a small network that has been through twenty rounds of learning from its own games, starting from random numbers. Its search has the first of the standard techniques that strong engines use to look deeper in the same time. Together they were measured as a large gain; one by one they were tested at a fixed number of positions a move, which is weaker evidence than a match on the clock, and they are being tested again ([issue 8](https://github.com/kunwon1/calvin/issues/8)). **It is still early.** It is not on any rating list yet.
 
-```mermaid
-xychart-beta
-    title "Calvin's strength (Elo, our own estimate)"
-    x-axis [0.1.0, 0.2.0, 0.3.0]
-    y-axis "Elo" 1500 --> 3000
-    line [1760, 2150, 2500]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/strength-dark.svg">
+  <img src="docs/strength-light.svg" alt="Estimated Elo of each release, rising from 1760 for 0.1.0">
+</picture>
 
 Each release was measured in matches against engines by other authors, on the scale of the CCRL Blitz list, give or take 35 to 45 Elo. For 0.1.0, its network was measured with the search of 0.2.0.
 
