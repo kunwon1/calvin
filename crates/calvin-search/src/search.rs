@@ -8,12 +8,12 @@
 //! stopping in the middle of one would evaluate a position nobody would leave
 //! alone.
 
-use std::cmp::Reverse;
 use std::mem;
 use std::time::{Duration, Instant};
 
 use calvin_core::{Move, MoveKind, MoveList, Position, Square, Undo};
 
+use crate::exchange::{exchange, gain, value};
 use crate::game::Game;
 use crate::limits::Limits;
 use crate::score::{MAX_PLY, Score};
@@ -201,10 +201,13 @@ struct Worker<'a, E: Evaluator> {
     /// For each side and each pair of squares, how often a quiet move between
     /// them ended a search, weighted by depth.
     history: Vec<i32>,
+    /// For each kind of piece, square and kind of piece taken, how often such
+    /// a capture ended a search, weighted by depth.
+    captures: Vec<i32>,
     /// For each ply, a list to put its moves in order in.
     orders: Vec<Vec<Move>>,
-    /// Room to sort quiet moves in: rank, place among the moves, move.
-    quiet: Vec<(Reverse<i32>, u16, Move)>,
+    /// Room to sort moves in.
+    ranked: Vec<Ranked>,
 }
 
 impl<'a, E: Evaluator> Worker<'a, E> {
@@ -221,8 +224,9 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             lines: vec![Vec::new(); usize::from(MAX_PLY) + 1],
             killers: vec![[0; 2]; usize::from(MAX_PLY) + 1],
             history: vec![0; 2 * 4096],
+            captures: vec![0; CAPTURES],
             orders: vec![Vec::new(); usize::from(MAX_PLY) + 1],
-            quiet: Vec::new(),
+            ranked: Vec::new(),
         }
     }
 
@@ -392,7 +396,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         let mut best = -Score::INFINITE;
         let mut best_move = 0;
         let mut bound = Bound::Upper;
-        let ordered = self.ordered(&moves, known.map_or(0, |entry| entry.best), ply);
+        let ordered = self.ordered(&moves, known.map_or(0, |entry| entry.best), ply, |_| true);
         let in_check = self.game.position().in_check();
         let killers = self.killers[usize::from(ply)];
         for (tried, &mv) in ordered.iter().enumerate() {
@@ -436,7 +440,9 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             }
             if score >= beta {
                 bound = Bound::Lower;
-                if !is_forcing(mv) {
+                if is_forcing(mv) {
+                    self.remember_capture(mv, depth);
+                } else {
                     self.remember_quiet(mv, depth, ply);
                 }
                 break;
@@ -468,7 +474,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
     /// tried, the square where the last move landed. Following every capture
     /// everywhere takes millions of positions when many pieces face each
     /// other. The usual cure is to skip captures that lose material, but that
-    /// takes knowing what pieces are worth, and nobody has told us.
+    /// has not been tried since Calvin learned what pieces are worth.
     fn settle(
         &mut self,
         ply: u8,
@@ -500,10 +506,10 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             return Some(best);
         }
         alpha = alpha.max(best);
-        for mv in forcing_first(&moves, in_check) {
-            if !in_check && exchange.is_some_and(|square| square != mv.to()) {
-                continue;
-            }
+        let ordered = self.ordered(&moves, 0, ply, |mv| {
+            in_check || is_forcing(mv) && exchange.is_none_or(|square| square == mv.to())
+        });
+        for &mv in &ordered {
             let undo = self.play(mv);
             let reply = self.settle(ply + 1, -beta, -alpha, Some(mv.to()));
             self.take_back(mv, undo);
@@ -517,6 +523,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
                 self.extend_line(mv, ply);
             }
         }
+        self.orders[usize::from(ply)] = ordered;
         Some(best)
     }
 
@@ -582,54 +589,78 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             killers[0] = brief(mv);
         }
         let index = self.history_index(mv);
-        self.history[index] += i32::from(depth) * i32::from(depth);
-        // Older experience counts for less as new comes in.
-        if self.history[index] > 1 << 20 {
-            for count in &mut self.history {
-                *count /= 2;
-            }
-        }
+        remember(&mut self.history, index, depth);
     }
 
-    /// The moves in the order to try them: the one remembered as best, then
-    /// those that capture or promote, then the quiet moves that ended
-    /// searches at this ply lately, then the other quiet moves, those that
-    /// ended searches most often first.
+    /// Where `captures` counts a move that captures or promotes. A
+    /// promotion that takes nothing counts as one that takes a pawn.
+    fn capture_index(&self, mv: Move) -> usize {
+        let position = self.game.position();
+        let kind = |square| position.piece_on(square).map(|piece| piece.kind as usize);
+        let taken = kind(mv.to()).unwrap_or(0);
+        (kind(mv.from()).unwrap_or(0) * 64 + mv.to() as usize) * 6 + taken
+    }
+
+    /// Notes that a capture or promotion ended a search.
+    fn remember_capture(&mut self, mv: Move, depth: u8) {
+        let index = self.capture_index(mv);
+        remember(&mut self.captures, index, depth);
+    }
+
+    /// The moves in the order to try them:
     ///
-    /// No opinion on what the pieces are worth goes into it: only what the
-    /// search itself found.
+    /// 1. the one remembered as best;
+    /// 2. captures and promotions that do not lose material, those that win
+    ///    the most valuable piece first, and among equals those that ended
+    ///    searches most often;
+    /// 3. the quiet moves that ended searches at this ply lately;
+    /// 4. captures and promotions that lose material, in the same order;
+    /// 5. the other quiet moves, those that ended searches most often first.
+    ///
+    /// Only moves that are `wanted` are listed.
     ///
     /// The list is one used before, so that no memory has to be found for it.
     /// Give it back to `orders` when done.
-    fn ordered(&mut self, moves: &MoveList, remembered: u16, ply: u8) -> Vec<Move> {
+    fn ordered(
+        &mut self,
+        moves: &MoveList,
+        remembered: u16,
+        ply: u8,
+        wanted: impl Fn(Move) -> bool,
+    ) -> Vec<Move> {
         let ply = usize::from(ply);
         let mut order = mem::take(&mut self.orders[ply]);
-        let mut quiet = mem::take(&mut self.quiet);
+        let mut ranked = mem::take(&mut self.ranked);
         order.clear();
-        quiet.clear();
-        order.extend(moves.iter().filter(|mv| brief(**mv) == remembered));
+        ranked.clear();
         for (place, &mv) in (0..).zip(moves.iter()) {
+            if !wanted(mv) {
+                continue;
+            }
             let brief = brief(mv);
-            if brief == remembered {
-                continue;
-            }
-            if is_forcing(mv) {
-                order.push(mv);
-                continue;
-            }
-            let rank = if brief == self.killers[ply][0] {
-                i32::MAX
+            let turn = if brief == remembered {
+                turn(Stage::Remembered, 0, 0, place)
+            } else if is_forcing(mv) {
+                let position = self.game.position();
+                let stage = if loses_material(position, mv) {
+                    Stage::LosingCapture
+                } else {
+                    Stage::Capture
+                };
+                let count = self.captures[self.capture_index(mv)];
+                turn(stage, gain(position, mv), count, place)
+            } else if brief == self.killers[ply][0] {
+                turn(Stage::Killer, 1, 0, place)
             } else if brief == self.killers[ply][1] {
-                i32::MAX - 1
+                turn(Stage::Killer, 0, 0, place)
             } else {
-                self.history[self.history_index(mv)]
+                turn(Stage::Quiet, 0, self.history[self.history_index(mv)], place)
             };
-            // The place breaks ties: they keep the order they were made in.
-            quiet.push((Reverse(rank), place, mv));
+            ranked.push((turn, mv));
         }
-        quiet.sort_unstable_by_key(|&(rank, place, _)| (rank, place));
-        order.extend(quiet.iter().map(|&(_, _, mv)| mv));
-        self.quiet = quiet;
+        ranked.sort_unstable_by_key(|&(turn, _)| turn);
+        order.extend(ranked.iter().map(|&(_, mv)| mv));
+        self.ranked = ranked;
         order
     }
 
@@ -670,16 +701,50 @@ impl<'a, E: Evaluator> Worker<'a, E> {
     }
 }
 
-/// The moves that capture or promote, then the rest if `all` are wanted.
-///
-/// The order changes how long a search takes, not what is true. It uses no
-/// opinion on what the pieces are worth.
-fn forcing_first(moves: &MoveList, all: bool) -> impl Iterator<Item = Move> {
-    let part = |forcing: bool| {
-        let moves = moves.iter().copied();
-        moves.filter(move |mv| is_forcing(*mv) == forcing)
-    };
-    part(true).chain(all.then(|| part(false)).into_iter().flatten())
+/// Counts a move that ended a search `depth` deep.
+fn remember(counts: &mut [i32], index: usize, depth: u8) {
+    counts[index] += i32::from(depth) * i32::from(depth);
+    // Older experience counts for less as new comes in.
+    if counts[index] > 1 << 20 {
+        for count in counts {
+            *count /= 2;
+        }
+    }
+}
+
+/// How many counters captures have: kinds of piece, squares, and kinds of
+/// piece taken.
+const CAPTURES: usize = 6 * 64 * 6;
+
+/// The parts of the order moves are tried in, first to last.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Stage {
+    Remembered,
+    Capture,
+    Killer,
+    LosingCapture,
+    Quiet,
+}
+
+/// A move and its turn: lower comes sooner.
+type Ranked = (u64, Move);
+
+/// The turn of a move. The stage decides; then the higher `first`, then the
+/// higher `second`, then the earlier place among the moves. One number,
+/// because this is sorted at every position.
+fn turn(stage: Stage, first: i32, second: i32, place: u8) -> u64 {
+    let first = u16::try_from(first).unwrap_or(u16::MAX);
+    let second = u32::try_from(second).unwrap_or(0);
+    let rank = u64::from(first) << 24 | u64::from(second);
+    (stage as u64) << 48 | (!rank & 0xff_ffff_ffff) << 8 | u64::from(place)
+}
+
+/// Whether a capture or promotion loses material in the end.
+fn loses_material(position: &Position, mv: Move) -> bool {
+    // Taking something worth no less than the piece that takes it cannot.
+    let risked = position.piece_on(mv.from()).map_or(0, |p| value(p.kind));
+    let safe = !matches!(mv.kind(), MoveKind::Promotion(_)) && gain(position, mv) >= risked;
+    !safe && exchange(position, mv) < 0
 }
 
 /// Whether a move changes which pieces are on the board.
@@ -694,6 +759,7 @@ const fn is_forcing(mv: Move) -> bool {
 mod tests {
     use super::*;
     use crate::limits::TimeBudget;
+    use std::cmp::Reverse;
 
     /// An evaluator with opinions that mean nothing but never change.
     fn arbitrary(position: &Position) -> i32 {
@@ -710,51 +776,98 @@ mod tests {
 
     const MIDDLEGAME: &str = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
 
-    #[test]
-    fn every_move_is_tried_once_in_order() {
-        let position: Position = MIDDLEGAME.parse().unwrap();
-        let moves = position.legal_moves();
-        let ordered: Vec<Move> = forcing_first(&moves, true).collect();
-        assert_eq!(ordered.len(), moves.len());
-        assert!(moves.iter().all(|mv| ordered.contains(mv)));
-        let split = ordered.partition_point(|&mv| is_forcing(mv));
-        assert!(0 < split && split < moves.len());
-        assert!(!ordered[split..].iter().any(|&mv| is_forcing(mv)));
-        let forcing: Vec<Move> = forcing_first(&moves, false).collect();
-        assert_eq!(forcing, ordered[..split]);
+    /// Runs a question past a worker that has searched nothing yet.
+    fn ask<T>(text: &str, question: impl FnOnce(&mut Worker<'_, fn(&Position) -> i32>) -> T) -> T {
+        let table = TranspositionTable::new(0).unwrap();
+        let stop = StopSignal::default();
+        let evaluator: fn(&Position) -> i32 = arbitrary;
+        let search = Search::new(&evaluator, &table, &stop);
+        let limits = Limits::default();
+        let game = Game::new(text.parse().unwrap());
+        question(&mut Worker::new(&search, &limits, &game))
+    }
+
+    fn find(position: &Position, text: &str) -> Move {
+        position.find_move(text.parse().unwrap()).unwrap()
     }
 
     #[test]
-    fn quiet_moves_that_ended_searches_come_first_among_the_quiet() {
-        let table = TranspositionTable::new(0).unwrap();
-        let stop = StopSignal::default();
-        let search = Search::new(&arbitrary, &table, &stop);
-        let limits = Limits::default();
-        let game = Game::new(MIDDLEGAME.parse().unwrap());
-        let mut worker = Worker::new(&search, &limits, &game);
-        let moves = game.position().legal_moves();
-        let quiet: Vec<Move> = moves
-            .iter()
-            .copied()
-            .filter(|&mv| !is_forcing(mv))
-            .collect();
-        let forcing = moves.len() - quiet.len();
-        let (last, second_last, often) = (quiet[quiet.len() - 1], quiet[quiet.len() - 2], quiet[0]);
-        // `often` ended searches but is no killer at ply 3; the other two
-        // ended the latest ones there, `last` most recently.
-        for _ in 0..3 {
-            worker.remember_quiet(often, 4, 0);
-        }
-        worker.remember_quiet(second_last, 1, 3);
-        worker.remember_quiet(last, 1, 3);
-        worker.remember_quiet(last, 1, 3);
-        let remembered = moves.iter().copied().find(|&mv| is_forcing(mv)).unwrap();
-        let ordered = worker.ordered(&moves, brief(remembered), 3);
-        assert_eq!(ordered.len(), moves.len());
-        assert!(moves.iter().all(|mv| ordered.contains(mv)));
-        assert_eq!(ordered[0], remembered);
-        assert!(ordered[1..forcing].iter().all(|&mv| is_forcing(mv)));
-        assert_eq!(ordered[forcing..forcing + 3], [last, second_last, often]);
+    fn every_move_is_tried_once_in_order() {
+        ask(MIDDLEGAME, |worker| {
+            let position = worker.game.position().clone();
+            let moves = position.legal_moves();
+            // The bishop takes a bishop, protected by a pawn: an even trade.
+            // The knight takes a pawn, and so does the queen, at a loss.
+            let remembered = find(&position, "e1g1");
+            let (second, killer) = (find(&position, "a2a3"), find(&position, "b2b3"));
+            let often = find(&position, "g2g4");
+            for _ in 0..3 {
+                worker.remember_quiet(often, 4, 0);
+            }
+            worker.remember_quiet(second, 1, 3);
+            worker.remember_quiet(killer, 1, 3);
+            worker.remember_quiet(killer, 1, 3);
+            let ordered = worker.ordered(&moves, brief(remembered), 3, |_| true);
+            assert_eq!(ordered.len(), moves.len());
+            assert!(moves.iter().all(|mv| ordered.contains(mv)));
+
+            let stage = |mv: &Move| {
+                if *mv == remembered {
+                    Stage::Remembered
+                } else if is_forcing(*mv) && loses_material(&position, *mv) {
+                    Stage::LosingCapture
+                } else if is_forcing(*mv) {
+                    Stage::Capture
+                } else if [killer, second].contains(mv) {
+                    Stage::Killer
+                } else {
+                    Stage::Quiet
+                }
+            };
+            assert!(ordered.is_sorted_by_key(stage));
+            let part = |wanted: Stage| -> Vec<Move> {
+                let ordered = ordered.iter().copied();
+                ordered.filter(|mv| stage(mv) == wanted).collect()
+            };
+            for captures in [part(Stage::Capture), part(Stage::LosingCapture)] {
+                assert!(captures.len() > 1);
+                assert!(captures.is_sorted_by_key(|mv| Reverse(gain(&position, *mv))));
+            }
+            assert_eq!(part(Stage::Killer), [killer, second]);
+            assert_eq!(part(Stage::Quiet)[0], often);
+
+            let forcing = worker.ordered(&moves, 0, 3, is_forcing);
+            assert_eq!(
+                forcing.len(),
+                moves.iter().filter(|mv| is_forcing(**mv)).count()
+            );
+        });
+    }
+
+    #[test]
+    fn captures_that_ended_searches_come_first_among_equals() {
+        // Either rook can take a free pawn.
+        ask("4k3/8/8/p6p/8/8/8/R3K2R w - - 0 1", |worker| {
+            let moves = worker.game.position().legal_moves();
+            let one = find(worker.game.position(), "a1a5");
+            let other = find(worker.game.position(), "h1h5");
+            for (ended, waits) in [(one, other), (other, one)] {
+                worker.remember_capture(ended, 5);
+                worker.remember_capture(ended, 5);
+                assert_eq!(worker.ordered(&moves, 0, 0, is_forcing), [ended, waits]);
+                worker.remember_capture(waits, 5);
+            }
+        });
+    }
+
+    #[test]
+    fn a_promotion_can_lose_material() {
+        let loses = |text: &str| {
+            let position: Position = text.parse().unwrap();
+            loses_material(&position, find(&position, "a7a8q"))
+        };
+        assert!(!loses("8/P3k3/8/8/8/8/8/4K3 w - - 0 1"));
+        assert!(loses("7r/P3k3/8/8/8/8/8/4K3 w - - 0 1"));
     }
 
     #[test]

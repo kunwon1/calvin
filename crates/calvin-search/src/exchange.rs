@@ -3,7 +3,7 @@
 
 //! Who comes out ahead if both sides keep capturing on one square.
 
-use calvin_core::{Bitboard, Colour, MoveKind, PieceKind, Position, Rank, Square};
+use calvin_core::{Bitboard, Colour, Move, MoveKind, PieceKind, Position, Rank, Square};
 
 use crate::PIECE_VALUES;
 
@@ -32,7 +32,7 @@ const LONGEST: usize = 32;
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[must_use]
-pub fn exchange(position: &Position, mv: calvin_core::Move) -> i32 {
+pub fn exchange(position: &Position, mv: Move) -> i32 {
     let square = mv.to();
     let kind_on = |square| position.piece_on(square).map(|piece| piece.kind);
     let mut occupied = position.occupied() & !Bitboard::from_square(mv.from());
@@ -83,8 +83,21 @@ pub fn exchange(position: &Position, mv: calvin_core::Move) -> i32 {
     balances[0]
 }
 
+/// What a move takes, and what it adds by promoting, before any reply.
+pub(crate) fn gain(position: &Position, mv: Move) -> i32 {
+    let taken = position
+        .piece_on(mv.to())
+        .map_or(0, |piece| value(piece.kind));
+    match mv.kind() {
+        MoveKind::EnPassant => value(PieceKind::Pawn),
+        MoveKind::Promotion(to) => taken + value(to.kind()) - value(PieceKind::Pawn),
+        MoveKind::Castle(_) => 0,
+        _ => taken,
+    }
+}
+
 /// What a piece is worth. A king is never lost, so its value never counts.
-fn value(kind: PieceKind) -> i32 {
+pub(crate) fn value(kind: PieceKind) -> i32 {
     PIECE_VALUES
         .get(kind as usize)
         .map_or(0, |&value| i32::from(value))

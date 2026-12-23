@@ -147,3 +147,9 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - **Checked against the rules.** A test plays out every legal way to go on capturing on the square. Over the 6,806 captures in the 4,038 saved positions the two agree on 99.7%. Those positions are quiet, so the test also takes every position one move later, 283,911 captures: 99.5% have the same value, and 99.8% the same answer to whether the capture loses material.
 - **What it gets wrong** is what it does not look at: in the cases read, mostly pinned pieces and checks. Seeing pins would cost time at every call for a few captures in a thousand, so it is left out.
 - **It takes about 40 ns a capture** on this computer, where finding the legal moves of a position takes about 250.
+
+**Captures in order, 2026-12-22** (step B3; its match has not been played). Captures that do not lose material come first, the most valuable prize first and then by how often such a capture ended a search. Those that lose material wait until after the killer moves. `bench` went from 4,187,446 to 3,163,543 positions.
+- **It saves time, not only positions.** `bench` takes 1.51 seconds where it took 1.79. Over 79 positions from last review's games, searched to depth 9, the total time fell by 25% and the typical position's by 16%. Each position costs more: 2.09 million a second against 2.34.
+- **What each part does**, by leaving it out: with losing captures last of all, `bench` counts 3,373,833; without the capture history, 3,186,689, which takes as long. So the history does little yet. It stays because the plan names it, and the match judges the whole.
+- **Sorting mattered.** The first version compared four things for each pair of moves and gained only 4% in time. Packing them into one number gained the rest.
+- When exchanges are played out, the captures are ordered the same way, but none is skipped yet; that is step B4.
