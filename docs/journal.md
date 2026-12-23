@@ -166,11 +166,11 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - **Both rules rejected on 2026-12-21 gain after all:** principal variation search at the root +12, aspiration windows +31. The aspiration windows were written anew, and the search has been repaired since. They go in with step C7, tested together, as each was only tested alone.
 - **Overflow checks stay for now:** without them Calvin did not gain 10 Elo (-7 ± 12).
 
-**Two rules at the root, 2026-12-22** (step C7; its match has not been played). Later moves at the root are first only asked whether they beat the best, and from depth five the score is first looked for within 40 units of the last one.
+**Two rules at the root, 2026-12-22** (step C7). **They gain 33 ± 19 Elo** over 906 games. Later moves at the root are first only asked whether they beat the best, and from depth five the score is first looked for within 40 units of the last one.
 - `bench` went from 2,959,227 to 2,689,796 positions, and takes 1.32 seconds where it took 1.46. Over the 79 positions of step B3, to depth 9, the total time fell by 3% and the typical position's by 2%, so the match may be a close one.
 - A test expects the score in eleven wrong or right places and finds the same one each time.
 
-**A quicker search of captures, 2026-12-22** (step B5; its match has not been played). Where the depth has run out, only captures and promotions are generated, nothing is generated when leaving things as they are is already good enough, and results are kept in the table.
+**A quicker search of captures, 2026-12-22** (step B5). **It gains 37 ± 20 Elo** over 678 games. Where the depth has run out, only captures and promotions are generated, nothing is generated when leaving things as they are is already good enough, and results are kept in the table.
 - **`bench` takes a third less time**, 0.84 seconds where it took 1.28, and went from 2,689,796 to 2,527,886 positions. Over the 79 positions of step B3, to depth 9, the total time fell by 25% and the typical position's by 22%.
 - **Most of it comes from not generating every move.** Without the table `bench` takes 0.93 seconds, against 0.89 with it in the same runs.
 - **Stalemate is no longer noticed there**, which the plan asked for. A position without moves is noticed one move before the depth runs out, as before.
@@ -203,3 +203,9 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - **`bench` is only a few positions,** so its exact order means little: 75 searching less than 50 is partly luck. Over the 79 positions of step B3, to depth 9, a margin of 75 took 58% less time in total than B5, and 47% less for the typical position; 100 took 29% more in total than 50.
 - **How many plies may be left hardly matters:** four, six and nine gave nearly the same counts.
 - The check only says what the rest of the search, with the same rules, would have answered; it does not prove a position was judged rightly.
+
+**Not passed: keeping time back for the moves still expected, 2026-12-23** (step A5, second try). Over 20,000 games at 10 s without increment, bounds [-5, 0], it came out at -3.6 ± 3.4 Elo: neither accepted nor rejected.
+- Neither side lost a game on time, so again the match shows only the cost, not what the change is for: long games against a slow connection.
+- It stays out of the release. Whether a few Elo are worth never running out of time on Lichess is for David to decide.
+
+**The new version against 0.3.0, 2026-12-23.** The version after step C2 won 256, lost 6 and drew 38 of 300 games at 30 s + 0.3, none lost on time: +417 ± 56 Elo (`results/c2-against-release-030.txt`). Against other engines the gain will be smaller; the game review measures that.

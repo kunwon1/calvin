@@ -1,4 +1,4 @@
-*Draft of 2026-12-23. The gaps in [square brackets] wait for the game review and the last matches. Not published.*
+*Draft of 2026-12-23. The gaps in [square brackets] wait for the game review and the release itself. Not published.*
 
 Calvin 0.4.0 looks much deeper in the same time than 0.3.0, with the same network. Calvin is a chess engine written in Rust whose evaluation is learned entirely from games it plays against itself, starting from random numbers. It is written with an AI assistant: the code is written by Claude, an AI model made by Anthropic, under the direction of David Moore.
 
@@ -25,8 +25,8 @@ Against Calvin's own earlier builds, under fastchess with balanced openings, 8 s
 | **0.4.0 vs 0.3.0, 30 s + 0.3** | 300 | +417 ± 56 |
 | Captures in a better order | 500 | +50 ± 24 |
 | Every capture that loses nothing | 408 | +73 ± 29 |
-| Search from the last score | [C7] | [C7] |
-| Only captures generated | [B5] | [B5] |
+| Search from the last score | 906 | +33 ± 19 |
+| Only captures generated | 678 | +37 ± 20 |
 | Positions far ahead passed over | 232 | +142 ± 37 |
 
 No game in these matches was lost on time. The error bars are 95% intervals. The figures of the single steps run high, because each match stopped as soon as its result was clear. Gains against an engine's own earlier version also overstate what other opponents would see.
