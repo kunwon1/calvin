@@ -15,3 +15,5 @@ Eight timed matches through Levy at 8 s + 0.08, bounds [0, 10], at most 20,000 g
 - **The speed of A8's two builds** is also measured with `bench`, ten times each in turns, while nothing else runs.
 
 **Tried on 2026-12-22 before renting:** the builds and all eight matches with 4 games each at 1 s + 0.01 on Windows; the deadline, a failing match and the storing of results on Linux, with stand-ins for the programs. The set-up of the server itself is that of the earlier jobs.
+
+**First run, 2026-12-22:** no match could start, because the job named fastchess by a relative path; the server deleted itself after about 5 minutes. All nine builds had the right `bench` count there, and without overflow checks `bench` was 2.9% faster (2.71 against 2.64 million positions a second, ten runs each). The path is fixed, and the failure and the fix were both seen in the Linux rehearsal.

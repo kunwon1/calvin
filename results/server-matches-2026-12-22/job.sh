@@ -139,7 +139,7 @@ play() {
     record=src/main/target/levy/$name.pgn
     (
         cd src/main
-        FASTCHESS=../../bin/fastchess exec timeout --signal=TERM --kill-after=60 "$left" \
+        FASTCHESS=$job/bin/fastchess exec timeout --signal=TERM --kill-after=60 "$left" \
             target/release/levy match "name=$name" "new=../../bin/$new" "old=../../bin/$old" \
             "tc=$tc" elo0=0 elo1=10 "games=$games" "at-once=$at_once" \
             "about=$about, commit cc03236; $where"
