@@ -1,5 +1,3 @@
-*Draft of 2026-12-23. The gap in [square brackets] waits for the release itself. Not published.*
-
 Calvin 0.4.0 looks much deeper in the same time than 0.3.0, with the same network. Calvin is a chess engine written in Rust whose evaluation is learned entirely from games it plays against itself, starting from random numbers. It is written with an AI assistant: the code is written by Claude, an AI model made by Anthropic, under the direction of David Moore.
 
 ## What is new
@@ -59,4 +57,4 @@ Every match is recorded in [`results/`](https://github.com/kunwon1/calvin/tree/v
 
 Calvin is a UCI engine: add the program to a chess GUI such as Cute Chess or Arena. The network is built in; no other files are needed. `calvin bench` should print 1415176 nodes.
 
-Both are built by the release workflow from commit [commit] with Rust 1.100.1. Licence: GPL-3.0-or-later.
+Both are built by the release workflow from commit 7f1f614 with Rust 1.100.1. Licence: GPL-3.0-or-later.

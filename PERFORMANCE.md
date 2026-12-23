@@ -2,6 +2,23 @@
 
 Speed measurements, including what the project's safety rules cost. Each entry names the machine, the build and the command, so it can be repeated.
 
+## 2026-12-23: the profile of Calvin 0.4.0
+
+The last profile of [issue 7](https://github.com/kunwon1/calvin/issues/7), taken after the search for captures stopped generating every legal move (step B5). `bench` ran at about 3.5 million positions a second. No function takes more than 12% of the time, so there is no single large cost left to remove.
+
+| Function | Own time |
+|---|---|
+| Playing out captures (`settle`) | 11.8% |
+| Ordering moves (`ordered`), without the sorting | 10.6% |
+| The main search (`node`) | 8.4% |
+| Copying memory, shown as `_intrinsic_setjmpex` | 6.0% |
+| Sorting moves, largest part | 5.8% |
+| Finding moves of pieces (`piece_moves`) | 5.3% |
+| Updating the network's views (`change`) | 5.0% |
+
+- **With everything merged into it,** following the network's views through a move takes 11.8%. A wider network will make that the largest part.
+- **Machine:** Intel i5-9500, Windows 10, with the Lichess bot running. 2,584 samples in 12 runs of `bench` (1,415,176 positions), so shares of 1% or less mean little. The whole list is in `results/profile-2026-12-22/0.4.0-bench.txt`.
+
 ## 2026-12-23: what overflow checks cost
 
 Calvin at commit `cc03236`, built with overflow checks and without, on a rented OVH C3-64:

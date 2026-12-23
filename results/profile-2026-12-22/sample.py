@@ -10,7 +10,7 @@ CARGO_PROFILE_RELEASE_DEBUG=true.
 Code of the system's own libraries goes under the nearest name they publish:
 `_intrinsic_setjmpex` is really the copying of memory.
 """
-import collections, ctypes as C, ctypes.wintypes as W, subprocess, sys, threading, time
+import collections, ctypes as C, ctypes.wintypes as W, os, subprocess, sys, threading, time
 
 k = C.WinDLL("kernel32", use_last_error=True)
 d = C.WinDLL("dbghelp", use_last_error=True)
@@ -96,6 +96,8 @@ def chain(proc, at):
 
 def main():
     repeats, result, *command = sys.argv[1:]
+    # Windows does not find a program by a relative path with forward slashes.
+    command[0] = os.path.abspath(command[0])
     given = None
     if "--" in command:
         cut = command.index("--")
