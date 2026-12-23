@@ -26,8 +26,8 @@ if [ ! -e "$builds/complete" ]; then
 fi
 play() { # name, new, old, what is asked
     [ -e "results/rule-$1.txt" ] && return
-    target/release/levy match "name=rule-$1" "new=$builds/$2.exe" "old=$builds/$3.exe" \
-        elo0=0 elo1=10 "about=step A6: $4, commit cc03236 and $here"
+    target/release/levy match --name "rule-$1" --new "$builds/$2.exe" --old "$builds/$3.exe" \
+        --elo0 0 --elo1 10 --about "step A6: $4, commit cc03236 and $here"
 }
 play null-move main no-null-move "with null move against without"
 play late-reductions main no-late-reductions "with late move reductions against without"
