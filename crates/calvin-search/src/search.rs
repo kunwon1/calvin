@@ -23,6 +23,11 @@ use crate::table::{Bound, Entry, TranspositionTable, brief};
 /// The deepest a search goes when nothing else ends it.
 const MAX_DEPTH: u8 = 100;
 
+/// How far from the last depth's score the next one is looked for at first, and
+/// how far before looking everywhere, in the network's units.
+const NEAR: i32 = 40;
+const FAR: i32 = 1000;
+
 /// How many moves are made after the depth has run out before only captures on
 /// one square are followed.
 const FREE_CAPTURES: u8 = 6;
@@ -282,7 +287,13 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         let mut complete = true;
         while complete && found.len() < wanted && !order.is_empty() {
             let line;
-            (line, complete) = self.best_line(depth, &order);
+            let expected = previous.first().map(|line| line.score);
+            (line, complete) = match expected {
+                Some(score) if wanted == 1 && depth >= 5 && score.plies_to_mate().is_none() => {
+                    self.best_line_near(score, depth, &mut order)
+                }
+                _ => self.best_line(depth, &order, -Score::INFINITE, Score::INFINITE),
+            };
             if let Some(line) = line {
                 order.retain(|mv| line.moves.first() != Some(mv));
                 found.push(line);
@@ -299,22 +310,85 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         (found, complete)
     }
 
+    /// The best line, looked for first only among scores near the expected
+    /// one, then ever further from it on the side where it turned out to be
+    /// (aspiration windows).
+    fn best_line_near(
+        &mut self,
+        expected: Score,
+        depth: u8,
+        order: &mut [Move],
+    ) -> (Option<Line>, bool) {
+        let expected = i32::from(expected.value());
+        let (mut below, mut above) = (NEAR, NEAR);
+        loop {
+            let alpha = if below > FAR {
+                -Score::INFINITE
+            } else {
+                Score::evaluation(expected - below)
+            };
+            let beta = if above > FAR {
+                Score::INFINITE
+            } else {
+                Score::evaluation(expected + above)
+            };
+            let (line, complete) = self.best_line(depth, order, alpha, beta);
+            match &line {
+                _ if !complete => return (line, complete),
+                None if alpha > -Score::INFINITE => below *= 4,
+                Some(found) if found.score >= beta && beta < Score::INFINITE => {
+                    above *= 4;
+                    // It is the likely best, so it goes first.
+                    if let Some(place) = order.iter().position(|mv| *mv == found.moves[0]) {
+                        order[..=place].rotate_right(1);
+                    }
+                }
+                _ => return (line, complete),
+            }
+        }
+    }
+
     /// The best line that starts with one of the given moves, as far as there
     /// was time to find one, and whether every move was tried.
-    fn best_line(&mut self, depth: u8, moves: &[Move]) -> (Option<Line>, bool) {
+    ///
+    /// Only a score above `alpha` counts, and one of `beta` or more ends the
+    /// search for a better one. As in `node`, moves after the first are first
+    /// only asked whether they beat the best so far.
+    fn best_line(
+        &mut self,
+        depth: u8,
+        moves: &[Move],
+        mut alpha: Score,
+        beta: Score,
+    ) -> (Option<Line>, bool) {
         let mut best: Option<Line> = None;
         if self.count_node().is_none() {
             return (best, false);
         }
-        for &mv in moves {
-            let alpha = best.as_ref().map_or(-Score::INFINITE, |line| line.score);
-            let Some(score) = self.try_move(mv, depth - 1, 0, alpha, Score::INFINITE) else {
+        for (tried, &mv) in moves.iter().enumerate() {
+            let mut score = None;
+            if tried > 0 {
+                score = self.try_move(mv, depth - 1, 0, alpha, alpha.just_above());
+                match score {
+                    None => return (best, false),
+                    Some(probe) if probe <= alpha => continue,
+                    Some(_) => {}
+                }
+            }
+            if score.is_none_or(|probe| probe < beta) {
+                score = self.try_move(mv, depth - 1, 0, alpha, beta);
+            }
+            let Some(score) = score else {
                 return (best, false);
             };
             if score > alpha {
+                alpha = score;
                 self.extend_line(mv, 0);
                 let moves = self.lines[0].clone();
                 best = Some(Line { score, moves });
+                if score >= beta {
+                    break;
+                }
             }
         }
         (best, true)
@@ -913,6 +987,35 @@ mod tests {
         for (text, most) in [(MIDDLEGAME, 1000), (queens, 50_000)] {
             let (_, nodes) = settled(text);
             assert!(nodes < most, "{nodes} positions in {text}");
+        }
+    }
+
+    /// Wherever the score is expected, the same one is found in the end. At
+    /// this depth the search leaves out nothing that could change it.
+    #[test]
+    fn a_wrong_expectation_does_not_change_the_score() {
+        for text in [MIDDLEGAME, "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1"] {
+            let look = |expected: Option<i32>| {
+                ask(text, |worker| {
+                    let mut order = worker.game.position().legal_moves().to_vec();
+                    let (all, far) = (Score::INFINITE, order.len());
+                    let (line, complete) = match expected {
+                        Some(value) => {
+                            let score = Score::evaluation(value);
+                            worker.best_line_near(score, 2, &mut order)
+                        }
+                        None => worker.best_line(2, &order, -all, all),
+                    };
+                    assert!(complete && order.len() == far);
+                    line.unwrap()
+                })
+            };
+            let right = look(None);
+            let score = i32::from(right.score.value());
+            for off in [-20_000, -500, -100, -40, -1, 0, 1, 40, 100, 500, 20_000] {
+                let found = look(Some(score + off));
+                assert_eq!(found.score, right.score, "{off} off in {text}");
+            }
         }
     }
 

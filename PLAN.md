@@ -124,7 +124,7 @@ The order follows the Chess Programming Wiki's "Search Progression". Each is imp
 - **C4. Late move reductions by formula**: growing with depth and with how late the move is (the logarithmic form), less for moves with a good history, more outside the main line.
 - **C5. History that also punishes**: when a quiet move ends a search, the quiet moves tried before it lose as much as it gains, with the bounded update the History Heuristic page describes.
 - **C6. Tuning by SPSA.** From here on, every number in the search is a named, tunable value, and a tuning run on our own games sets them. Use OpenBench's tuning (step F1) if it is up; otherwise a small tuner in tooling. Tune after C5 and again at the end of the step.
-- **C7. Aspiration windows, and principal variation search at the root.** Taken first (decision 59). A6 showed that each gains alone. Put both in, and test them together against neither.
+- **C7. Aspiration windows, and principal variation search at the root** (*written 2026-12-22, its match not played yet*). Taken first (decision 59). A6 showed that each gains alone. Put both in, and test them together against neither.
 - **C8. Late move pruning and futility pruning.**
 - **C9. Internal iterative reductions**: a position with no remembered move is searched a ply less deeply.
 - **C10. Whether the position is improving**, as an input to C2, C4 and C8.

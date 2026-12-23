@@ -165,3 +165,7 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - **All five rules of the search earn their place:** killer moves and history +161, late move reductions +113, null move +110, the check extension +16, principal variation search +14.
 - **Both rules rejected on 2026-12-21 gain after all:** principal variation search at the root +12, aspiration windows +31. The aspiration windows were written anew, and the search has been repaired since. They go in with step C7, tested together, as each was only tested alone.
 - **Overflow checks stay for now:** without them Calvin did not gain 10 Elo (-7 ± 12).
+
+**Two rules at the root, 2026-12-22** (step C7; its match has not been played). Later moves at the root are first only asked whether they beat the best, and from depth five the score is first looked for within 40 units of the last one.
+- `bench` went from 2,959,227 to 2,689,796 positions, and takes 1.32 seconds where it took 1.46. Over the 79 positions of step B3, to depth 9, the total time fell by 3% and the typical position's by 2%, so the match may be a close one.
+- A test expects the score in eleven wrong or right places and finds the same one each time.
