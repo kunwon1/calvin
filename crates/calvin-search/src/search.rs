@@ -28,6 +28,12 @@ const MAX_DEPTH: u8 = 100;
 const NEAR: i32 = 40;
 const FAR: i32 = 1000;
 
+/// How far above the target an evaluation must be for each ply left, in the
+/// network's units, for a position to be passed over, and how many plies may
+/// be left at most.
+const FAR_AHEAD: i32 = 75;
+const FAR_AHEAD_DEPTH: u8 = 6;
+
 /// How many moves are made after the depth has run out before only captures on
 /// one square are followed.
 const FREE_CAPTURES: u8 = 6;
@@ -115,7 +121,8 @@ pub struct Search<'a, E> {
     evaluator: &'a E,
     table: &'a TranspositionTable,
     stop: &'a StopSignal,
-    /// Whether moves late in the order may be searched less deeply.
+    /// Whether moves late in the order may be searched less deeply, and
+    /// positions far ahead near the end of the depth not at all.
     reduces: bool,
 }
 
@@ -136,8 +143,9 @@ impl<'a, E: Evaluator> Search<'a, E> {
     }
 
     /// The same search, but one that never looks at a move less deeply than
-    /// the others: every move gets the full depth, so a search `n` plies
-    /// deep finds every checkmate in `n`. Slower; for tests.
+    /// the others or passes over a position that is far ahead: every move gets
+    /// the full depth, so a search `n` plies deep finds every checkmate in
+    /// `n`. Slower; for tests.
     #[must_use]
     pub const fn without_reductions(self) -> Self {
         Self {
@@ -457,6 +465,11 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             return Some(score);
         }
 
+        if beta <= alpha.just_above()
+            && let Some(score) = self.far_ahead(depth, beta)
+        {
+            return Some(score);
+        }
         let moves = self.game.position().legal_moves();
         if moves.is_empty() {
             return Some(self.score_without_moves(ply));
@@ -638,6 +651,26 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         let check = self.game.position().in_check();
         self.game.take_back(mv, undo);
         check
+    }
+
+    /// A score of at least `beta` if the evaluation is so far above it that
+    /// the few moves left are unlikely to bring it down (reverse futility
+    /// pruning). Not asked in check, nor when a checkmate is at stake.
+    ///
+    /// Only for windows one point wide, so that the main line is always
+    /// searched in full.
+    fn far_ahead(&self, depth: u8, beta: Score) -> Option<Score> {
+        let position = self.game.position();
+        if !self.search.reduces
+            || depth > FAR_AHEAD_DEPTH
+            || beta.plies_to_mate().is_some()
+            || position.in_check()
+        {
+            return None;
+        }
+        let evaluation = self.search.evaluator.evaluate(self.state(), position);
+        let sure = Score::evaluation(evaluation - FAR_AHEAD * i32::from(depth));
+        (sure >= beta).then_some(sure)
     }
 
     /// A score of at least `beta` if passing the turn is already that good.
@@ -876,12 +909,13 @@ mod tests {
 
     const MIDDLEGAME: &str = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
 
-    /// Runs a question past a worker that has searched nothing yet.
+    /// Runs a question past a worker that has searched nothing yet, and that
+    /// leaves nothing out.
     fn ask<T>(text: &str, question: impl FnOnce(&mut Worker<'_, fn(&Position) -> i32>) -> T) -> T {
         let table = TranspositionTable::new(0).unwrap();
         let stop = StopSignal::default();
         let evaluator: fn(&Position) -> i32 = arbitrary;
-        let search = Search::new(&evaluator, &table, &stop);
+        let search = Search::new(&evaluator, &table, &stop).without_reductions();
         let limits = Limits::default();
         let game = Game::new(text.parse().unwrap());
         question(&mut Worker::new(&search, &limits, &game))
@@ -1009,8 +1043,8 @@ mod tests {
         }
     }
 
-    /// Wherever the score is expected, the same one is found in the end. At
-    /// this depth the search leaves out nothing that could change it.
+    /// Wherever the score is expected, the same one is found in the end, by
+    /// a search that leaves out nothing that could change it.
     #[test]
     fn a_wrong_expectation_does_not_change_the_score() {
         for text in [MIDDLEGAME, "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1"] {
@@ -1036,6 +1070,33 @@ mod tests {
                 assert_eq!(found.score, right.score, "{off} off in {text}");
             }
         }
+    }
+
+    #[test]
+    fn positions_far_ahead_are_passed_over() {
+        let ahead = |text: &str, depth, beta, exact: bool| {
+            let table = TranspositionTable::new(0).unwrap();
+            let stop = StopSignal::default();
+            let evaluator = |_: &Position| 1000;
+            let mut search = Search::new(&evaluator, &table, &stop);
+            if exact {
+                search = search.without_reductions();
+            }
+            let limits = Limits::default();
+            let game = Game::new(text.parse().unwrap());
+            Worker::new(&search, &limits, &game).far_ahead(depth, beta)
+        };
+        for depth in 1..=FAR_AHEAD_DEPTH {
+            let sure = Score::evaluation(1000 - FAR_AHEAD * i32::from(depth));
+            assert_eq!(ahead(MIDDLEGAME, depth, sure, false), Some(sure));
+            assert_eq!(ahead(MIDDLEGAME, depth, sure.just_above(), false), None);
+            assert_eq!(ahead(MIDDLEGAME, depth, sure, true), None);
+        }
+        let low = Score::DRAW;
+        assert_eq!(ahead(MIDDLEGAME, FAR_AHEAD_DEPTH + 1, low, false), None);
+        assert_eq!(ahead(MIDDLEGAME, 1, Score::mated_at(4), false), None);
+        let in_check = "4k3/8/8/8/8/8/4r3/4K3 w - - 0 1";
+        assert_eq!(ahead(in_check, 1, low, false), None);
     }
 
     #[test]

@@ -188,3 +188,18 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - **Kira is too quick for it.** The table saved 4% of 2.1 million evaluations, and looking after them cost more than that.
 - **Evaluating in the main search costs about 2%.** Nothing uses it yet, so it goes in with C2, which has to win that back.
 - The version with the table works and is tested. It is on the branch `keep-evaluations` (`2050faf`), for when a larger network makes evaluations dear.
+
+**Positions far ahead are passed over, 2026-12-22** (step C2, with C1 inside; its match has not been played). With at most six plies left, a position whose evaluation is far enough above the target is not searched.
+- **The margin was chosen by measuring four.** For every sixteenth position passed over in `bench`, the search it saves was done after all, to see whether the score would have fallen short of the target:
+
+| Margin for each ply, in Kira's units | `bench` | Time | Wrongly passed over |
+|---|---|---|---|
+| None (B5) | 2,527,886 | 0.90 s | |
+| 50 | 1,691,673 | 0.52 s | 16 of 14,195 |
+| **75** | **1,415,176** | **0.45 s** | **2 of 12,144** |
+| 100 | 1,907,660 | 0.61 s | 3 of 10,892 |
+| 150 | 1,976,126 | 0.65 s | 1 of 8,936 |
+
+- **`bench` is only a few positions,** so its exact order means little: 75 searching less than 50 is partly luck. Over the 79 positions of step B3, to depth 9, a margin of 75 took 58% less time in total than B5, and 47% less for the typical position; 100 took 29% more in total than 50.
+- **How many plies may be left hardly matters:** four, six and nine gave nearly the same counts.
+- The check only says what the rest of the search, with the same rules, would have answered; it does not prove a position was judged rightly.

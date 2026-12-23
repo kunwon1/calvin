@@ -78,7 +78,7 @@ fn shortcuts_do_not_change_the_score() {
     // With no table, a search at one depth is exactly minimax.
     let table = TranspositionTable::new(0).unwrap();
     let stop = StopSignal::default();
-    let search = Search::new(&arbitrary, &table, &stop);
+    let search = Search::new(&arbitrary, &table, &stop).without_reductions();
     let mut compared = 0;
     for _ in 0..60 {
         let mut position = Position::start();
