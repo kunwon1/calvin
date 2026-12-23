@@ -1,0 +1,9 @@
+main 4187446
+no-null-move 8352700
+no-late-reductions 11819513
+no-killers-history 5021825
+no-principal-variation 4617190
+no-check-extension 2482654
+root-principal-variation 4401644
+aspiration-windows 4089031
+no-overflow-checks 4187446

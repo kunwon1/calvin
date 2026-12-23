@@ -94,7 +94,7 @@ Nothing here should make Calvin much stronger. All of it has to be right before 
   - The release workflow fails if the tagged commit has no `Bench:` line to check, and runs only after CI has passed on that commit. **Done 2026-12-22.**
   - Every CI job has a time limit. **Done 2026-12-22.**
   - The deviation check sees `#[cfg_attr(.., allow(..))]`. **Done 2026-12-22.**
-  - Measure what overflow checks cost in the released build (old open item 5) by a timed match, and record it in `PERFORMANCE.md`. They stay on unless David decides otherwise.
+  - Measure what overflow checks cost in the released build (old open item 5) by a timed match, and record it in `PERFORMANCE.md`. They stay on unless David decides otherwise. The match is prepared, with those of A6, in `results/server-matches-2026-12-22/`.
   - *Done when* each has a test or a run that shows it.
 - **A9. Tooling on standard crates** ([issue 5](https://github.com/kunwon1/calvin/issues/5)). Not in the way of the chess work; do it between matches. *Done when* the issue's list is empty. **All but the cloud tooling done 2026-12-22** (`docs/journal.md`); `xtask/src/cloud/` waits for issue 6.
 

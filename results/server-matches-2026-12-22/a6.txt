@@ -1,0 +1,7 @@
+rule-null-move main no-null-move step A6: with null move against without
+rule-late-reductions main no-late-reductions step A6: with late move reductions against without
+rule-killers-history main no-killers-history step A6: with killer moves and history against without
+rule-check-extension main no-check-extension step A6: with the check extension against without
+rule-principal-variation main no-principal-variation step A6: with principal variation search against without
+rule-root-principal-variation root-principal-variation main step A6: with principal variation search at the root against without
+rule-aspiration-windows aspiration-windows main step A6: with aspiration windows against without
