@@ -139,7 +139,7 @@ After every four or five kept items: a release (decision 37), the match against 
 
 **With the next release, renew the GitHub page** (David, 2026-12-22):
 - A graph of Calvin's Elo by release, in `README.md`, drawn by `cargo xtask chart`: one point for each release, only ratings measured against other engines (David, 2026-12-22). Each release adds a line to `docs/strength.txt`.
-- Some badges. Which ones fit, and whether to use third-party services for them, is to be settled with David then.
+- Four badges: CI, the latest release, the licence, and the bot's blitz rating on Lichess (David, 2026-12-22). All but CI come from shields.io.
 
 *Step C is done when* each item is kept or rejected by a match, the numbers are tuned, and a release carries the result.
 

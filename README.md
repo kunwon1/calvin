@@ -1,5 +1,10 @@
 # Calvin
 
+[![CI](https://github.com/kunwon1/calvin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kunwon1/calvin/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/kunwon1/calvin)](https://github.com/kunwon1/calvin/releases)
+[![Licence: GPL-3.0-or-later](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue)](LICENSE)
+[![Blitz rating on Lichess](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Flichess.org%2Fapi%2Fuser%2Fcalvinbot9000&query=%24.perfs.blitz.rating&label=lichess%20blitz&color=blue)](https://lichess.org/@/calvinbot9000)
+
 **Calvin is written with an AI assistant.** The code in this repository is written by Claude, an AI model made by Anthropic, under the direction of David Moore, who sets the goals and makes the design decisions.
 
 Calvin is given the rules of chess and nothing else. Its evaluation is learned entirely from games it plays against itself, starting from random numbers. No code or data from other chess engines is copied into it, and [`PROVENANCE.md`](PROVENANCE.md) records the paper or description each technique was implemented from.
