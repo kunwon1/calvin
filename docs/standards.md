@@ -110,7 +110,7 @@ A crate `kira-cuda`, our own CUDA kernels behind a safe wrapper, was planned her
 - **Licensing hygiene:** `LICENSE` file, SPDX identifier in every source file, REUSE-compliant layout.
 - **Versioning:** Semantic Versioning, a Keep-a-Changelog changelog, signed release tags.
 - **Repository documents:** `README`, `CONTRIBUTING`, `ARCHITECTURE.md`, `PROVENANCE.md`, `DEVIATIONS.md`, `PERFORMANCE.md`.
-- **Platforms:** developed on Windows; Linux and macOS built and tested in CI.
+- **Platforms:** developed on Windows; Linux built and tested in CI; macOS tested in a workflow of its own that nothing waits for (decision 60).
 
 ### 6.6 Design rules
 
@@ -184,7 +184,7 @@ Hooks can be bypassed locally, so CI stays the authority. Branch protection on t
 Required on every push:
 
 - format check; Clippy at deny level; documentation build;
-- tests on Linux, Windows and macOS; minimum-supported-version build;
+- tests on Linux and Windows (macOS too, but not required: decision 60); minimum-supported-version build;
 - builds for each CPU level (baseline, AVX2, AVX-512, ARM64);
 - coverage floor and ratchet;
 - `cargo-deny`; licence-header check; deviation-register check;
