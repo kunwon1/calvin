@@ -107,6 +107,14 @@ mod tests {
     }
 
     #[test]
+    fn a_position_that_came_up_before_has_another_key() {
+        let key = crate::Position::start().key();
+        assert_ne!(key.recurring(), key);
+        assert_eq!(key.recurring().value(), key.value() ^ NUMBERS.recurring);
+        assert_eq!(key.recurring().recurring(), key);
+    }
+
+    #[test]
     fn all_numbers_differ() {
         let mut all: Vec<u64> = NUMBERS
             .pieces
