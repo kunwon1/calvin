@@ -9,7 +9,7 @@ use std::io::BufWriter;
 use std::num::NonZero;
 use std::path::{Path, PathBuf};
 
-use kira_datagen::{GameSettings, Record, generate, read_records, write_records};
+use kira_datagen::{DataError, GameSettings, Record, RecordFiles, generate, write_records};
 use kira_net::Network;
 use kira_train::{Lessons, TrainSettings, export, train};
 
@@ -135,7 +135,8 @@ pub fn run_round(
         data.decided
     ));
 
-    let (training, validation) = gather(folders, plan, number, &data.records)?;
+    let (training, validation) = gather(folders, plan, number, data.records.len())?;
+    let trained_on = training.count();
     let settings = TrainSettings {
         seed,
         lessons: Lessons {
@@ -150,13 +151,14 @@ pub fn run_round(
         ..plan.training
     };
     let mut loss = f64::INFINITY;
-    let model = train(&training, &validation, &settings, |report| {
+    let model = train(training, &validation, &settings, |report| {
         loss = loss.min(report.validation_loss);
         say(&format!(
             "epoch {}: loss {:.5}, on positions kept aside {:.5}",
             report.epoch, report.training_loss, report.validation_loss
         ));
     });
+    let model = model.map_err(LevyError::part)?;
     let candidate = folders.work.join(format!("round-{number:03}.kira"));
     let trained = export(&model).map_err(LevyError::part)?;
     let bytes = trained.to_bytes();
@@ -182,7 +184,7 @@ pub fn run_round(
         number,
         opponent: &best_name,
         decided: data.decided,
-        trained_on: training.len(),
+        trained_on,
         settings: &settings,
         loss,
         finished,
@@ -204,7 +206,7 @@ struct Facts<'a> {
     number: u32,
     opponent: &'a str,
     decided: usize,
-    trained_on: usize,
+    trained_on: u64,
     settings: &'a TrainSettings,
     loss: f64,
     finished: Finishing,
@@ -257,23 +259,24 @@ fn data_path(folders: &Folders, round: u32) -> PathBuf {
 }
 
 /// The positions to train on and those to check on. The newest games go aside,
-/// because those are by the best player so far.
+/// because those are by the best player so far. `newest` says how many those
+/// are.
 fn gather(
     folders: &Folders,
     plan: &Plan,
     number: u32,
-    newest: &[Record],
-) -> Result<(Vec<Record>, Vec<Record>), LevyError> {
-    let mut training = Vec::new();
-    for round in number.saturating_sub(plan.window - 1).max(1)..number {
+    newest: usize,
+) -> Result<(RecordFiles, Vec<Record>), LevyError> {
+    let mut training = RecordFiles::default();
+    for round in number.saturating_sub(plan.window - 1).max(1)..=number {
         let path = data_path(folders, round);
-        let file = File::open(&path).map_err(LevyError::about(&path))?;
-        training.extend(read_records(file).map_err(LevyError::part)?);
+        training.add(&path).map_err(|error| match error {
+            DataError::Io(error) => LevyError::about(&path)(error),
+            other => LevyError::part(other),
+        })?;
     }
-    let kept = newest.len() / KEPT_ASIDE;
-    let (first, aside) = newest.split_at(newest.len() - kept);
-    training.extend(first);
-    Ok((training, aside.to_vec()))
+    let aside = training.take_last(u64::try_from(newest / KEPT_ASIDE).unwrap_or(0));
+    Ok((training, aside.map_err(LevyError::part)?))
 }
 
 #[cfg(test)]
@@ -382,14 +385,14 @@ mod tests {
             NonZero::<usize>::MIN,
         );
         let records = records.unwrap().records;
-        for round in 1..=3 {
+        for round in 1..=4 {
             let file = File::create(data_path(&folders, round)).unwrap();
             write_records(file, &records).unwrap();
         }
         let count = |number| {
-            let (training, aside) = gather(&folders, &plan(), number, &records).unwrap();
+            let (training, aside) = gather(&folders, &plan(), number, records.len()).unwrap();
             assert_eq!(aside.len(), records.len() / KEPT_ASIDE);
-            training.len() + aside.len()
+            usize::try_from(training.count()).unwrap() + aside.len()
         };
         assert_eq!(count(1), records.len());
         assert_eq!(count(2), 2 * records.len());

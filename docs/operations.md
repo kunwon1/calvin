@@ -32,7 +32,7 @@ Not needed: the CUDA port was dropped on 2026-12-21 (decision 48).
 First planned as an optional later lever; in regular use since 2026-12-21 for learning rounds, timed SPRTs, outside-engine matches and the game review.
 
 - **Helps most:** self-play data generation and SPRT testing, both CPU-bound and cleanly divisible.
-- **Helps too:** training, once a round's data is large. The trainer splits each batch into a fixed six parts, so it uses six processors whatever the machine has; that number is to be raised, once, before the larger rounds (`PLAN.md`, step D).
+- **Helps too:** training, once a round's data is large. The trainer uses up to 32 processors, and gives the same network whatever the number. Build it with `RUSTFLAGS="-C target-cpu=x86-64-v3"` where the processor has AVX2: the same network again, in two thirds of the time.
 - **Free to prepare for now:** the data generator and Levy are workers that take a job and return a result file, deterministic from a seed, so remote results can be spot-checked locally.
 - **Constraint:** a single timed SPRT should not mix machine types. Fixed-node tests have no such limit.
 - **Cost control:** short-lived interruptible instances suit this work. Set a budget before the first rental.

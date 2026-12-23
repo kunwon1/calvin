@@ -72,13 +72,9 @@ impl Model {
             .chain([slice::from_ref(&self.output_bias)])
     }
 
-    /// Adds another set of numbers to this one, each times `share`.
-    pub(crate) fn add_share(&mut self, other: &Self, share: f32) {
-        for (total, layer) in self.layers_mut().zip(other.layers()) {
-            for (total, number) in total.iter_mut().zip(layer) {
-                *total += number * share;
-            }
-        }
+    /// Makes every number zero.
+    pub(crate) fn clear(&mut self) {
+        self.layers_mut().for_each(|layer| layer.fill(0.0));
     }
 
     /// The hidden layer for one view, before the cut-off.
@@ -105,14 +101,12 @@ impl Model {
     /// possible is zero for targets of 0 and 1.
     #[must_use]
     pub fn loss(&self, example: &Example) -> f64 {
-        let answer = f64::from(self.answer(example));
-        // ln(1 + e^x), written so that large numbers do not overflow.
-        let softplus = answer.max(0.0) + ln_1p(exp(-answer.abs()));
-        softplus - f64::from(example.target) * answer
+        cross_entropy(self.answer(example), example.target)
     }
 
     /// Adds to `gradient` how the loss on an example changes with each weight.
-    pub fn add_gradient(&self, example: &Example, gradient: &mut Self) {
+    /// Returns the loss.
+    pub fn add_gradient(&self, example: &Example, gradient: &mut Self) -> f64 {
         let [own, other] = &self.outputs;
         let mut hidden = [[0.0; HIDDEN]; 2];
         let mut answer = self.output_bias;
@@ -144,7 +138,15 @@ impl Model {
                 }
             }
         }
+        cross_entropy(answer, example.target)
     }
+}
+
+fn cross_entropy(answer: f32, target: f32) -> f64 {
+    let answer = f64::from(answer);
+    // ln(1 + e^x), written so that large numbers do not overflow.
+    let softplus = answer.max(0.0) + ln_1p(exp(-answer.abs()));
+    softplus - f64::from(target) * answer
 }
 
 fn add(total: &mut Layer, layer: &Layer) {
@@ -157,12 +159,20 @@ fn cut_off(value: f32) -> f32 {
     value.clamp(0.0, 1.0)
 }
 
+/// Adds up in eight columns, then the columns, so that the compiler can use
+/// vector instructions. It may not change the order of additions by itself.
 fn weigh(layer: &Layer, weights: &Layer) -> f32 {
-    let products = layer.iter().zip(weights);
-    products
-        .map(|(&value, weight)| cut_off(value) * weight)
-        .sum()
+    let mut columns = [0.0; 8];
+    let rows = layer.as_chunks::<8>().0.iter();
+    for (values, weights) in rows.zip(weights.as_chunks::<8>().0) {
+        for ((column, &value), weight) in columns.iter_mut().zip(values).zip(weights) {
+            *column += cut_off(value) * weight;
+        }
+    }
+    columns.iter().sum()
 }
+
+const _: () = assert!(HIDDEN.is_multiple_of(8), "a row would be left out");
 
 #[cfg(test)]
 mod tests {
@@ -218,7 +228,8 @@ mod tests {
         let mut model = Model::random(5);
         let mut gradient = Model::zero();
         for example in &examples {
-            model.add_gradient(example, &mut gradient);
+            let loss = model.add_gradient(example, &mut gradient);
+            assert!((loss - model.loss(example)).abs() < 1e-6);
         }
         let near = near_the_cut_off(&model, &examples);
         let skipped = near.iter().filter(|&&near| near).count();

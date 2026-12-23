@@ -29,9 +29,10 @@ fn games_become_a_network_that_plays() {
         batch: 256,
         ..TrainSettings::default()
     };
-    let model = train(&records, &[], &settings, |report| {
+    let model = train(&records[..], &[], &settings, |report| {
         losses.push(report.training_loss);
     });
+    let model = model.unwrap();
     assert!(losses[2] < losses[0], "{losses:?}");
 
     let exported = export(&model).unwrap();

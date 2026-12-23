@@ -2,6 +2,23 @@
 
 Speed measurements, including what the project's safety rules cost. Each entry names the machine, the build and the command, so it can be repeated.
 
+## 2026-12-23: a trainer that uses the machine
+
+Step D1. Times to train on the real games of the learning rounds, 64 hidden numbers, on six processors:
+
+| | One round (4.6 million positions), 20 epochs | Three rounds (13.8 million), 2 epochs |
+|---|---|---|
+| Before | 61 s | 17.6 s |
+| Now | not timed | 15.3 s |
+| Now, built for processors with AVX2 | 31 s | 10.4 s |
+
+- **It learns as well as before:** the loss on positions kept aside ended at 0.47825, where the old one got to 0.47842.
+- **The network is the same, bit for bit,** with 1, 4, 6 and 32 threads and with either build. A test holds a number that every system in CI must reach.
+- **Where the time of a batch goes,** on one processor with the AVX2 build: 3.1 ms for the gradients, which the processors share, and 0.8 ms for adding the parts up and moving the weights, which they share less well (0.5 ms on six). Bigger batches make the second part matter less.
+- **Reading and shuffling** take about 0.11 seconds for a million positions, and go on while the ones before are trained on.
+- **Shuffling everything together matters.** With 2 million positions at a time out of 13.8 million, the loss after two epochs was 0.48146, not 0.48051. So the trainer takes up to 134 million at a time, which needs 8.6 GB of memory.
+- **Machine:** Intel i5-9500, Windows 10, with the Lichess bot running. Single runs. Not yet timed on a server.
+
 ## 2026-12-23: the profile of Calvin 0.4.0
 
 The last profile of [issue 7](https://github.com/kunwon1/calvin/issues/7), taken after the search for captures stopped generating every legal move (step B5). `bench` ran at about 3.5 million positions a second. No function takes more than 12% of the time, so there is no single large cost left to remove.

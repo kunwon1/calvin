@@ -67,7 +67,9 @@ The best network from `networks/` is built into Calvin. A test makes sure it is 
 
 - **`Model`** is the network in floating point. `Model::add_gradient` works out how the error changes with every weight. Its test nudges the weights one at a time and measures what happens.
 - **`Lessons`** says what to teach: a mix of the search's score and the result of the game. The result fades a little with every move the game still took, so a win soon is worth more than a win far off.
-- **`train`** goes through the positions in random order in batches, moves the weights with the Adam method, and keeps the network from the epoch that did best on games kept aside.
+- **`train`** goes through the positions in random order in batches, shares each batch between the processors, moves the weights with the Adam method, and keeps the network from the epoch that did best on games kept aside.
+- **The same data gives the same network on every computer.** A batch is always split into 32 parts, however many threads there are, and the parts are added in a fixed order.
+- **`Positions`** is where they come from: memory, or `RecordFiles`, which reads them from disk in pieces. Up to 134 million at a time are put in random order, while the ones before are trained on.
 - **`export`** rounds the weights to the integers `kira-net` uses. The program reports how much that changes evaluations.
 
 ## calvin

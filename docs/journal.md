@@ -216,3 +216,10 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - **A false alarm:** the job counted six illegal moves against Lynx 0.13.0. They were warnings about faulty lines in Lynx's own analysis, and are no longer counted.
 
 **A gap in the tests that a version number showed, 2026-12-23.** With nothing changed but the version, `calvin-core`'s coverage on Linux fell from 99.70% to 99.52%, and the check stopped the release. Measured with three version numbers: `Key::recurring` was run only by the tests of `calvin-search`, and whether the coverage tool counts lines run from another crate hangs on names made from the version. It now has a test in its own crate, and all three versions give the same figure.
+
+**The issues brought up to date, 2026-12-23.** All eight were compared with the code and the results. 7 and 8 are closed: every rule of the 0.3.0 search passed a timed match of its own, and the last profile is flat. 5 waits for 6, and 6, the move to OpenBench, is not started. The closed ones now say which commit fixed them and what was measured.
+
+**A trainer for more data, 2026-12-23** (step D1). It splits a batch into 32 parts instead of six, shares the adding up too, and reads positions from disk in pieces, so the data need not fit in memory. `rayon` shares the work between the processors (decision 49). About twice as fast on this computer with the AVX2 build, and as good at learning; the numbers are in `PERFORMANCE.md`.
+- **The same data gives a different network than before,** as the plan said it would, this once. Rounds up to 20 can be repeated only with 0.4.0 or older.
+- **The training loss now means something else:** it is measured just before the network learns from each position, not after the epoch, which saves going through everything twice. It is a little higher for that. The loss on positions kept aside, which decides, is measured as before.
+- **At most 2 million positions are kept aside** by `kira-train`, however many there are.

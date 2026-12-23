@@ -4,17 +4,19 @@
 //! Trains a network. `kira-train --help` lists what it takes.
 
 use std::error::Error;
-use std::fs::{self, File};
+use std::fs;
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::time::Instant;
 
 use clap::Parser;
-use kira_datagen::read_records;
+use kira_datagen::RecordFiles;
 use kira_train::{Lessons, TrainSettings, export, largest_difference, train};
 
-/// One position in this many is kept aside to check against.
-const KEPT_ASIDE: usize = 20;
+/// One position in this many is kept aside to check against, but no more than
+/// so many. That is enough to tell epochs apart, and they stay in memory.
+const KEPT_ASIDE: u64 = 20;
+const MOST_KEPT_ASIDE: u64 = 2_000_000;
 
 /// Trains Kira on the processor.
 #[derive(Parser)]
@@ -40,6 +42,10 @@ struct Options {
     /// How far at the end, as a share of the rate at first.
     #[arg(long, value_name = "X", default_value_t = TrainSettings::default().last_rate)]
     last_rate: f32,
+    /// How many positions to put in random order at a time. Memory holds twice
+    /// as many, at 32 bytes each. Fewer than there are teaches a little less.
+    #[arg(long, value_name = "N", default_value_t = TrainSettings::default().pool)]
+    pool: u32,
     /// How much to learn from the search's score rather than from the result,
     /// from 0 to 1.
     #[arg(long, value_name = "X", default_value_t = Lessons::default().score_share)]
@@ -57,29 +63,31 @@ fn main() -> Result<(), Box<dyn Error>> {
         batch: options.batch,
         rate: options.rate,
         last_rate: options.last_rate,
+        pool: options.pool,
         lessons: Lessons {
             score_share: options.score_share,
             fade: options.fade,
         },
     };
 
-    let mut records = Vec::new();
+    let mut training = RecordFiles::default();
     for path in &options.data {
-        records.extend(read_records(File::open(path)?)?);
+        let added = training.add(path);
+        added.map_err(|error| format!("{}: {error}", path.display()))?;
     }
     // The last games go aside, not random positions: positions from one game
     // are so alike that seeing some would give away the others.
-    let kept = records.len() / KEPT_ASIDE;
-    let (training, validation) = records.split_at(records.len() - kept);
+    let kept = (training.count() / KEPT_ASIDE).min(MOST_KEPT_ASIDE);
+    let validation = training.take_last(kept)?;
     let mut output = io::stdout();
     writeln!(
         output,
         "{} positions to train on, {kept} kept aside",
-        training.len()
+        training.count()
     )?;
 
     let start = Instant::now();
-    let model = train(training, validation, &settings, |report| {
+    let model = train(training, &validation, &settings, |report| {
         // Nobody watching is no reason to stop training.
         let _ = writeln!(
             io::stdout(),
@@ -89,9 +97,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             report.validation_loss,
             start.elapsed().as_secs_f64(),
         );
-    });
+    })?;
     let network = export(&model)?;
-    let sample = validation.get(..1000).unwrap_or(validation);
+    let sample = validation.get(..1000).unwrap_or(&validation);
     let difference = largest_difference(&model, &network, sample);
     fs::write(&options.out, network.to_bytes())?;
     writeln!(

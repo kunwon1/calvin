@@ -14,7 +14,7 @@ mod game;
 mod generate;
 mod record;
 
-pub use file::{DataError, read_records, write_records};
+pub use file::{DataError, RecordFiles, read_records, write_records};
 pub use game::GameSettings;
 pub use generate::{Data, generate};
 pub use record::{GameResult, Record, RecordError};

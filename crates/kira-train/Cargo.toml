@@ -16,6 +16,7 @@ calvin-core.workspace = true
 clap.workspace = true
 kira-datagen.workspace = true
 kira-net.workspace = true
+rayon.workspace = true
 
 [dev-dependencies]
 calvin-search.workspace = true
