@@ -1,0 +1,250 @@
+700 games, 41117 moves of Calvin's after the opening book
+
+== strength                                                                         now    before    change
+rating against all opponents (CCRL Blitz scale)                                 2750.39   2498.96    +251.4
+rating against all opponents, 95% error                                           34.13      30.2     +3.93
+rating against lynx opponents (CCRL Blitz scale)                                2713.06   2504.28    +208.8
+rating against lynx opponents, 95% error                                          47.79     42.24     +5.55
+rating against blunder opponents (CCRL Blitz scale)                             2789.13   2493.93    +295.2
+rating against blunder opponents, 95% error                                       49.52     43.15     +6.37
+score against lynx-0.13.0, %                                                        100      99.5      +0.5
+score against lynx-0.16.0, %                                                         99        94        +5
+score against blunder-5.0.0, %                                                       99        86       +13
+score against lynx-0.19.0, %                                                       84.5        67     +17.5
+score against blunder-7.1.0, %                                                       90        64       +26
+score against lynx-1.3.0, %                                                          63        36       +27
+score against blunder-8.0.0, %                                                     69.5      37.5       +32
+
+== accuracy                                                                         now    before    change
+all: blunders per 100 moves                                                        0.61      1.09     -0.48
+all: blunders per game                                                             0.36       0.7     -0.34
+all: mistakes per 100 moves                                                        0.96      1.33     -0.37
+all: mistakes per game                                                             0.57      0.85     -0.28
+all: inaccuracies per 100 moves                                                    3.34      4.08     -0.74
+all: inaccuracies per game                                                         1.96       2.6     -0.64
+all: average centipawn loss                                                       22.91     43.45    -20.54
+opening: blunders per 100 moves                                                    0.39      0.69      -0.3
+opening: mistakes per 100 moves                                                    1.06      1.45     -0.39
+opening: inaccuracies per 100 moves                                                 4.9      5.65     -0.75
+opening: average centipawn loss                                                   14.54     16.67     -2.13
+middlegame: blunders per 100 moves                                                 1.05      2.08     -1.03
+middlegame: mistakes per 100 moves                                                 1.65      2.44     -0.79
+middlegame: inaccuracies per 100 moves                                             5.78      7.22     -1.44
+middlegame: average centipawn loss                                                26.29     43.41    -17.12
+endgame: blunders per 100 moves                                                    0.36      0.54     -0.18
+endgame: mistakes per 100 moves                                                     0.5      0.59     -0.09
+endgame: inaccuracies per 100 moves                                                1.41      1.75     -0.34
+endgame: average centipawn loss                                                   22.59      48.9    -26.31
+lynx-0.13.0: blunders per 100 moves                                                0.48      0.69     -0.21
+lynx-0.13.0: blunders per game                                                     0.18      0.29     -0.11
+lynx-0.13.0: average centipawn loss                                               11.34     14.37     -3.03
+lynx-0.16.0: blunders per 100 moves                                                0.36      0.98     -0.62
+lynx-0.16.0: blunders per game                                                     0.16       0.5     -0.34
+lynx-0.16.0: average centipawn loss                                               12.67     24.43    -11.76
+blunder-5.0.0: blunders per 100 moves                                              0.31      0.93     -0.62
+blunder-5.0.0: blunders per game                                                   0.16      0.61     -0.45
+blunder-5.0.0: average centipawn loss                                             11.99      20.8     -8.81
+lynx-0.19.0: blunders per 100 moves                                                0.85      1.05      -0.2
+lynx-0.19.0: blunders per game                                                     0.53      0.78     -0.25
+lynx-0.19.0: average centipawn loss                                               21.27     41.99    -20.72
+blunder-7.1.0: blunders per 100 moves                                              0.63      1.27     -0.64
+blunder-7.1.0: blunders per game                                                    0.4      0.94     -0.54
+blunder-7.1.0: average centipawn loss                                             24.98      39.5    -14.52
+lynx-1.3.0: blunders per 100 moves                                                 0.77      1.08     -0.31
+lynx-1.3.0: blunders per game                                                      0.57      0.78     -0.21
+lynx-1.3.0: average centipawn loss                                                34.24     61.29    -27.05
+blunder-8.0.0: blunders per 100 moves                                              0.63      1.45     -0.82
+blunder-8.0.0: blunders per game                                                   0.49      0.97     -0.48
+blunder-8.0.0: average centipawn loss                                              30.3     85.56    -55.26
+White: blunders per 100 moves                                                      0.65      1.15      -0.5
+White: blunders per game                                                           0.36      0.69     -0.33
+White: average centipawn loss                                                     21.39     47.89     -26.5
+Black: blunders per 100 moves                                                      0.57      1.04     -0.47
+Black: blunders per game                                                           0.35       0.7     -0.35
+Black: average centipawn loss                                                     24.28     39.55    -15.27
+0 to 10 s left: blunders per 100 moves                                                0
+0 to 10 s left: average centipawn loss                                             0.91
+10 to 30 s left: blunders per 100 moves                                            0.29      0.51     -0.22
+10 to 30 s left: average centipawn loss                                           28.37     61.14    -32.77
+30 to 60 s left: blunders per 100 moves                                            0.66      1.17     -0.51
+30 to 60 s left: average centipawn loss                                           24.49      45.6    -21.11
+over 60 s left: blunders per 100 moves                                             0.75      1.55      -0.8
+over 60 s left: average centipawn loss                                            17.68     23.61     -5.93
+depth 0 to 6: blunders per 100 moves                                                  0         0        +0
+depth 0 to 6: average centipawn loss                                               9.09      9.08     +0.01
+depth 7 to 8: blunders per 100 moves                                                  0      1.22     -1.22
+depth 7 to 8: average centipawn loss                                                  0      23.9     -23.9
+depth 9 to 10: blunders per 100 moves                                                 0      2.65     -2.65
+depth 9 to 10: average centipawn loss                                              8.56     61.15    -52.59
+depth 11 to 13: blunders per 100 moves                                             1.29      0.81     +0.48
+depth 11 to 13: average centipawn loss                                             30.3     42.64    -12.34
+depth 14 and more: blunders per 100 moves                                          0.44      0.45     -0.01
+depth 14 and more: average centipawn loss                                         22.33     37.34    -15.01
+
+== blunders                                                                         now    before    change
+number                                                                              249       487      -238
+unseen by Calvin, %                                                               39.36     52.57    -13.21
+positional or long-term                                                             232       435      -203
+positional or long-term, unseen                                                      93       225      -132
+positional or long-term, opening                                                     19        33       -14
+positional or long-term, middlegame                                                 138       284      -146
+positional or long-term, endgame                                                     75       118       -43
+walks into a combination                                                              4        23       -19
+walks into a combination, unseen                                                      2        18       -16
+walks into a combination, opening                                                     0         0        +0
+walks into a combination, middlegame                                                  2        20       -18
+walks into a combination, endgame                                                     2         3        -1
+leaves material hanging                                                              12        21        -9
+leaves material hanging, unseen                                                       2         8        -6
+leaves material hanging, opening                                                      0         1        -1
+leaves material hanging, middlegame                                                  10        17        -7
+leaves material hanging, endgame                                                      2         3        -1
+lets a pawn promote                                                                   0         5        -5
+lets a pawn promote, unseen                                                           0         3        -3
+lets a pawn promote, opening                                                          0         0        +0
+lets a pawn promote, middlegame                                                       0         2        -2
+lets a pawn promote, endgame                                                          0         3        -3
+allows mate                                                                           1         3        -2
+allows mate, unseen                                                                   1         2        -1
+allows mate, opening                                                                  0         0        +0
+allows mate, middlegame                                                               0         0        +0
+allows mate, endgame                                                                  1         3        -2
+pawn moves, % of all moves                                                         19.1     16.59     +2.51
+pawn moves, % of blunders                                                         17.67     20.53     -2.86
+knight moves, % of all moves                                                       9.95      8.92     +1.03
+knight moves, % of blunders                                                       10.04     13.35     -3.31
+bishop moves, % of all moves                                                      13.46     14.08     -0.62
+bishop moves, % of blunders                                                       17.67     15.81     +1.86
+rook moves, % of all moves                                                        20.12     20.35     -0.23
+rook moves, % of blunders                                                         21.69     19.92     +1.77
+queen moves, % of all moves                                                       19.15     19.66     -0.51
+queen moves, % of blunders                                                        18.88     17.45     +1.43
+king moves, % of all moves                                                        18.22     20.39     -2.17
+king moves, % of blunders                                                         14.06     12.94     +1.12
+unseen ones avoided with 2 million positions, %                                    39.8     25.65    +14.15
+unseen ones avoided with 16 million positions, %                                  35.71     33.46     +2.25
+
+== conversion                                                                       now    before    change
+games at +3 or better                                                               578       467      +111
+of those, not won                                                                    20        45       -25
+of those, drawn                                                                      17        32       -15
+of those, lost                                                                        3        13       -10
+games at -3 or worse                                                                 91       211      -120
+of those, not lost                                                                   43        57       -14
+lost games                                                                           48       154      -106
+of those, once a pawn ahead                                                           9        42       -33
+moves that gave back 1.5 pawns after the peak, a game not won                       2.6      3.09     -0.49
+games not won, median moves from the peak to the end                                 65        70        -5
+games not won, Calvin's median score at the peak                                    111       157       -46
+games not won, at the peak: queens and others                                        13        32       -19
+games not won, at the peak: queen ending                                              1         3        -2
+games not won, at the peak: rooks and minor pieces                                    2         5        -3
+games not won, at the peak: rook ending                                               1         0        +1
+games not won, at the peak: minor-piece ending                                        1         2        -1
+games not won, at the peak: pawn ending                                               0         0        +0
+games not won, at the peak: many pieces, no queens                                    2         3        -1
+draws: fifty-move rule                                                               27        37       -10
+draws: fifty-move rule, from +3                                                       6        15        -9
+draws: threefold repetition                                                          45        59       -14
+draws: threefold repetition, from +3                                                  8        13        -5
+draws: insufficient material                                                         20        26        -6
+draws: insufficient material, from +3                                                 3         4        -1
+draws: stalemate                                                                      2         2        +0
+draws: stalemate, from +3                                                             0         0        +0
+draws: other                                                                          0         0        +0
+draws: other, from +3                                                                 0         0        +0
+
+== judgement in games                                                               now    before    change
+Calvin minus Stockfish, mean, all                                                -15.14     16.57    -31.71
+Calvin minus Stockfish, mean, opening                                              0.61      7.91      -7.3
+Calvin minus Stockfish, mean, middlegame                                         -34.72     22.77    -57.49
+Calvin minus Stockfish, mean, endgame                                             -4.13     14.01    -18.14
+Calvin minus Stockfish, mean, more passed pawns                                  -40.41     -13.3    -27.11
+Calvin minus Stockfish, mean, equal passed pawns                                 -15.94     12.39    -28.33
+Calvin minus Stockfish, mean, fewer passed pawns                                   0.92     42.39    -41.47
+Calvin minus Stockfish, mean size, all                                           109.24    124.39    -15.15
+Calvin minus Stockfish, mean size, opening                                        46.36     49.03     -2.67
+Calvin minus Stockfish, mean size, middlegame                                    132.21     157.4    -25.19
+Calvin minus Stockfish, mean size, endgame                                       110.14    118.85     -8.71
+won by Stockfish, Calvin says under +1.5, %, queens and others                     9.13      9.95     -0.82
+won by Stockfish, Calvin says under +1.5, %, rooks and minor pieces                0.79      1.12     -0.33
+won by Stockfish, Calvin says under +1.5, %, many pieces, no queens                3.26      4.53     -1.27
+won by Stockfish, Calvin says under +1.5, %, rook ending                           0.65      1.05      -0.4
+won by Stockfish, Calvin says under +1.5, %, minor-piece ending                    0.61      0.95     -0.34
+won by Stockfish, Calvin says under +1.5, %, pawn ending                           0.91      1.35     -0.44
+won by Stockfish, Calvin says under +1.5, %, queen ending                          1.07         6     -4.93
+result when Calvin says -1000 to -300, %                                           5.87      5.24     +0.63
+result when Calvin says -300 to -100, %                                           33.29     20.27    +13.02
+result when Calvin says -100 to +100, %                                           73.81     60.01     +13.8
+result when Calvin says +100 to +300, %                                           88.88     82.68      +6.2
+result when Calvin says +300 to +1000, %                                          99.99     97.54     +2.45
+
+== scale in games: Calvin's median score                                            now    before    change
+queens on, Stockfish -3000 to -300                                                 -166      -206       +40
+queens on, Stockfish -300 to -150                                                   -38       -37        -1
+queens on, Stockfish -150 to -50                                                    -11       -10        -1
+queens on, Stockfish -50 to +50                                                      23        22        +1
+queens on, Stockfish +50 to +150                                                     73        68        +5
+queens on, Stockfish +150 to +300                                                   116       118        -2
+queens on, Stockfish +300 to +500                                                   172       173        -1
+queens on, Stockfish +500 to +1000                                                  394       341       +53
+queens on, Stockfish +1000 to +3000                                                1041       917      +124
+queens off, Stockfish -3000 to -300                                                -132      -164       +32
+queens off, Stockfish -300 to -150                                                  -51       -77       +26
+queens off, Stockfish -150 to -50                                                    -5       -19       +14
+queens off, Stockfish -50 to +50                                                     32        34        -2
+queens off, Stockfish +50 to +150                                                    79        86        -7
+queens off, Stockfish +150 to +300                                                131.5       129      +2.5
+queens off, Stockfish +300 to +500                                                  214     201.5     +12.5
+queens off, Stockfish +500 to +1000                                                 385     384.5      +0.5
+endgame, Stockfish -3000 to -300                                                 -331.5      -385     +53.5
+endgame, Stockfish -300 to -150                                                    -131       -96       -35
+endgame, Stockfish -150 to -50                                                      -75       -63       -12
+endgame, Stockfish -50 to +50                                                        38        16       +22
+endgame, Stockfish +50 to +150                                                      173       167        +6
+endgame, Stockfish +150 to +300                                                     183       211       -28
+endgame, Stockfish +300 to +500                                                   257.5       256      +1.5
+endgame, Stockfish +500 to +1000                                                    608       553       +55
+endgame, Stockfish +1000 to +3000                                                  1216      1135       +81
+
+== judgement on saved positions                                                     now    before    change
+Calvin minus Stockfish, mean                                                       7.58      5.81     +1.77
+Calvin minus Stockfish, mean size                                                152.66    155.28     -2.62
+difference in winning chances, mean, 0 to 200                                     19.44     19.81     -0.37
+won by Stockfish, Calvin says under +1.5, %                                       15.27     16.07      -0.8
+
+== scale on saved positions: Calvin's median score                                  now    before    change
+queens on, Stockfish -3000 to -300                                                 -176    -171.5      -4.5
+queens on, Stockfish -300 to -150                                                   -19       -16        -3
+queens on, Stockfish -150 to -50                                                      5         3        +2
+queens on, Stockfish -50 to +50                                                    25.5      23.5        +2
+queens on, Stockfish +50 to +150                                                     71        62        +9
+queens on, Stockfish +150 to +300                                                 112.5     105.5        +7
+queens on, Stockfish +300 to +500                                                   137       131        +6
+queens on, Stockfish +500 to +1000                                                271.5       262      +9.5
+queens on, Stockfish +1000 to +3000                                                 568       516       +52
+queens off, Stockfish -50 to +50                                                     33      42.5      -9.5
+endgame, Stockfish -3000 to -300                                                   -344    -321.5     -22.5
+endgame, Stockfish -300 to -150                                                     -78     -76.5      -1.5
+endgame, Stockfish -50 to +50                                                        57        51        +6
+endgame, Stockfish +50 to +150                                                      173       165        +8
+endgame, Stockfish +150 to +300                                                     199       204        -5
+endgame, Stockfish +300 to +500                                                     254     258.5      -4.5
+endgame, Stockfish +500 to +1000                                                    470       473        -3
+endgame, Stockfish +1000 to +3000                                                 839.5       803     +36.5
+
+== clock                                                                            now    before    change
+games lost on time                                                                    0         0        +0
+games drawn after Calvin or the other ran out of time                                 0         0        +0
+games won on time                                                                     0         0        +0
+seconds left at the end, median                                                   35.86     32.51     +3.35
+seconds left at the end, least                                                    13.68     13.29     +0.39
+seconds a move, opening                                                            4.69      4.98     -0.29
+seconds a move, middlegame                                                          2.9      2.89     +0.01
+seconds a move, endgame                                                            1.53      1.45     +0.08
+
+== search                                                                           now    before    change
+depth, median, opening                                                               14        11        +3
+depth, median, middlegame                                                            14        11        +3
+depth, median, endgame                                                               15        13        +2
+each depth takes this many times the positions of the last                         2.16      2.44     -0.28

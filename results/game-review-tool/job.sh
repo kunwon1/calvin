@@ -180,7 +180,7 @@ play() {
         failed=1
         echo "$name: ended early with code $code" | tee -a "$out/summary.txt"
     fi
-    echo "  crashes or illegal moves: $(grep -ciE 'illegal|crash|disconnect' "$out/$name.txt" || true)" |
+    echo "  crashes or illegal moves: $(grep -viE 'illegal pv move' "$out/$name.txt" | grep -ciE 'illegal|crash|disconnect' || true)" |
         tee -a "$out/summary.txt"
     pack unfinished
 }

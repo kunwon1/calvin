@@ -1,0 +1,14 @@
+lynx-0.13.0: 100 games: 100 won, 0 lost, 0 drawn, 0 lost on time
+  crashes or illegal moves: 6
+lynx-0.16.0: 100 games: 98 won, 0 lost, 2 drawn, 0 lost on time
+  crashes or illegal moves: 0
+lynx-0.19.0: 100 games: 75 won, 6 lost, 19 drawn, 0 lost on time
+  crashes or illegal moves: 0
+lynx-1.3.0: 100 games: 49 won, 23 lost, 28 drawn, 0 lost on time
+  crashes or illegal moves: 0
+blunder-5.0.0: 100 games: 98 won, 0 lost, 2 drawn, 0 lost on time
+  crashes or illegal moves: 0
+blunder-7.1.0: 100 games: 83 won, 3 lost, 14 drawn, 0 lost on time
+  crashes or illegal moves: 0
+blunder-8.0.0: 100 games: 55 won, 16 lost, 29 drawn, 0 lost on time
+  crashes or illegal moves: 0

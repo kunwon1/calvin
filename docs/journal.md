@@ -209,3 +209,8 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - It stays out of the release. Whether a few Elo are worth never running out of time on Lichess is for David to decide.
 
 **The new version against 0.3.0, 2026-12-23.** The version after step C2 won 256, lost 6 and drew 38 of 300 games at 30 s + 0.3, none lost on time: +417 ± 56 Elo (`results/c2-against-release-030.txt`). Against other engines the gain will be smaller; the game review measures that.
+
+**The game review of the new version, 2026-12-23** (step B6). 700 games against the seven outside engines, judged by Stockfish: **about 2750 ± 34 on the CCRL Blitz scale**, where 0.3.0 was about 2500, by our own estimate. About $2.40 of server time; no game lost on time. Everything is in `results/game-review-2026-12-23/`.
+- **The audit's judgement held.** It expected fewer blunders of the kinds step B was about: combinations went from 23 to 4, hanging material from 21 to 12, and those Calvin did not see from 256 to 98. In all there were 249, where there were 487. The review does not say which step did it.
+- **What is left is mostly judgement:** 232 of the 249 lose no material within ten plies. The network is the same, and its sense of a middlegame advantage is as flat as before. That is step D's work.
+- **A false alarm:** the job counted six illegal moves against Lynx 0.13.0. They were warnings about faulty lines in Lynx's own analysis, and are no longer counted.
