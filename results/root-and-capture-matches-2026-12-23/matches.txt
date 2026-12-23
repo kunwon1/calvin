@@ -1,0 +1,3 @@
+c7-root-windows c7 b4 8+0.08 0 10 adjudicated step C7: aspiration windows and principal variation search at the root, against neither
+b5-only-captures b5 c7 8+0.08 0 10 adjudicated step B5: only captures generated and the table used where only captures are tried, against before
+a5-clock-expected-moves clock b5 10+0 -5 0 whole step A5: time kept back for the moves still expected, against none
