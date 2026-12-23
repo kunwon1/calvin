@@ -196,7 +196,7 @@ Required on every push:
 
 Scheduled, because they are slow: mutation testing (not built yet) and long fuzzing runs, each with a new seed (issue 3).
 
-Release workflow: tagged, signed binaries with the network built in.
+Release workflow: tagged, signed binaries with the network built in. Each release adds its measured rating to the chart in `README.md`.
 
 ## 8. Measuring strength
 
