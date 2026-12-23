@@ -118,7 +118,7 @@ The audit's judgement, not yet a measurement: this is Calvin's largest weakness,
 
 The order follows the Chess Programming Wiki's "Search Progression". Each is implemented from prose descriptions (decision 50), logged in `PROVENANCE.md`, and gated as a gain. None needs any knowledge of chess. Take them in this order, because each changes what the next is worth.
 
-- **C1. The evaluation in the main search.** Evaluate each position once, keep it for the ply and in the table. Everything below needs it.
+- **C1. The evaluation in the main search.** Evaluate each position once, keep it for the ply and in the table. Everything below needs it. *Measured 2026-12-22:* keeping it in the table does not pay while evaluating is so cheap (`docs/journal.md`), so it is written with C2, its first use, without the table, and gated together with it. Try the table again with a larger network (step E).
 - **C2. Reverse futility pruning**: near the leaves, a position already far above the target is not searched.
 - **C3. Null move, refined**: only when the evaluation is at least the target; a reduction that grows with depth.
 - **C4. Late move reductions by formula**: growing with depth and with how late the move is (the logarithmic form), less for moves with a good history, more outside the main line.

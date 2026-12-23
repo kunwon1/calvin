@@ -176,3 +176,15 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - **Stalemate is no longer noticed there**, which the plan asked for. A position without moves is noticed one move before the depth runs out, as before.
 - **Tried and left out:** keeping also the positions where leaving things as they are was enough. It saved nothing.
 - **To watch:** results of depth zero replace deeper ones left over from earlier moves of the game. The match will tell whether that hurts.
+
+**Evaluations in the table do not pay yet, 2026-12-22** (step C1). Three versions that make the same choices, 2,527,886 positions in `bench`, best of ten runs:
+
+| Version | `bench` |
+|---|---|
+| Evaluating only where captures are tried, as now | 0.902 s |
+| Also in the main search, not kept | 0.923 s |
+| Also in the main search, and kept in the table | 0.945 s |
+
+- **Kira is too quick for it.** The table saved 4% of 2.1 million evaluations, and looking after them cost more than that.
+- **Evaluating in the main search costs about 2%.** Nothing uses it yet, so it goes in with C2, which has to win that back.
+- The version with the table works and is tested. It is on the branch `keep-evaluations` (`2050faf`), for when a larger network makes evaluations dear.
