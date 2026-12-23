@@ -1,0 +1,1 @@
+c2-far-ahead c2 b5 8+0.08 0 10 adjudicated steps C1 and C2: positions far ahead near the end of the depth not searched, against searched
