@@ -118,4 +118,41 @@ fn a_match_between_builds_is_written_down_once() {
         assert!(result.contains(words), "{words} is not in {result}");
     }
     assert!(!run().status.success(), "a result was replaced");
+    two_networks_are_measured(folder, &runner).unwrap();
+}
+
+/// Part of the test above, because no other test may run beside it.
+fn two_networks_are_measured(folder: &Path, runner: &Path) -> io::Result<()> {
+    fs::write(folder.join("new.kira"), "new")?;
+    fs::write(folder.join("old.kira"), "old")?;
+    fs::remove_file(folder.join("results/trial.txt"))?;
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_levy"))
+            .args(["networks", "--name=trial", "--engine=engine.cmd"])
+            .args(["--new=new.kira", "--old=old.kira", "--games=2"])
+            .args(["--openings=book.pgn", "--about=a test"])
+            .current_dir(folder)
+            .env("FASTCHESS", runner)
+            .output()
+    };
+    assert!(!run()?.status.success(), "a game was lost on time");
+    let games = GAMES.replace("time forfeit", "normal");
+    fs::write(folder.join("games.pgn"), games)?;
+    let output = run()?;
+    let complaint = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{complaint}");
+    let result = fs::read_to_string(folder.join("results/trial.txt"))?;
+    for words in [
+        "Elo: 90.00",
+        "\ngames: 2 decided\nnew: new.kira, git blob ",
+        "\nold: old.kira, git blob ",
+        "\nengine: Stand-in, bench 100 nodes 200 nps, git blob ",
+        "option.EvalFile=new.kira",
+        "-each nodes=10000 -rounds 1 -games 2 -repeat -concurrency ",
+        "\nabout: a test\nrunner: stand-in runner\n",
+    ] {
+        assert!(result.contains(words), "{words} is not in {result}");
+    }
+    assert!(!result.contains("-sprt"), "{result}");
+    Ok(())
 }

@@ -331,6 +331,7 @@ mod tests {
             openings: "book.pgn".into(),
             nodes: 10,
             most_games: 2,
+            bounds: None,
             at_once: 1,
             seed: number,
             record: "games.pgn".into(),

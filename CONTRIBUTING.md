@@ -30,6 +30,14 @@ cargo run --release -p levy -- match --name NAME --new PROGRAM --old PROGRAM --a
 
 It writes `results/NAME.txt`. Unless told otherwise it plays at 8 s + 0.08 with one thread and Hash 16, and asks whether the new build gains (`elo0=0 elo1=10`); `elo0=-5 elo1=0` asks whether it loses nothing, and `tc=40+0.4` confirms a large change. Run nothing else on the computer meanwhile: look at "lost on time" in the result, which should be zero or close to it. It needs fastchess in the same way.
 
+Two networks are measured against each other in the same engine, at a fixed number of positions a move:
+
+```
+cargo run --release -p levy -- networks --name NAME --new NEW.kira --old OLD.kira
+```
+
+This plays all its 8,000 games and only estimates the difference, where `match` stops as soon as its test has an answer.
+
 To see where the search spends its time, build it with debug information and take samples of it (Windows; needs Python, nothing else):
 
 ```

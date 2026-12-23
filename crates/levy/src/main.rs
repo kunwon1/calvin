@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 David Moore
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Runs learning rounds, or a match between two builds of the engine.
+//! Runs learning rounds, or a match between two builds of the engine or two
+//! networks.
 //!
 //! `levy --help` lists what it does, and `levy match --help` what a match
-//! takes. A match plays on the clock and writes `results/NAME.txt`. Nothing
+//! takes. That match plays on the clock and writes `results/NAME.txt`. Nothing
 //! else should be running on the computer meanwhile.
 //!
 //! Run it from the top folder of the repository, after building everything
@@ -36,6 +37,9 @@ struct Options {
 enum Task {
     /// Plays two builds of the engine against each other on the clock.
     Match(MatchOptions),
+    /// Plays two networks against each other in the same engine, at a fixed
+    /// number of positions a move.
+    Networks(NetworkOptions),
     /// Finds what the scores of one player in recorded games are worth.
     Centipawns(CentipawnOptions),
     /// Runs learning rounds.
@@ -100,6 +104,40 @@ struct MatchOptions {
 }
 
 #[derive(Args)]
+struct NetworkOptions {
+    /// What to call the result, written to results/NAME.txt.
+    #[arg(long, value_parser = plain_name)]
+    name: String,
+    /// The network being tested.
+    #[arg(long, value_name = "FILE")]
+    new: PathBuf,
+    /// The network it is measured against.
+    #[arg(long, value_name = "FILE")]
+    old: PathBuf,
+    /// The engine both sides use, if not the one `cargo build --release` left.
+    #[arg(long, value_name = "PROGRAM")]
+    engine: Option<PathBuf>,
+    /// What the match is about, for the result.
+    #[arg(long, value_name = "TEXT")]
+    about: Option<String>,
+    /// Positions each side looks at for each move.
+    #[arg(long, value_name = "N", default_value_t = 10_000)]
+    nodes: u64,
+    /// How many games to play. All of them are played.
+    #[arg(long, value_name = "N", default_value_t = 8000)]
+    games: u32,
+    /// How many games to play at once.
+    #[arg(long, value_name = "N", default_value_t = games_at_once())]
+    at_once: usize,
+    /// Decides which openings are used.
+    #[arg(long, value_name = "N", default_value_t = 1)]
+    seed: u32,
+    /// The openings to start games from.
+    #[arg(long, value_name = "FILE", default_value = OPENINGS)]
+    openings: String,
+}
+
+#[derive(Args)]
 struct CentipawnOptions {
     /// What to call the result, written to results/NAME.txt.
     #[arg(long, value_parser = plain_name)]
@@ -160,6 +198,7 @@ struct LearnOptions {
 fn main() -> Result<(), Box<dyn Error>> {
     match Options::parse().task {
         Task::Match(options) => hold_match(options),
+        Task::Networks(options) => compare_networks(options),
         Task::Centipawns(options) => find_centipawns(&options),
         Task::Learn(options) => learn(&options),
     }
@@ -205,6 +244,50 @@ fn hold_match(options: MatchOptions) -> Result<(), Box<dyn Error>> {
     );
     let result = root.join("results").join(format!("{name}.txt"));
     say(&duel.report([&new, &old], &context, &result, Duel::play)?);
+    Ok(())
+}
+
+/// Measures one network against another and writes down the result.
+fn compare_networks(options: NetworkOptions) -> Result<(), Box<dyn Error>> {
+    let NetworkOptions { name, about, .. } = options;
+    let root = env::current_dir()?;
+    let work = root.join("target/levy");
+    fs::create_dir_all(&work)?;
+    fs::create_dir_all(root.join("results"))?;
+    let contest = Contest {
+        runner: runner(),
+        engine: root.join(options.engine.unwrap_or_else(engine)),
+        new: root.join(&options.new),
+        old: Some(root.join(&options.old)),
+        openings: root.join(&options.openings),
+        nodes: options.nodes,
+        most_games: options.games,
+        bounds: None,
+        at_once: options.at_once,
+        seed: options.seed,
+        record: work.join(format!("{name}.pgn")),
+    };
+    let git = Path::new("git");
+    let blob = |path: &Path| {
+        let path = path.display().to_string();
+        said_by(git, &["hash-object", "--no-filters", &path])
+    };
+    let build = Build::examine(&contest.engine, 16, 1)?;
+    let (new, old) = (blob(&contest.new)?, blob(&root.join(&options.old))?);
+    let verdict = play(&contest)?;
+    let text = format!(
+        "{}\ngames: {}\nnew: {}, git blob {new}\nold: {}, git blob {old}\nengine: {build}\nmatch: {}\n{}{}",
+        verdict.summary.join("\n"),
+        verdict.endings,
+        options.new.file_name().unwrap_or_default().display(),
+        options.old.file_name().unwrap_or_default().display(),
+        contest.without_folders(),
+        about_line(about.as_deref()),
+        context(&contest.runner, &options.openings)?,
+    );
+    let mut file = fs::File::create_new(root.join("results").join(format!("{name}.txt")))?;
+    file.write_all(text.as_bytes())?;
+    say(&text);
     Ok(())
 }
 
@@ -254,6 +337,11 @@ fn find_centipawns(options: &CentipawnOptions) -> Result<(), Box<dyn Error>> {
          score games wins\n{tally}"
     )?;
     Ok(())
+}
+
+/// The engine as `cargo build --release` leaves it.
+fn engine() -> PathBuf {
+    Path::new("target/release/calvin").with_extension(env::consts::EXE_EXTENSION)
 }
 
 /// The fastchess program.
@@ -313,7 +401,6 @@ fn learn(options: &LearnOptions) -> Result<(), Box<dyn Error>> {
     for folder in [&folders.networks, &folders.results, &folders.work] {
         fs::create_dir_all(folder)?;
     }
-    let engine = Path::new("target/release/calvin").with_extension(env::consts::EXE_EXTENSION);
     let runner = runner();
     plan.context = format!(
         "{}source: git tree {} of crates{}\n",
@@ -329,12 +416,16 @@ fn learn(options: &LearnOptions) -> Result<(), Box<dyn Error>> {
     );
     let describe = |number: u32, new, old| Contest {
         runner: runner.clone(),
-        engine: root.join(&engine),
+        engine: root.join(engine()),
         new,
         old,
         openings: root.join(&options.openings),
         nodes: options.match_nodes,
         most_games: options.match_games,
+        bounds: Some(Bounds {
+            low: 0.0,
+            high: 10.0,
+        }),
         at_once: games_at_once(),
         seed: number,
         record: folders.work.join(format!("round-{number:03}.pgn")),

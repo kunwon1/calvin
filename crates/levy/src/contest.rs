@@ -8,6 +8,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use crate::duel::Bounds;
 use crate::error::LevyError;
 use crate::verdict::{Verdict, end_of};
 
@@ -15,7 +16,7 @@ use crate::verdict::{Verdict, end_of};
 const RANDOM: &str = "<random>";
 
 /// A match: the same engine with two different networks.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Contest {
     /// The fastchess program.
     pub runner: PathBuf,
@@ -31,6 +32,8 @@ pub struct Contest {
     pub nodes: u64,
     /// When to give up. Always an even number.
     pub most_games: u32,
+    /// What the test asks, or `None` to play every game and only estimate.
+    pub bounds: Option<Bounds>,
     /// How many games to play at once.
     pub at_once: usize,
     /// Decides which openings are used.
@@ -42,9 +45,10 @@ pub struct Contest {
 impl Contest {
     /// What to tell fastchess.
     ///
-    /// Each opening is played twice, with colours swapped. The test asks
-    /// whether the newcomer is better by 10 Elo or not better at all, with a
-    /// 5% chance of a wrong answer either way.
+    /// Each opening is played twice, with colours swapped. A test has a 5%
+    /// chance of a wrong answer either way. It stops when it is sure, which
+    /// makes its estimate a little too high or low; without one there is no
+    /// decision but a fairer estimate.
     #[must_use]
     pub fn arguments(&self) -> Vec<String> {
         let path = |path: &Path| path.display().to_string();
@@ -66,7 +70,7 @@ impl Contest {
         ]);
         let settings = format!(
             "format=pgn order=random -srand {} -each nodes={} -rounds {} -games 2 -repeat \
-             -concurrency {} -sprt elo0=0 elo1=10 alpha=0.05 beta=0.05 model=logistic",
+             -concurrency {}",
             self.seed,
             self.nodes,
             self.most_games.div_ceil(2),
@@ -78,6 +82,10 @@ impl Contest {
         let place = arguments.len() - 2;
         arguments.splice(place..place, settings.by_ref().take(2));
         arguments.extend(settings);
+        if let Some(Bounds { low, high }) = self.bounds {
+            let test = format!("-sprt elo0={low} elo1={high} alpha=0.05 beta=0.05 model=logistic");
+            arguments.extend(test.split(' ').map(str::to_string));
+        }
         arguments
     }
 }
@@ -230,6 +238,10 @@ mod tests {
             openings: "book.pgn".into(),
             nodes: 5000,
             most_games: 401,
+            bounds: Some(Bounds {
+                low: 0.0,
+                high: 10.0,
+            }),
             at_once: 5,
             seed: 7,
             record: "C:/My Games/games.pgn".into(),
@@ -252,10 +264,12 @@ mod tests {
         }
         let first = Contest {
             old: None,
+            bounds: None,
             ..contest()
         };
         let line = first.arguments().join(" ");
         assert!(line.contains("name=Old option.EvalFile=<random>"));
+        assert!(line.ends_with(" -concurrency 5"), "{line}");
     }
 
     #[test]
