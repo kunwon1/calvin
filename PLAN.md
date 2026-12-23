@@ -8,7 +8,7 @@ Calvin is a chess engine written from scratch in Rust: an alpha-beta search with
 
 | Name | What it is | Status |
 |---|---|---|
-| **Calvin** | The engine: rules, move generation, search, clock, UCI | Released, 0.3.0 (2026-12-21), about 2500 on the CCRL Blitz scale by our own estimate |
+| **Calvin** | The engine: rules, move generation, search, clock, UCI | Released, 0.4.0 (2026-12-23), about 2750 on the CCRL Blitz scale by our own estimate |
 | **Kira** | The learned evaluation: network, inference, self-play generator, trainer | In use; kira-15 is built in |
 | **Levy** | The testing harness: runs matches through a trusted outside runner | Runs learning rounds, network matches and build-against-build matches |
 | **Milton** | Self-generated endgame tablebases | Parked (decision 51) |

@@ -8,15 +8,18 @@
 </linearGradient></defs>
 <rect width="800" height="300" rx="10" fill="#151b23"/>
 <text x="28" y="36" font-size="16" font-weight="600" fill="#f0f6fc">Estimated Elo by release</text>
-<polygon fill="url(#fade)" points="60,248 60,208 400,147 740,92 740,248"/>
-<polyline fill="none" stroke="#338ced" stroke-width="3" stroke-linejoin="round" points="60,208 400,147 740,92"/>
-<circle cx="60" cy="208" r="6" fill="#338ced" stroke="#151b23" stroke-width="3"/>
-<text x="60" y="190" font-size="19" font-weight="700" text-anchor="middle" fill="#f0f6fc">1760</text>
+<polygon fill="url(#fade)" points="60,248 60,216 286,167 513,123 740,92 740,248"/>
+<polyline fill="none" stroke="#338ced" stroke-width="3" stroke-linejoin="round" points="60,216 286,167 513,123 740,92"/>
+<circle cx="60" cy="216" r="6" fill="#338ced" stroke="#151b23" stroke-width="3"/>
+<text x="60" y="198" font-size="19" font-weight="700" text-anchor="middle" fill="#f0f6fc">1760</text>
 <text x="60" y="278" font-size="13" text-anchor="middle" fill="#9198a1">0.1.0</text>
-<circle cx="400" cy="147" r="6" fill="#338ced" stroke="#151b23" stroke-width="3"/>
-<text x="400" y="129" font-size="19" font-weight="700" text-anchor="middle" fill="#f0f6fc">2150</text>
-<text x="400" y="278" font-size="13" text-anchor="middle" fill="#9198a1">0.2.0</text>
+<circle cx="286" cy="167" r="6" fill="#338ced" stroke="#151b23" stroke-width="3"/>
+<text x="286" y="149" font-size="19" font-weight="700" text-anchor="middle" fill="#f0f6fc">2150</text>
+<text x="286" y="278" font-size="13" text-anchor="middle" fill="#9198a1">0.2.0</text>
+<circle cx="513" cy="123" r="6" fill="#338ced" stroke="#151b23" stroke-width="3"/>
+<text x="513" y="105" font-size="19" font-weight="700" text-anchor="middle" fill="#f0f6fc">2500</text>
+<text x="513" y="278" font-size="13" text-anchor="middle" fill="#9198a1">0.3.0</text>
 <circle cx="740" cy="92" r="6" fill="#338ced" stroke="#151b23" stroke-width="3"/>
-<text x="740" y="74" font-size="19" font-weight="700" text-anchor="middle" fill="#f0f6fc">2500</text>
-<text x="740" y="278" font-size="13" text-anchor="middle" fill="#9198a1">0.3.0</text>
+<text x="740" y="74" font-size="19" font-weight="700" text-anchor="middle" fill="#f0f6fc">2750</text>
+<text x="740" y="278" font-size="13" text-anchor="middle" fill="#9198a1">0.4.0</text>
 </svg>
