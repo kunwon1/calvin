@@ -137,6 +137,10 @@ The order follows the Chess Programming Wiki's "Search Progression". Each is imp
 
 After every four or five kept items: a release (decision 37), the match against the seven outside engines, and the game review.
 
+**With the next release, renew the GitHub page** (David, 2026-12-22):
+- A graph of Calvin's Elo over time as the engine develops.
+- Some badges. Which ones fit, and whether to use third-party services for them, is to be settled with David then.
+
 *Step C is done when* each item is kept or rejected by a match, the numbers are tuned, and a release carries the result.
 
 ### Step D. Data
