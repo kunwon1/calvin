@@ -259,7 +259,7 @@ mod tests {
     }
 
     #[test]
-    fn captures_are_the_captures_among_all_moves() {
+    fn captures_are_the_captures_among_all_moves_in_random_games() {
         let mut rng = crate::Rng::new(5);
         let (mut promotions, mut in_check) = (0, 0);
         for _ in 0..200 {
