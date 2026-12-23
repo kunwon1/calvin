@@ -1,0 +1,9 @@
+kira-train-plain, 1 threads: 10236668 positions to train on, 538771 kept aside epoch 1: loss 0.50785, on positions kept aside 0.50106, 15 s 
+kira-train-plain, 8 threads: 10236668 positions to train on, 538771 kept aside epoch 1: loss 0.50785, on positions kept aside 0.50106, 6 s 
+kira-train-plain, 16 threads: 10236668 positions to train on, 538771 kept aside epoch 1: loss 0.50785, on positions kept aside 0.50106, 5 s 
+kira-train-plain, 32 threads: 10236668 positions to train on, 538771 kept aside epoch 1: loss 0.50785, on positions kept aside 0.50106, 6 s 
+kira-train, 1 threads: 10236668 positions to train on, 538771 kept aside epoch 1: loss 0.50785, on positions kept aside 0.50106, 9 s 
+kira-train, 8 threads: 10236668 positions to train on, 538771 kept aside epoch 1: loss 0.50785, on positions kept aside 0.50106, 5 s 
+kira-train, 16 threads: 10236668 positions to train on, 538771 kept aside epoch 1: loss 0.50785, on positions kept aside 0.50106, 5 s 
+kira-train, 32 threads: 10236668 positions to train on, 538771 kept aside epoch 1: loss 0.50785, on positions kept aside 0.50106, 5 s 
+different networks among them, which should be 1: 1

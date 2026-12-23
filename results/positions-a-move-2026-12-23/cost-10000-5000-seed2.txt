@@ -1,0 +1,12 @@
+Elo: -55.40 +/- 6.95, nElo: -61.77 +/- 7.61
+LOS: 0.00 %, DrawRatio: 37.52 %, PairsRatio: 0.55
+Games: 8000, Wins: 2704, Losses: 3969, Draws: 1327, Points: 3367.5 (42.09 %)
+Ptnml(0-2): [970, 647, 1501, 442, 440], WL/DD Ratio: 11.61
+games: 6673 decided; 583 drawn by 3-fold repetition (66 from a lead); 512 drawn by fifty moves rule (227 from a lead); 216 drawn by insufficient mating material (6 from a lead); 16 drawn by stalemate (8 from a lead)
+new: 10000-seed2.kira, git blob 1dc18508947b4192519decd170a77a20c21a8e6b
+old: 5000-seed2.kira, git blob 50f36efc0fe48cba5eaf7ca2d02ccb22a9560d55
+engine: Calvin 0.4.0, bench 1415176 nodes 4828436 nps, git blob 1505310e6bc055298f27df1f93dea18525099c4b
+match: -engine cmd=calvin name=New option.EvalFile=10000-seed2.kira -engine cmd=calvin name=Old option.EvalFile=5000-seed2.kira -openings file=8moves_v3.pgn format=pgn order=random -pgnout file=cost-10000-5000-seed2.pgn -srand 1 -each nodes=10000 -rounds 4000 -games 2 -repeat -concurrency 31
+about: step D3: training games at 10000 against 5000 positions a move, at equal cost
+runner: fastchess alpha 1.8.3 compiled for ubuntu-22.04 20261107-d7b47e8 (CI)
+openings: openings/8moves_v3.pgn, git blob c291d996447a88f677ce32854e5057a98a36b61d

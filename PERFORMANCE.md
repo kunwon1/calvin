@@ -16,6 +16,14 @@ Step D1. Times to train on the real games of the learning rounds, 64 hidden numb
 - **The network is the same, bit for bit,** with 1, 4, 6 and 32 threads and with either build. A test holds a number that every system in CI must reach.
 - **Where the time of a batch goes,** on one processor with the AVX2 build: 3.1 ms for the gradients, which the processors share, and 0.8 ms for adding the parts up and moving the weights, which they share less well (0.5 ms on six). Bigger batches make the second part matter less.
 - **Reading and shuffling** take about 0.11 seconds for a million positions, and go on while the ones before are trained on.
+- **On a rented server** (C3-64, 32 processors, AMD EPYC Milan), one time through 10.2 million positions, in whole seconds:
+
+  | Threads | 1 | 8 | 16 | 32 |
+  |---|---|---|---|---|
+  | Standard build | 15 | 6 | 5 | 6 |
+  | AVX2 build | 9 | 5 | 5 | 5 |
+
+  More than 8 threads gain next to nothing. What holds it back was not measured; reading and shuffling is one suspect. All eight runs gave the same network.
 - **Shuffling everything together matters.** With 2 million positions at a time out of 13.8 million, the loss after two epochs was 0.48146, not 0.48051. So the trainer takes up to 134 million at a time, which needs 8.6 GB of memory.
 - **Machine:** Intel i5-9500, Windows 10, with the Lichess bot running. Single runs. Not yet timed on a server.
 

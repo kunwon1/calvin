@@ -1,6 +1,38 @@
 # How long should Calvin think in its training games?
 
-The small test that step D3 of the plan asks for, before generating 100 million positions. **Prepared on 2026-12-23, not run yet.**
+The small test that step D3 of the plan asks for, before generating 100 million positions. **Run on 2026-12-23. The answer: stay at 2,000.**
+
+## Result
+
+Each match is 8,000 games at 10,000 positions a move. Every network was made twice, from different random beginnings.
+
+| At equal cost | First pair | Second pair |
+|---|---|---|
+| 5,000 against 2,000 | -82.7 ± 6.9 | -92.9 ± 7.1 |
+| 10,000 against 2,000 | -171.4 ± 7.7 | -144.7 ± 7.5 |
+| 10,000 against 5,000 | -74.2 ± 7.2 | -55.4 ± 7.0 |
+
+| With equally many positions (5.6 million) | First pair | Second pair |
+|---|---|---|
+| 5,000 against 2,000 | +21.4 ± 7.0 | +6.1 ± 7.0 |
+| 10,000 against 2,000 | +20.0 ± 6.9 | +40.0 ± 7.0 |
+
+| Against kira-15 | |
+|---|---|
+| 2,000 | **+73.9 ± 7.0** |
+| 5,000 | -7.2 ± 6.8 |
+| 10,000 | -94.0 ± 7.2 |
+
+- **More games beat better games** by a wide margin at this size.
+- **A position is worth more when it was thought about longer,** by about 14 Elo at 5,000 and 30 at 10,000, but costs 2.5 and 5 times as much.
+- **Not shown:** that this still holds at 100 million positions, where more data helps less. Nothing here says that another setting would overtake 2,000 there, so 2,000 stays. Worth asking again once more data stops helping.
+- **Luck in training matters:** the same comparison with other random beginnings differed by up to 27 Elo, more than the error of either match. A single pair of networks cannot settle a difference that small.
+- **One round on the fixed search beat kira-15.** The network is `2000-seed1.kira`, git blob `c491bd34e215440b08c915564f0b46064c877347`, trained on 27,150,577 positions. It has not played on the clock and is not adopted. It can be made again from seed 21 with the settings below.
+- **The three sets took 495, 503 and 514 seconds** to make, so the cost was equal to within 4%.
+- **The trainer** gave the same network in all eight timings; `trainer.txt` and `PERFORMANCE.md`.
+- **The server** ran for 1 h 45 min, about $1.60, and was deleted by the job.
+
+## The test as it was planned
 
 Training games have been played at 2,000 positions a move. Thinking longer gives better games and better scores to learn from, but fewer of them for the same money. This test compares 2,000, 5,000 and 10,000.
 

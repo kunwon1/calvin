@@ -1,0 +1,6 @@
+setup 22
+build 43
+make_games 1557
+learn 1384
+time_trainer 57
+matches 3228

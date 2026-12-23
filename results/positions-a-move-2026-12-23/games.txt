@@ -1,0 +1,7 @@
+[19:30:01] 2000 positions a move: 320000 games, 277569 decided, 27150577 positions in 494.6 s, written to data/2000.data
+2000.data 5d77242cdb6589591cf17f46abfc1efb457cbd16
+[19:39:08] 5000 positions a move: 128000 games, 107837 decided, 10775439 positions in 502.9 s, written to data/5000.data
+5000.data f2424c9b1f052f911854a32275ab99758885e5da
+[19:47:43] 10000 positions a move: 64000 games, 52447 decided, 5552415 positions in 514.0 s, written to data/10000.data
+10000.data a6be6c4128be72238bad42929c3a38e6edc38382
+[19:47:44] 5552415 positions in each of the small files
