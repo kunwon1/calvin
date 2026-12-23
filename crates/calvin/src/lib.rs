@@ -24,7 +24,7 @@ use engine::Engine;
 
 /// The best network so far. Learning rounds put new ones in this folder, and
 /// the tests make sure that this is always the newest.
-const BEST_NETWORK: &[u8] = include_bytes!("../../../networks/kira-15.kira");
+const BEST_NETWORK: &[u8] = include_bytes!("../../../networks/kira-17.kira");
 
 /// The network learning starts from: random numbers, always the same ones.
 fn random_network() -> Network {

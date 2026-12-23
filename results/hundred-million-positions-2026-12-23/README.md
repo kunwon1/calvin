@@ -11,7 +11,7 @@ The rest of step D3 of the plan. **Run on 2026-12-23. Both steps up passed on th
 | 107 million (second network) against 27 million, 10,000 positions a move | +96.2 ± 7.0 | 8,000 | |
 | 107 million (first network) against 27 million, 8 s + 0.08 | +106 ± 33 | 284 | passed |
 
-- **The best network is `all-seed1.kira`,** git blob `84bb79bb98b7333768c3308766b5d521d6af13df`, trained on 107,201,013 positions. With it inside, Calvin's `bench` is 1566823. It is not in Calvin yet.
+- **The best network is `all-seed1.kira`,** git blob `84bb79bb98b7333768c3308766b5d521d6af13df`, trained on 107,201,013 positions. With it inside, and the piece values of kira-15, Calvin's `bench` is 1566823. It is kira-17 now, and the network that taught it, `candidate.kira`, is kira-16.
 - **How far it is ahead of kira-15 was not measured directly.** The two steps cannot simply be added, and a match on the clock that stops when it is sure tends to show a little too much.
 - **Set 21 came out the same as in the small test,** to the bit. No game was lost on time in either match on the clock.
 - **The server** ran the job in 1 h 6 min, about $1, and was deleted by it. Games took 32 minutes, training 16.

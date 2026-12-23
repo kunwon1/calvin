@@ -8,4 +8,4 @@
 
 /// The values of a pawn, knight, bishop, rook and queen, in the unit of
 /// [`Score::evaluation`](crate::Score::evaluation).
-pub const PIECE_VALUES: [i16; 5] = [84, 277, 320, 461, 840];
+pub const PIECE_VALUES: [i16; 5] = [96, 323, 360, 491, 828];

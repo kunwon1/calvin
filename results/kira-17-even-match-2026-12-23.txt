@@ -1,0 +1,12 @@
+Elo: -11.62 +/- 10.74, nElo: -13.05 +/- 12.04
+LOS: 1.68 %, DrawRatio: 35.62 %, PairsRatio: 0.87
+Games: 3200, Wins: 1214, Losses: 1321, Draws: 665, Points: 1546.5 (48.33 %)
+Ptnml(0-2): [269, 283, 570, 242, 236], WL/DD Ratio: 7.14
+games: 2535 decided; 347 drawn by 3-fold repetition (33 from a lead); 175 drawn by fifty moves rule (35 from a lead); 129 drawn by insufficient mating material (4 from a lead); 14 drawn by stalemate (5 from a lead)
+new: kira-17.kira, git blob 84bb79bb98b7333768c3308766b5d521d6af13df
+old: all-seed2.kira, git blob 0153ae7df10ca0863ab488ff43e8f416506ee2a2
+engine: Calvin 0.4.0, bench 1567227 nodes 3646079 nps, git blob ee71e03741bfe6fb9b57e3ead2cda0fa028a46d2
+match: -engine cmd=calvin-k17.exe name=New option.EvalFile=kira-17.kira -engine cmd=calvin-k17.exe name=Old option.EvalFile=all-seed2.kira -openings file=8moves_v3.pgn format=pgn order=random -pgnout file=kira-17-even-match-2026-12-23.pgn -srand 1 -each nodes=10000 -rounds 1600 -games 2 -repeat -concurrency 4
+about: for what kira-17's scores are worth: against its twin from the same training data
+runner: fastchess alpha 1.8.3 compiled for windows-latest 20261107-d7b47e8 (CI)
+openings: openings/8moves_v3.pgn, git blob c291d996447a88f677ce32854e5057a98a36b61d
