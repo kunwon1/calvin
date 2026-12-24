@@ -234,21 +234,6 @@ impl Position {
         moves.iter().copied().find(castles)
     }
 
-    /// Whether a legal move is castling as only Chess960 knows it: with a king
-    /// or a rook that did not start where it usually does.
-    #[must_use]
-    pub fn is_chess960_castling(&self, mv: Move) -> bool {
-        let MoveKind::Castle(side) = mv.kind() else {
-            return false;
-        };
-        let usual = match side {
-            CastlingSide::King => File::H,
-            CastlingSide::Queen => File::A,
-        };
-        let rook = self.castling.rook(self.side, side);
-        mv.from().file() != File::E || rook.is_some_and(|rook| rook.file() != usual)
-    }
-
     /// A legal move as UCI writes it in Chess960: castling is the king taking
     /// its own rook, which no other move can be. All others are as ever.
     #[must_use]

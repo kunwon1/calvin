@@ -8,9 +8,22 @@ Add an entry when one is found: what was seen and in which version, what we do, 
 
 ### Arena 3.5.1
 
-- **Sends castling as `O-O` and `O-O-O` in Chess960** (2026-12-23). It understands `f8c8`, the king taking its rook, when an engine plays it, but then lists it as `O-O-O` among the moves after `position`. UCI has no such move. Calvin ignored the whole line, answered for the position before it, and Arena ended the game with "Illegal move!". *We* read `O-O`, `O-O-O` and the same with zeros. *Proof:* Arena's own debug log, sent by David; a test in `crates/calvin/src/engine.rs` plays such a line.
-- **Does not seem to set `UCI_Chess960`** (2026-12-23). The option had to be ticked by hand, and its name is not found in Arena's program file, where the other UCI options are. *We* write castling from unusual squares the Chess960 way even when the option is off.
+**Chess960 there is not solved yet** (2026-12-23). Use another program for it until it is.
+
+- **Sends castling as `O-O` and `O-O-O` in Chess960.** UCI has no such move. Calvin ignored the whole line, answered for the position before it, and Arena ended the game with "Illegal move!". *We* read `O-O`, `O-O-O` and the same with zeros. *Proof:* Arena's own debug log, sent by David; a test in `crates/calvin/src/engine.rs` plays such a line.
+- **Does not accept every way of writing castling as an engine's move.** What David's games showed:
+
+  | The engine sent | Meaning | Arena |
+  |---|---|---|
+  | `f8c8`, rook on c8 | king to its rook, and also to where it lands | castled |
+  | `b1e1`, rook on e1 | king to its rook, as Chess960 has it in UCI | recorded `Kxe1`, and the two boards differed from then on |
+  | `O-O`, `o-o`, `0-0` | | no reaction, the game hung |
+
+  All of this fits a program that wants the king's start and end squares, such as `b1g1`. *We* write that when `UCI_Chess960` is off. **Not yet confirmed by a game.** It cannot be clear when the king starts next to where it lands (f1 to g1), or on it.
+- **Does not seem to set `UCI_Chess960`.** The option was off until David ticked it by hand. Leave it off in Arena.
+- **Shuffle chess is not Chess960.** Ctrl+Shift+S starts shuffle chess, which has no castling. Chess960 is "New - Chess 960" in the menu, or a right click on the new-game button. F6 (a position from the clipboard) also dropped the castling rights.
 - **F4 opens its debug window,** which shows every line sent and received. Start there when it reports a fault.
+- **What others say:** that its support for Chess960 came before today's standard and was never changed ([2013](https://talkchess.com/viewtopic.php?t=47481)). One engine's builder reports that writing `O-O` works ([2020](https://talkchess.com/viewtopic.php?t=73132&start=60)), which is not what we saw. Several suggest the adapter Polyglot; we have not tried it.
 
 ## Match runners
 

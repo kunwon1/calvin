@@ -295,11 +295,12 @@ fn in_range<T: std::str::FromStr + PartialOrd>(
     value.parse().ok().filter(|number| range.contains(number))
 }
 
-/// A legal move as the chess program wants it written. Not every program
-/// that plays Chess960 sets the option, and there the usual way of writing
-/// castling could mean another move.
-fn move_text(position: &Position, mv: Move, chess960: bool) -> MoveText {
-    if chess960 || position.is_chess960_castling(mv) {
+/// A legal move as the chess program wants it written. With the option off,
+/// castling is the king's own move, from where it stands to where it lands.
+/// That is how normal chess has it, and Arena wants it in Chess960 too, where
+/// it does not set the option (`docs/quirks.md`).
+const fn move_text(position: &Position, mv: Move, chess960: bool) -> MoveText {
+    if chess960 {
         position.chess960_text(mv)
     } else {
         mv.text()
@@ -364,9 +365,10 @@ mod tests {
         let position = "position fen 4rkr1/R7/8/8/8/8/4P1PP/6KR w H - 0 1";
         let on = "setoption name UCI_Chess960 value true";
         let off = "setoption name UCI_Chess960 value false";
-        for option in [on, off] {
+        for (option, castling) in [(on, "g1h1"), (off, "g1g1")] {
             let text = answers(&[option, position, "go depth 2"]);
-            assert!(text.contains(" pv g1h1") && text.contains("bestmove g1h1"));
+            assert!(text.contains(&format!(" pv {castling}")), "{text}");
+            assert!(text.contains(&format!("bestmove {castling}")), "{text}");
         }
         for castling in ["g1h1", "O-O", "0-0"] {
             let played = format!("{position} moves {castling}");
