@@ -1,6 +1,21 @@
 # The round after kira-18
 
-Steps D3 and E1 of the plan again, one size up. **Prepared, not run yet.**
+Steps D3 and E1 of the plan again, one size up. **Run 2026-12-24 on a rented C3-64: 2 hours 56 minutes, about $2.55. `new-256` won and is kira-19.**
+
+## The results
+
+| Match on the clock, 8 s + 0.08 | Games | Elo |
+|---|---|---|
+| `new-256` against kira-18 | 522 | **+91 ± 23, passed** |
+| `new-128` against kira-18 | 554 | **+80 ± 21, passed** |
+| `new-256` against `new-128` | 2,990 | **+15 ± 9, passed** |
+
+- **Most of the gain comes from the new games.** With the same width, they are worth 80 Elo: twice the positions, from a stronger player. Twice the width adds 15.
+- **The width still pays though it costs speed:** `new-256` looks at about a quarter fewer positions a second.
+- Sequential tests that stop early tend to read high, so take 91 and 80 as rough.
+- **No game was lost on time.** Both engines were checked to play with their own network, and the engine built there counted the right bench.
+- 216 million positions from 2.56 million games; `games.txt` has the fingerprint of each set. To make them again, build `kira-datagen` from commit 560b56c.
+- The loss on positions kept aside still fell in the last epoch for both, a little.
 
 ## The question
 
@@ -25,6 +40,6 @@ kira-18 shows that twice the width pays on 107 million positions. Do more games 
 
 **What it cannot tell apart:** more positions from a better player making them.
 
-**To run it:** `sh results/kira-19-2026-12-24/prepare.sh COMMIT`, then `cargo xtask cloud up c3-64 6` and `cargo xtask cloud run target/cloud-jobs/kira-19`. Expect 3 to 5 hours; six at most.
+**How it was run:** `sh results/kira-19-2026-12-24/prepare.sh COMMIT`, then `cargo xtask cloud up c3-64 6` and `cargo xtask cloud run target/cloud-jobs/kira-19`.
 
-**Tried before renting:** the whole job in miniature on Windows with the real programs. Its choice of the best two was tried on real result files of two networks that passed, since that failed in the round before. The tests of the network and the trainer also ran at 256 hidden numbers. Three fail there for harmless reasons: one holds the fingerprint of another width, one allows a rounding of 6.0 units where 256 gives 6.3, and one expects a little more from a training run on a few thousand positions. Their bounds need another look if a network of 256 is kept.
+**Tried before renting:** the whole job in miniature on Windows with the real programs. Its choice of the best two was tried on real result files of two networks that passed, since that failed in the round before. The tests of the network and the trainer also ran at 256 hidden numbers. Three fail there for harmless reasons: one holds the fingerprint of another width, one allows a rounding of 6.0 units where 256 gives 6.3, and one expects a little more from a training run on a few thousand positions. All three were adjusted when the network was built in.

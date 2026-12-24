@@ -1,0 +1,16 @@
+decision: passed: better
+  Elo: 90.52 +/- 23.02, nElo: 122.81 +/- 29.80
+  LOS: 100.00 %, DrawRatio: 34.48 %, PairsRatio: 3.07
+  Games: 522, Wins: 224, Losses: 91, Draws: 207, Points: 327.5 (62.74 %)
+  Ptnml(0-2): [5, 37, 90, 78, 51], WL/DD Ratio: 0.96
+  LLR: 2.95 (100.3%) (-2.94, 2.94) [0.00, 5.00]
+  SPRT ([0.00, 5.00]) completed - H1 was accepted
+games: 317 decided; 89 drawn by 3-fold repetition (1 from a lead); 73 drawn by adjudication; 30 drawn by fifty moves rule (2 from a lead); 17 drawn by insufficient mating material; 1 drawn by stalemate
+lost on time: 0 by the new build, 0 by the old
+new: Calvin 0.5.1, bench 1252250 nodes 3132112 nps, git blob a130fffa2b7a5faf4bd62fe7d06506ebea660d09
+old: Calvin 0.5.1, bench 1261872 nodes 3797525 nps, git blob 421e800462177a85da3f619f1e100916c0fdcd27
+match: -engine cmd=new-256 name=New -engine cmd=kira-18 name=Old -openings file=8moves_v3.pgn format=pgn order=random -pgnout file=clock-new-256.pgn -each tc=8+0.08 option.Hash=16 option.Threads=1 -srand 1 -rounds 3000 -games 2 -repeat -concurrency 30 -sprt elo0=0 elo1=5 alpha=0.05 beta=0.05 model=logistic -resign movecount=3 score=600 twosided=true -draw movenumber=34 movecount=8 score=20
+about: the round after kira-18: new-256 against kira-18; a rented OVH C3-64, nothing else running
+computer: linux x86_64, 32 processors
+runner: fastchess alpha 1.8.3 compiled for ubuntu-22.04 20261107-d7b47e8 (CI)
+openings: openings/8moves_v3.pgn, git blob c291d996447a88f677ce32854e5057a98a36b61d

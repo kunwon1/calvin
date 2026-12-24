@@ -1,0 +1,16 @@
+[18:10:58] 25: 320000 games, 275706 decided, 27033964 positions in 545.2 s, written to data/25.data
+25.data d45515ef30b6c19bcf757549e11c75c4024db5b1
+[18:20:45] 26: 320000 games, 275502 decided, 26983367 positions in 542.6 s, written to data/26.data
+26.data 909cefd6742ba124d53a1b729b0c4e3d5500391d
+[18:30:26] 27: 320000 games, 275708 decided, 27026862 positions in 536.3 s, written to data/27.data
+27.data 5aa41f0d5f94f9c4efac7e34cf9dd12c7d8e1dd7
+[18:40:04] 28: 320000 games, 276025 decided, 26979211 positions in 534.0 s, written to data/28.data
+28.data 235277fea93e54e3a0a586670c6c5c9df426a51f
+[18:49:51] 29: 320000 games, 275628 decided, 27067336 positions in 542.5 s, written to data/29.data
+29.data 577f42d3a97b73f0a93bd651eab9cbb7566bf2d2
+[18:59:42] 30: 320000 games, 275651 decided, 26963844 positions in 546.8 s, written to data/30.data
+30.data 3987cc1e852e3edb0ef1c42520f3f91271f82e60
+[19:09:21] 31: 320000 games, 275803 decided, 26999746 positions in 534.2 s, written to data/31.data
+31.data fb8154cd29017a5d9690e74a5159d9c8592fbd08
+[19:19:04] 32: 320000 games, 275640 decided, 27010680 positions in 539.5 s, written to data/32.data
+32.data 66339fda303791490d7c969fa01fea7cf97c5839

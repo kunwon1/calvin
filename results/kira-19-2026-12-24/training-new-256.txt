@@ -1,0 +1,12 @@
+214065010 positions to train on, 2000000 kept aside
+epoch 1: loss 0.48310, on positions kept aside 0.48217, 158 s
+epoch 2: loss 0.47980, on positions kept aside 0.48171, 307 s
+epoch 3: loss 0.47935, on positions kept aside 0.48121, 456 s
+epoch 4: loss 0.47910, on positions kept aside 0.48105, 604 s
+epoch 5: loss 0.47894, on positions kept aside 0.48090, 752 s
+epoch 6: loss 0.47882, on positions kept aside 0.48077, 901 s
+epoch 7: loss 0.47875, on positions kept aside 0.48069, 1049 s
+epoch 8: loss 0.47869, on positions kept aside 0.48066, 1197 s
+epoch 9: loss 0.47865, on positions kept aside 0.48056, 1347 s
+epoch 10: loss 0.47862, on positions kept aside 0.48053, 1496 s
+written to /home/ubuntu/job/results/new-256.kira; rounding changes evaluations by at most 12.3

@@ -1,0 +1,6 @@
+[19:40:21] new-128 plays with its network; 1181449 nodes 4132891 nps
+[20:05:35] new-256 plays with its network; 1252250 nodes 3074394 nps
+clock-new-256: decision: passed: better Elo: 90.52 +/- 23.02, nElo: 122.81 +/- 29.80 
+clock-new-128: decision: passed: better Elo: 79.76 +/- 20.77, nElo: 115.19 +/- 28.93 
+[20:19:28] passed against kira-18, best first: new-256 new-128
+clock-final: decision: passed: better Elo: 15.23 +/- 9.09, nElo: 20.89 +/- 12.45 

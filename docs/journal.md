@@ -260,3 +260,5 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - **Piece values** hardly moved: pawn 1.00, knight 3.32, bishop 3.70, rook 5.05, queen 8.35; a pawn is 97 units. So they got no match of their own (step B1).
 - **100 centipawns** are 126 units, where they were 118. Found from kira-18 against itself, both sides counted. That is simpler than a match against a near equal, whose two sides had to be averaged.
 - **A program knows one width.** Calvin no longer reads kira-1 to kira-17, nor does `levy networks` or `kira-datagen`. To use an old network, build the commit that had it.
+
+**The round after kira-18, 2026-12-24** (steps D3 and E1). kira-18 played 2.56 million games, 216 million positions. Two networks learned from them. On the clock against kira-18, the one of 128 hidden numbers gained 80 ± 21 Elo and the one of 256 gained 91 ± 23; the larger then beat the smaller by 15 ± 9. So the games of a stronger player gave most of it, and the width a little more. `results/kira-19-2026-12-24/`.
