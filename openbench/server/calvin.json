@@ -1,0 +1,39 @@
+{
+    "source": "https://github.com/kunwon1/calvin",
+    "nps": 5000000,
+    "build_path": "openbench",
+    "build_compilers": "cargo>=1.100.0",
+    "build_cpuflags": "",
+    "build_systems": "Linux",
+    "presets": {
+        "test_presets": {
+            "default": {
+                "base_branch": "main",
+                "book_name": "8moves_v3.pgn",
+                "dev_options": "Threads=1 Hash=16",
+                "base_options": "Threads=1 Hash=16",
+                "dev_time_control": "8.0+0.08",
+                "base_time_control": "8.0+0.08",
+                "test_bounds": "[0.00, 5.00]",
+                "test_confidence": "[0.05, 0.05]",
+                "syzygy_wdl": "DISABLED",
+                "syzygy_adj": "DISABLED",
+                "win_adj": "None",
+                "draw_adj": "None"
+            },
+            "Simplification": { "test_bounds": "[-5.00, 0.00]" }
+        },
+        "tune_presets": {
+            "default": {
+                "book_name": "8moves_v3.pgn",
+                "dev_options": "Threads=1 Hash=16",
+                "dev_time_control": "8.0+0.08",
+                "syzygy_wdl": "DISABLED",
+                "syzygy_adj": "DISABLED",
+                "win_adj": "None",
+                "draw_adj": "None"
+            }
+        },
+        "datagen_presets": {}
+    }
+}

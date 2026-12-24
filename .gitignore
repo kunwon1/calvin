@@ -7,3 +7,4 @@
 # Programs that OpenBench's makefile leaves.
 /openbench/*
 !/openbench/Makefile
+!/openbench/server/

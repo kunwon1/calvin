@@ -5,7 +5,7 @@
 version = 1
 
 [[annotations]]
-path = ["**.md", "**.kira", "xtask/data/piece-positions.data", "archive/**", "results/**", "Cargo.lock", "crates/calvin-core/tests/data/perft.txt"]
+path = ["**.md", "**.kira", "xtask/data/piece-positions.data", "archive/**", "results/**", "openbench/server/8moves_v3.pgn.json", "openbench/server/calvin.json", "Cargo.lock", "crates/calvin-core/tests/data/perft.txt"]
 SPDX-FileCopyrightText = "2026 David Moore"
 SPDX-License-Identifier = "GPL-3.0-or-later"
 
