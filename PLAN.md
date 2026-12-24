@@ -8,7 +8,7 @@ Calvin is a chess engine written from scratch in Rust: an alpha-beta search with
 
 | Name | What it is | Status |
 |---|---|---|
-| **Calvin** | The engine: rules, move generation, search, clock, UCI | Released, 0.5.0 (2026-12-23), about 2950 on the CCRL Blitz scale by our own estimate |
+| **Calvin** | The engine: rules, move generation, search, clock, UCI | Released, 0.5.1 (2026-12-23); 0.5.0, which plays normal chess the same, is about 2950 on the CCRL Blitz scale by our own estimate |
 | **Kira** | The learned evaluation: network, inference, self-play generator, trainer | In use; kira-17 is built in |
 | **Levy** | The testing harness: runs matches through a trusted outside runner | Runs learning rounds, network matches and build-against-build matches |
 | **Milton** | Self-generated endgame tablebases | Parked (decision 51) |
@@ -79,7 +79,7 @@ So "all the issues first" is step A, with two exceptions that are deliberate: is
 
 ### Soon, beside the steps
 
-- **Get Calvin playing on PyChess** (pychess.org; David, 2026-12-23). *First:* find out how the site takes bot accounts, and whether the program that runs the Lichess bot can talk to it or needs changing. David makes the account and enters its key. Start with the games Calvin knows: standard chess, and Chess960 once it is merged. The other variants there wait for the long-term item in section 5. *Done when* Calvin has finished games there and they are archived like those on Lichess.
+- **Get Calvin playing on PyChess** (pychess.org; David, 2026-12-23). *First:* find out how the site takes bot accounts, and whether the program that runs the Lichess bot can talk to it or needs changing. David makes the account and enters its key. Start with the games Calvin knows: standard chess, and Chess960. The other variants there wait for the long-term item in section 5. *Done when* Calvin has finished games there and they are archived like those on Lichess.
 
 ### Step A. Foundations
 

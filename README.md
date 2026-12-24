@@ -25,6 +25,7 @@ Each release was measured in matches against engines by other authors, on the sc
 What has been measured:
 
 - **Against other engines:** 700 games of version 0.5.0 against four versions of Lynx and three of Blunder, at 2 minutes plus 1 second, put it at about **2950 ± 45** on the scale of the CCRL Blitz list. The same opponents put 0.4.0 at about 2750 ± 35. Calvin has outgrown them: the strongest two are rated about 2650, so the next measurement needs stronger ones. This is our own estimate, from games on rented servers, not a CCRL rating.
+- **Version 0.5.1** added Chess960 and plays normal chess exactly as 0.5.0 does, so the figures of 0.5.0 stand for it. Its strength at Chess960 has not been measured.
 - **Against its own earlier version:** 0.5.0 beat 0.4.0 by 177 ± 37 Elo over 300 games at 30 seconds plus 0.3 a move, with the same search and a new network.
 - **Its weaknesses**, from a review of those games with Stockfish: it makes half as many blunders as 0.4.0, but the middlegame is still where it makes them most often. Nearly all come from misjudging a position, not from missing a capture or a short combination. It also underrates a large advantage while the queens are on the board.
 
@@ -38,7 +39,7 @@ Ready-built programs for Windows and Linux are on the [releases page](https://gi
 
 ## Play it on Lichess
 
-Calvin plays on Lichess as [calvinbot9000](https://lichess.org/@/calvinbot9000), a bot account that plays the latest release and announces its version when a game starts. Anyone can challenge it to bullet, blitz or rapid, rated or casual. Its rating there is one more outside measure of its strength; it is new, so the rating is still settling. Every finished game is published, by version, in [calvin-archives](https://github.com/kunwon1/calvin-archives).
+Calvin plays on Lichess as [calvinbot9000](https://lichess.org/@/calvinbot9000), a bot account that plays the latest release and announces its version when a game starts. Anyone can challenge it to bullet, blitz or rapid, rated or casual, at normal chess or Chess960. Its rating there is one more outside measure of its strength; it is new, so the rating is still settling. Every finished game is published, by version, in [calvin-archives](https://github.com/kunwon1/calvin-archives).
 
 ## Running it
 
