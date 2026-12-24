@@ -12,4 +12,6 @@ Four timed matches through Levy at 8 s + 0.08, bounds [0, 5], at most 10,000 gam
 - **The bounds are [0, 5]** because Calvin is now above 2800 (decision 52).
 - **A change that fails is taken out,** and those after it are then matched again without it.
 - **To run it:** `sh results/search-matches-2026-12-23/prepare.sh`, then `cargo xtask cloud up c3-64 6` and `cargo xtask cloud run target/cloud-jobs/search-rules`.
-- **`job.sh`** is the one of `results/capture-matches-2026-12-23`, with the new bounds.
+- **`job.sh`** is the one of `results/capture-matches-2026-12-23`, with the new bounds. It also names programs in full on Windows, where a trial of it could not play.
+
+**Tried before renting:** all five builds and all four matches, with 4 games each at 1 s + 0.01, on Windows. On a Linux server the same script, but for these changes, played the two matches of steps B3 and B4.

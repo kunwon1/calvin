@@ -24,6 +24,11 @@ margin=1200 # Seconds before the deadline by which all is stored.
 least=900   # Seconds that must be left to start a match.
 every=300   # Seconds between reports on a match.
 mkdir -p "$out" bin src
+exe=
+if [ "${OS:-}" = Windows_NT ]; then
+    exe=.exe # Git, which Levy asks for fingerprints, wants the whole name.
+    job=$(cygpath -m "$job")
+fi
 
 log() { echo "[$(date -u +%H:%M:%S)] $*"; }
 setting() { sed -n "s/^$1=//p" settings; }
@@ -85,8 +90,8 @@ build() {
             cd "src/$name"
             CARGO_TARGET_DIR=target cargo build --quiet --release --locked --package calvin < /dev/null
         )
-        cp "src/$name/target/release/calvin" "bin/$name"
-        counted=$("bin/$name" bench < /dev/null | awk '{ print $1 }')
+        cp "src/$name/target/release/calvin$exe" "bin/$name$exe"
+        counted=$("bin/$name$exe" bench < /dev/null | awk '{ print $1 }')
         echo "$name $commit $counted" >> "$out/bench.txt"
         if [ "$counted" != "$expected" ]; then
             log "$name: bench $counted, not $expected"
@@ -123,7 +128,7 @@ play() {
     (
         cd src/levy
         FASTCHESS=$job/bin/fastchess exec timeout --signal=TERM --kill-after=60 "$left" \
-            target/release/levy match --name "$name" --new "$job/bin/$new" --old "$job/bin/$old" \
+            target/release/levy match --name "$name" --new "$job/bin/$new$exe" --old "$job/bin/$old$exe" \
             --tc "$tc" --elo0 0 --elo1 5 --games "$games" --at-once "$at_once" \
             --about "$about; $where"
     ) > "$out/$name.log" 2>&1 < /dev/null &
