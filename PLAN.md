@@ -129,7 +129,7 @@ The order follows the Chess Programming Wiki's "Search Progression". Each is imp
 - **C5. History that also punishes** (**done 2026-12-24:** +14 ± 9, same place): when a quiet move ends a search, the quiet moves tried before it lose as much as it gains, with the bounded update the History Heuristic page describes.
 - **C6. Tuning by SPSA.** *After release 0.6.0 (decision 61).* From here on, every number in the search is a named, tunable value, and a tuning run on our own games sets them. Use OpenBench's tuning (step F1) if it is up; otherwise a small tuner in tooling. Tune after C5 and again at the end of the step.
 - **C7. Aspiration windows, and principal variation search at the root** (**done 2026-12-23:** +33 ± 19 against B4). Taken first (decision 59). A6 showed that each gains alone. Put both in, and test them together against neither.
-- **C8. Late move pruning and futility pruning.**
+- **C8. Late move pruning and futility pruning** (**done 2026-12-24:** +62 ± 16 with kira-18, in 860 games on OpenBench; its match with kira-19 is that of release 0.6.0).
 - **C9. Internal iterative reductions**: a position with no remembered move is searched a ply less deeply.
 - **C10. Whether the position is improving**, as an input to C2, C4 and C8.
 - **C11. Pruning by exchange evaluation in the main search** (needs B2).
