@@ -98,7 +98,7 @@ jobs:
           direct=$(target/release/calvin bench | cut -d' ' -f1)
           make -C openbench -j EXE=Calvin-plain
           # Another network of the right size: ours with some weights set to 0.
-          cp networks/kira-18.kira "$RUNNER_TEMP/given.kira"
+          cp networks/kira-19.kira "$RUNNER_TEMP/given.kira"
           dd if=/dev/zero of="$RUNNER_TEMP/given.kira" bs=1 seek=1000 count=9000 conv=notrunc status=none
           make -C openbench -j EXE=Calvin-given EVALFILE="$RUNNER_TEMP/given.kira"
           plain=$(openbench/Calvin-plain bench | cut -d' ' -f1)

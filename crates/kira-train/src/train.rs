@@ -315,8 +315,8 @@ mod tests {
         };
         let ahead = "rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
         let behind = "rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1";
-        assert!(answer(ahead) > 0.3, "{}", answer(ahead));
-        assert!(answer(behind) < -0.3, "{}", answer(behind));
+        assert!(answer(ahead) > 0.2, "{}", answer(ahead));
+        assert!(answer(behind) < -0.2, "{}", answer(behind));
     }
 
     #[test]
@@ -365,7 +365,7 @@ mod tests {
         let model = train(&lessons(3)[..], &[], &few, |_| {}).unwrap();
         let bits = model.layers().flatten().map(|weight| weight.to_bits());
         let mix = |sum: u64, bits| sum.wrapping_mul(31).wrapping_add(u64::from(bits));
-        assert_eq!(bits.fold(0, mix), 6_710_500_057_352_512_003);
+        assert_eq!(bits.fold(0, mix), 16_716_613_489_622_883_355);
     }
 
     #[test]

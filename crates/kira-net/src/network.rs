@@ -11,7 +11,7 @@ use calvin_search::Evaluator;
 use crate::file::NetworkError;
 
 /// How many numbers the hidden layer has for each view.
-pub const HIDDEN: usize = 128;
+pub const HIDDEN: usize = 256;
 
 /// Inputs to each view: whose piece, which of six kinds, on which square.
 pub const INPUTS: usize = 2 * 6 * 64;

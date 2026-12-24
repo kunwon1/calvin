@@ -97,7 +97,7 @@ mod tests {
             }
         }
         let difference = largest_difference(&model, &network, &records);
-        assert!(difference > 0.0 && difference < 6.0, "{difference}");
+        assert!(difference > 0.0 && difference < 8.0, "{difference}");
     }
 
     #[test]

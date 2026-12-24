@@ -1,0 +1,12 @@
+Elo: -0.00 +/- 0.00, nElo: -nan +/- -nan
+LOS: -nan %, DrawRatio: 100.00 %, PairsRatio: -nan
+Games: 3200, Wins: 1149, Losses: 1149, Draws: 902, Points: 1600.0 (50.00 %)
+Ptnml(0-2): [0, 0, 1600, 0, 0], WL/DD Ratio: 2.55
+games: 2298 decided; 546 drawn by 3-fold repetition (22 from a lead); 150 drawn by fifty moves rule (30 from a lead); 202 drawn by insufficient mating material; 4 drawn by stalemate (2 from a lead)
+new: kira-19.kira, git blob 5099b944df3685fb6d77b9d9ce8fdc9f6f3b7ab3
+old: kira-19.kira, git blob 5099b944df3685fb6d77b9d9ce8fdc9f6f3b7ab3
+engine: Calvin 0.5.1, bench 1252250 nodes 1573995 nps, git blob 4889275fe676e53419c618714b9a8565b9fe6e5a
+match: -engine cmd=calvin-k19.exe name=New option.EvalFile=kira-19.kira -engine cmd=calvin-k19.exe name=Old option.EvalFile=kira-19.kira -openings file=8moves_v3.pgn format=pgn order=random -pgnout file=kira-19-itself-2026-12-24.pgn -srand 1 -each nodes=10000 -rounds 1600 -games 2 -repeat -concurrency 2
+about: for what kira-19's scores are worth: against itself, so that both sides of every game count
+runner: fastchess alpha 1.8.3 compiled for windows-latest 20261107-d7b47e8 (CI)
+openings: openings/8moves_v3.pgn, git blob c291d996447a88f677ce32854e5057a98a36b61d

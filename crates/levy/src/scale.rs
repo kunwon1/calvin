@@ -187,10 +187,10 @@ mod tests {
     /// The factor in the engine is the one its own games give.
     #[test]
     fn the_engine_uses_what_was_found() {
-        let found = include_str!("../../../results/centipawns-kira-18-2026-12-24.txt");
+        let found = include_str!("../../../results/centipawns-kira-19-2026-12-24.txt");
         let scale = Tally::from_table(found).scale().unwrap();
-        // The build that played those games showed 118 of its units as 100.
-        let units = scale.even * 1.18;
+        // The build that played those games showed 126 of its units as 100.
+        let units = scale.even * 1.26;
         assert!((units - f64::from(Score::PAWN)).abs() <= 0.5, "{units}");
     }
 }
