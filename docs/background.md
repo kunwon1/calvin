@@ -27,6 +27,12 @@ Alternatives considered when the project began, notes against published research
       - Expected for an engine that learns everything from its own games: chasing a bare king gives it little to learn from.
       - Published remedies: endgame tables (Milton), training games started from endgames, more training. Training games from endgames is already queued.
     - **Nothing here calls for a change of course.**
+    - **Another engine that learned from random numbers** (added 2026-12-23 at David's request; read that day): Kai Chung, [Zero-Bootstrapping a NNUE from Scratch](https://kaichung.dev/blog/posts/zero-bootstrap-nnue.html), 2026-07-29, on the engine Onslaught. The closest account to Kira's way of learning found so far. Its early gains are the author's estimates; the later ones were tested by SPRT.
+      - **What it did:** six generations, on 30 million, 100 million, 320 million, 500 million, 1.5 billion and 2 billion positions. The first learned from results alone, as Kira's did.
+      - **A plain network ran out:** with 1,024 hidden numbers and inputs that ignore the king, generation 4 gained only 10 to 15 Elo. It was still about 50 stronger than a network of the same kind taught by a hand-written evaluation.
+      - **Inputs that depend on the king's square** (HalfKAv2_hm, mirrored) and three times the data then gained over 200 Elo together; the article does not separate the two. That is steps E4 and E5.
+      - **Less weight on results over time:** a share of 1.0, 0.9, 0.7, 0.5 and 0.5, and for the last network from 0 up to 0.25 during the training run, with more king buckets and new data: nearly 50 Elo, again not separated. Calvin uses 0.5 throughout. Step D5 tries fixed shares; a share that changes during training could join it.
+      - **For Calvin:** kira-17 has 64 hidden numbers and 107 million positions, so width (E1) should have room to pay before inputs by king square do. If a wider network stops gaining from more data, that is the sign to go to E4 and E5.
 
 ## Parked ideas
 
