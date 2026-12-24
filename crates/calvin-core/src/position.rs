@@ -5,10 +5,10 @@
 
 use crate::attacks;
 use crate::bitboard::Bitboard;
-use crate::castling::CastlingRights;
+use crate::castling::{CastlingRights, CastlingSide};
 use crate::moves::{Move, MoveKind, MoveText};
 use crate::piece::{Colour, Piece, PieceKind};
-use crate::square::Square;
+use crate::square::{File, Square};
 use crate::zobrist::Key;
 
 /// A chess position: the pieces, who is to move, and what the history of the
@@ -72,8 +72,11 @@ impl Position {
             }
         }
         for colour in Colour::ALL {
-            for side in crate::castling::CastlingSide::ALL {
-                position.castling = position.castling.with(colour, side);
+            for (side, file) in [
+                (CastlingSide::King, File::H),
+                (CastlingSide::Queen, File::A),
+            ] {
+                position.castling = position.castling.with(colour, side, file);
             }
         }
         position.key = position.computed_key();
@@ -210,12 +213,30 @@ impl Position {
     }
 
     /// The legal move that `text` names, if there is one.
+    ///
+    /// Castling can always be written as in Chess960, see
+    /// [`chess960_text`](Self::chess960_text). As the king's own move it can
+    /// be written only by a king on the e-file: elsewhere the same text may
+    /// mean a step to the next square.
     #[must_use]
     pub fn find_move(&self, text: MoveText) -> Option<Move> {
-        self.legal_moves()
-            .iter()
-            .copied()
-            .find(|mv| mv.text() == text)
+        self.legal_moves().iter().copied().find(|&mv| {
+            let plain = !matches!(mv.kind(), MoveKind::Castle(_)) || mv.from().file() == File::E;
+            plain && mv.text() == text || self.chess960_text(mv) == text
+        })
+    }
+
+    /// A legal move as UCI writes it in Chess960: castling is the king taking
+    /// its own rook, which no other move can be. All others are as ever.
+    #[must_use]
+    pub const fn chess960_text(&self, mv: Move) -> MoveText {
+        let mut text = mv.text();
+        if let MoveKind::Castle(side) = mv.kind()
+            && let Some(rook) = self.castling.rook(self.side, side)
+        {
+            text.to = rook;
+        }
+        text
     }
 
     /// What a legal move would change on the board. At most four things.
@@ -241,9 +262,9 @@ impl Position {
         let (other, rook) = match mv.kind() {
             MoveKind::EnPassant => (disappears(from.with_file_of(to)), None),
             MoveKind::Castle(side) => {
-                let path = side.path(us);
-                let arrival = appears(PieceKind::Rook, path.king_over);
-                (disappears(path.rook_from), Some(arrival))
+                let arrival = appears(PieceKind::Rook, side.rook_to(us));
+                let rook = self.castling.rook(us, side);
+                (rook.and_then(disappears), Some(arrival))
             }
             _ => (disappears(to), None),
         };
@@ -275,9 +296,20 @@ impl Position {
 
         undo.captured = match mv.kind() {
             MoveKind::EnPassant => self.take(from.with_file_of(to)),
+            // In Chess960 the castling rook may stand there.
+            MoveKind::Castle(_) => None,
             _ => self.take(to),
         };
         let moved = self.take(from);
+        // Each may arrive where the other stood, so both leave first.
+        let rook = match mv.kind() {
+            MoveKind::Castle(side) => {
+                let home = self.castling.rook(us, side);
+                home.and_then(|home| self.take(home))
+                    .map(|rook| (rook, side.rook_to(us)))
+            }
+            _ => None,
+        };
         debug_assert!(
             moved.is_some_and(|piece| piece.colour == us),
             "{mv} moves no piece of the side to move"
@@ -300,15 +332,15 @@ impl Position {
                 self.halfmove_clock.saturating_add(1)
             };
         }
-        if let MoveKind::Castle(side) = mv.kind() {
-            let path = side.path(us);
-            if let Some(rook) = self.take(path.rook_from) {
-                self.put(rook, path.king_over);
-            }
+        if let Some((rook, square)) = rook {
+            self.put(rook, square);
         }
 
+        let king = moved.filter(|piece| piece.kind == PieceKind::King);
         self.key.toggle_castling(self.castling);
-        self.castling = self.castling.after_move(from, to);
+        self.castling = self
+            .castling
+            .after_move(from, to, king.map(|piece| piece.colour));
         self.key.toggle_castling(self.castling);
 
         if us == Colour::Black {
@@ -363,18 +395,22 @@ impl Position {
         let (from, to) = (mv.from(), mv.to());
         let us = self.side.opponent();
 
-        if let MoveKind::Castle(side) = mv.kind() {
-            let path = side.path(us);
-            if let Some(rook) = self.take(path.king_over) {
-                self.put(rook, path.rook_from);
+        let rook = match mv.kind() {
+            MoveKind::Castle(side) => {
+                let home = undo.castling.rook(us, side);
+                home.and_then(|home| Some((self.take(side.rook_to(us))?, home)))
             }
-        }
+            _ => None,
+        };
         if let Some(piece) = self.take(to) {
             let kind = match mv.kind() {
                 MoveKind::Promotion(_) => PieceKind::Pawn,
                 _ => piece.kind,
             };
             self.put(Piece { colour: us, kind }, from);
+        }
+        if let Some((rook, home)) = rook {
+            self.put(rook, home);
         }
         if let Some(captured) = undo.captured {
             let square = match mv.kind() {
@@ -614,6 +650,53 @@ mod tests {
         position.unmake(black, undo_black);
         position.unmake(white, undo_white);
         assert_eq!(position, before);
+    }
+
+    #[test]
+    fn castling_in_chess960_may_swap_or_stay() {
+        for (before, text, after) in [
+            // King and rook change places.
+            (
+                "4k3/8/8/8/8/8/8/5KR1 w G - 0 1",
+                "f1g1",
+                "4k3/8/8/8/8/8/8/5RK1 b - - 1 1",
+            ),
+            // The king is already there, and only the rook moves.
+            (
+                "4k3/8/8/8/8/8/8/1RK5 w B - 0 1",
+                "c1b1",
+                "4k3/8/8/8/8/8/8/2KR4 b - - 1 1",
+            ),
+            // The rook is already there, and only the king moves.
+            (
+                "3rk3/8/8/8/8/8/8/4K3 b d - 0 1",
+                "e8d8",
+                "2kr4/8/8/8/8/8/8/4K3 w - - 1 2",
+            ),
+        ] {
+            let mut position: Position = before.parse().unwrap();
+            let start = position.clone();
+            let (mv, undo) = play(&mut position, text);
+            assert!(matches!(mv.kind(), MoveKind::Castle(_)), "{mv:?}");
+            assert_eq!(position.to_string(), after);
+            position.unmake(mv, undo);
+            assert_eq!(position, start);
+            assert_eq!(start.chess960_text(mv).to_string(), text);
+        }
+    }
+
+    #[test]
+    fn a_step_and_castling_to_the_same_square_are_told_apart() {
+        let position: Position = "4k3/8/8/8/8/8/8/5K1R w H - 0 1".parse().unwrap();
+        let find = |text: &str| position.find_move(text.parse().unwrap()).unwrap();
+        assert_eq!(find("f1g1").kind(), MoveKind::Quiet);
+        assert_eq!(find("f1h1").kind(), MoveKind::Castle(CastlingSide::King));
+        // From the e-file, both ways of writing it are understood.
+        let position: Position = "4k3/8/8/8/8/8/8/4K2R w K - 0 1".parse().unwrap();
+        for text in ["e1g1", "e1h1"] {
+            let mv = position.find_move(text.parse().unwrap()).unwrap();
+            assert_eq!(mv.kind(), MoveKind::Castle(CastlingSide::King));
+        }
     }
 
     #[test]

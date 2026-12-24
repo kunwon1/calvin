@@ -59,6 +59,7 @@ Add `target/release/calvin` (`calvin.exe` on Windows) to your chess program as a
 | `MultiPV` | How many of the best lines to show. |
 | `Move Overhead` | Time to allow for delivering a move, in milliseconds. |
 | `EvalFile` | A network to play with instead of the built-in one. |
+| `UCI_Chess960` | Play Chess960, where the back rank is shuffled. |
 
 `calvin bench` searches a fixed set of positions and prints how many it looked at and how fast.
 

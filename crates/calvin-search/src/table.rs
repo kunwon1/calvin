@@ -51,11 +51,13 @@ impl Entry {
 
 /// A move in 16 bits. Two legal moves in one position are never the same.
 pub(crate) fn brief(mv: Move) -> u16 {
-    let promotion = match mv.kind() {
+    let extra = match mv.kind() {
         MoveKind::Promotion(piece) => piece as u16,
+        // In Chess960 the king may also step to the same square.
+        MoveKind::Castle(_) => 8,
         _ => 0,
     };
-    mv.from() as u16 | (mv.to() as u16) << 6 | promotion << 12
+    mv.from() as u16 | (mv.to() as u16) << 6 | extra << 12
 }
 
 /// One place in the table.

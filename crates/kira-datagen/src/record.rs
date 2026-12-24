@@ -6,9 +6,7 @@
 use std::error::Error;
 use std::fmt;
 
-use calvin_core::{
-    Bitboard, CastlingRights, CastlingSide, Colour, File, Piece, PieceKind, Position, Square,
-};
+use calvin_core::{Bitboard, CastlingSide, Colour, File, Piece, PieceKind, Position, Square};
 
 /// How a game ended for one player.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,12 +62,13 @@ impl fmt::Display for RecordError {
 
 impl Error for RecordError {}
 
-/// The rights in the order of their bits.
-const RIGHTS: [(Colour, CastlingSide); 4] = [
-    (Colour::White, CastlingSide::King),
-    (Colour::White, CastlingSide::Queen),
-    (Colour::Black, CastlingSide::King),
-    (Colour::Black, CastlingSide::Queen),
+/// The rights in the order of their bits. Which rook a right needs is not
+/// written down: training games start from the usual position.
+const RIGHTS: [(Colour, CastlingSide, char); 4] = [
+    (Colour::White, CastlingSide::King, 'K'),
+    (Colour::White, CastlingSide::Queen, 'Q'),
+    (Colour::Black, CastlingSide::King, 'k'),
+    (Colour::Black, CastlingSide::Queen, 'q'),
 ];
 
 impl Record {
@@ -85,7 +84,7 @@ impl Record {
         }
         let rights = (0..)
             .zip(RIGHTS)
-            .map(|(bit, (colour, side))| u8::from(position.castling().has(colour, side)) << bit);
+            .map(|(bit, (colour, side, _))| u8::from(position.castling().has(colour, side)) << bit);
         let en_passant = position.en_passant().map_or(0, |at| at.file() as u8 + 1);
         let clock = u8::try_from(position.halfmove_clock()).unwrap_or(u8::MAX);
 
@@ -203,11 +202,13 @@ impl Record {
             pieces.iter().map(letter).collect()
         };
         let ranks: Vec<String> = board.chunks(8).rev().map(rank).collect();
-        let mut rights = CastlingRights::NONE;
-        for (bit, (colour, side)) in (0..).zip(RIGHTS) {
-            if self.0[27] >> bit & 1 == 1 {
-                rights = rights.with(colour, side);
-            }
+        let mut rights: String = (0..)
+            .zip(RIGHTS)
+            .filter(|(bit, _)| self.0[27] >> bit & 1 == 1)
+            .map(|(_, (_, _, letter))| letter)
+            .collect();
+        if rights.is_empty() {
+            rights.push('-');
         }
         let (side, en_passant_rank) = match self.side_to_move() {
             Colour::White => ('w', '6'),

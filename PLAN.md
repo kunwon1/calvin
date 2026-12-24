@@ -195,7 +195,7 @@ Not scheduled. Each keeps its notes in `docs/background.md`.
 | Our own CUDA trainer (`kira-cuda`) | Dropped, decision 48 |
 | Milton, our own endgame tablebases | A very large detour for a few Elo, decision 51 |
 | A home-built coordinator and worker for other people's computers (old item 18) | OpenBench does it, decision 55 |
-| Chess variants, Chess960 first (old item 19) | Interest, not strength. Chess960 starts as a source of varied training games could be tried in step D |
+| Chess variants (old item 19) | Interest, not strength. Chess960 was added on 2026-12-23 as a fun distraction from the plan (David); its starts as a source of varied training games could be tried in step D |
 | A research round on extra features, and a self-made opening book (old item 20) | After step C |
 | A self-hosted CI runner | Was for GPU tests |
 

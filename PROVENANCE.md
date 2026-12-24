@@ -12,6 +12,7 @@ The code is written by an AI model. The sources named here are the published ori
 | Legal move generation from checks and pins | `movegen.rs` | Common technique, described on the Chess Programming Wiki, "Checks and Pinned Pieces" |
 | Position keys | `zobrist.rs` | Albert Zobrist, "A New Hashing Method with Application for Game Playing" (1970) |
 | Random numbers (xorshift64*) | `rng.rs` | Sebastiano Vigna, "An experimental exploration of Marsaglia's xorshift generators, scrambled" (2016), including its shift amounts and multiplier |
+| Chess960: castling from any files, and castling rights that name the rook by its file | `castling.rs`, `fen.rs` | FIDE Laws of Chess, Guidelines II; the ways of writing the rights (X-FEN, Shredder-FEN) and castling as the king taking its rook are described on the Chess Programming Wiki, "Chess960" and "Forsyth-Edwards Notation" |
 | Position text (FEN) | `fen.rs` | Steven J. Edwards, "Portable Game Notation Specification and Implementation Guide" (1994), section 16.1 |
 | Dead positions (insufficient material) | `position.rs` | FIDE Laws of Chess, article 5.2.2 |
 | Alpha-beta search | `calvin-search/src/search.rs` | Donald Knuth and Ronald Moore, "An Analysis of Alpha-Beta Pruning" (1975) |
@@ -53,7 +54,7 @@ The code is written by an AI model. The sources named here are the published ori
 | Training settings | `train.rs`, `game.rs` | Our own first guesses |
 | Time management constants | `limits.rs` | Our own first guesses, to be tuned in build step 5 |
 | Test openings | `openings/8moves_v3.pgn` | Published set, used only to start test matches, never in the engine or its training: [official-stockfish/books](https://github.com/official-stockfish/books) at commit `37751b0`, CC0-1.0. SHA-256 `5835239f88cc2c7511b177c32392a69f3ede21819cf0616f80a7f907cd21d17e` |
-| Expected move counts | `tests/data/perft.txt` | Published counts, Chess Programming Wiki, "Perft Results". Used only in tests |
+| Expected move counts | `tests/data/perft.txt` | Published counts, Chess Programming Wiki, "Perft Results" and "Chess960 Perft Results". Used only in tests |
 
 ## Opponents
 

@@ -234,3 +234,9 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - **Piece values:** pawn 1.00, knight 3.36, bishop 3.75, rook 5.11, queen 8.62; a pawn is 96 units, where it was 84. The queen lost most, from 10.00. `bench` changes by 404 positions in 1.57 million.
 - **100 centipawns** are 118 units, where they were 111. Only what is shown changes.
 - **kira-17 and the other network of its run are close to equal.** Against kira-16 it was 3 Elo ahead, against each other 12 ± 11 behind. The choice between them was a toss-up, and either would have done.
+
+**Chess960, 2026-12-23.** A fun distraction from the plan (David), on a branch of its own. A castling right now says which rook it needs; everything else already worked from any position.
+- **Normal chess does not change:** `bench` is the same 1567227.
+- **Checked** against four published sets of move counts, against the slow second generator from shuffled starts, and once by hand against python-chess: the same legal moves in 112,624 positions of games from all 960 starts, 2,594 of them with castling.
+- **Two traps.** The king may castle to the square next to it, where it could also step, so the table and the text of a move must tell the two apart. And a rook that leaves to castle may have been the king's only shelter.
+- **Kira has never seen such a game.** How well Calvin plays Chess960 has not been measured. The training records do not say which rook a right needs, so games from shuffled starts would need that first.
