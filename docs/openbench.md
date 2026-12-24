@@ -1,6 +1,6 @@
 # OpenBench
 
-How Calvin's matches move to [OpenBench](https://github.com/AndyGrant/OpenBench) (step F1 of the plan, decisions 55 and 57, [issue 6](https://github.com/kunwon1/calvin/issues/6)). **Calvin's side is ready. The server has been rented and set up since 2026-12-24; its certificate and accounts are still to come.** Written on 2026-12-23 from OpenBench's own documentation and code at that date.
+How Calvin's matches move to [OpenBench](https://github.com/AndyGrant/OpenBench) (step F1 of the plan, decisions 55 and 57, [issue 6](https://github.com/kunwon1/calvin/issues/6)). **Calvin's side is ready. The server has been rented and set up since 2026-12-24; the website is open, with a certificate and two accounts. No worker has connected yet.** Written on 2026-12-23 from OpenBench's own documentation and code at that date.
 
 ## What it is
 
