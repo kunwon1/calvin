@@ -1,6 +1,6 @@
 # OpenBench
 
-How Calvin's matches move to [OpenBench](https://github.com/AndyGrant/OpenBench) (step F1 of the plan, decisions 55 and 57, [issue 6](https://github.com/kunwon1/calvin/issues/6)). **Calvin's side is ready; no server is rented yet.** Written on 2026-12-23 from OpenBench's own documentation and code at that date.
+How Calvin's matches move to [OpenBench](https://github.com/AndyGrant/OpenBench) (step F1 of the plan, decisions 55 and 57, [issue 6](https://github.com/kunwon1/calvin/issues/6)). **Calvin's side is ready. The server is approved, but not rented yet.** Written on 2026-12-23 from OpenBench's own documentation and code at that date.
 
 ## What it is
 
@@ -20,7 +20,8 @@ A website that keeps a list of tests, and workers that ask it for work, build bo
 
 ## The server
 
-- **It needs an OVH project of its own.** In `calvin-dev` the watchdogs delete any server after 12 hours, `cargo xtask cloud up` refuses to rent while another exists, and `cloud down` deletes them all. Those rules stay as they are: they are what makes a rented server impossible to forget.
+- **It needs an OVH project of its own,** `calvin-openbench`. In `calvin-dev` the watchdogs delete any server after 12 hours, `cargo xtask cloud up` refuses to rent while another exists, and `cloud down` deletes them all. Those rules stay as they are: they are what makes a rented server impossible to forget.
+- **OVH's d2-4,** approved by David on 2026-12-23 at $14.18 a month: 2 cores, 4 GB of memory, 50 GB of disk, in US-EAST-VA-1. OVH bills it by the hour ($0.0256, about $18.70 a month) until monthly billing is switched on.
 - **Small is enough:** it hands out work and stores results, and plays no games. OpenBench's guide asks for MySQL, Gunicorn and nginx.
 - **Encrypted connections are a must,** because workers send a name and a password with every request. That takes a domain name, or a certificate for the bare address.
 - **Settings to change from the defaults:** a secret key of our own, `DEBUG` off, manual registration only, the workers' source pinned to one commit, no database access from outside, and a daily copy of the database kept elsewhere.
