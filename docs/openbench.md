@@ -21,7 +21,7 @@ A website that keeps a list of tests, and workers that ask it for work, build bo
 ## The server
 
 - **It needs an OVH project of its own,** `calvin-openbench`. In `calvin-dev` the watchdogs delete any server after 12 hours, `cargo xtask cloud up` refuses to rent while another exists, and `cloud down` deletes them all. Those rules stay as they are: they are what makes a rented server impossible to forget.
-- **OVH's d2-4,** approved by David on 2026-12-23 at $14.18 a month: 2 cores, 4 GB of memory, 50 GB of disk, in US-EAST-VA-1. OVH bills it by the hour ($0.0256, about $18.70 a month) until monthly billing is switched on.
+- **OVH's d2-4,** approved by David on 2026-12-23 at $14.18 a month: 2 cores, 4 GB of memory, 50 GB of disk, in US-EAST-VA-1. Billed by the month since 2026-12-24; by the hour it was $0.0256, about $18.70 a month.
 - **Small is enough:** it hands out work and stores results, and plays no games. OpenBench's guide asks for MySQL, Gunicorn and nginx.
 - **Encrypted connections are a must,** because workers send a name and a password with every request. That takes a domain name, or a certificate for the bare address.
 - **`openbench/server/setup.sh` sets it all up,** and says at its top how to run it. It ran without a fault on the new server on 2026-12-24, in about four minutes. From outside, only the ports for SSH and the website answer.
