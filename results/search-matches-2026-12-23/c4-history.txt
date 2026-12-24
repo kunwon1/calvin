@@ -1,0 +1,15 @@
+decision: undecided
+  Elo: 4.10 +/- 4.76, nElo: 5.86 +/- 6.81
+  LOS: 95.43 %, DrawRatio: 39.12 %, PairsRatio: 1.06
+  Games: 10000, Wins: 2575, Losses: 2457, Draws: 4968, Points: 5059.0 (50.59 %)
+  Ptnml(0-2): [294, 1183, 1956, 1245, 322], WL/DD Ratio: 0.54
+  LLR: 1.35 (46.0%) (-2.94, 2.94) [0.00, 5.00]
+games: 5032 decided; 2330 drawn by 3-fold repetition (114 from a lead); 1391 drawn by adjudication; 521 drawn by fifty moves rule (52 from a lead); 700 drawn by insufficient mating material (7 from a lead); 26 drawn by stalemate (5 from a lead)
+lost on time: 0 by the new build, 0 by the old
+new: Calvin 0.5.1, bench 1048530 nodes 4983389 nps, git blob e2267555d4efbefe978d1bc5fb5b0eeec1670f6a
+old: Calvin 0.5.1, bench 1067830 nodes 4994574 nps, git blob 2d8f9e2e49f4601e4fc48d80b90f7cf640284255
+match: -engine cmd=c4-history name=New -engine cmd=c5 name=Old -openings file=8moves_v3.pgn format=pgn order=random -pgnout file=c4-history.pgn -each tc=8+0.08 option.Hash=16 option.Threads=1 -srand 1 -rounds 5000 -games 2 -repeat -concurrency 30 -sprt elo0=0 elo1=5 alpha=0.05 beta=0.05 model=logistic -resign movecount=3 score=600 twosided=true -draw movenumber=34 movecount=8 score=20
+about: step C4 after C5: does it gain to let history steer the reductions?; a rented OVH C3-64, nothing else running
+computer: linux x86_64, 32 processors
+runner: fastchess alpha 1.8.3 compiled for ubuntu-22.04 20261107-d7b47e8 (CI)
+openings: openings/8moves_v3.pgn, git blob c291d996447a88f677ce32854e5057a98a36b61d

@@ -247,3 +247,9 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - **Two traps.** The king may castle to the square next to it, where it could also step, so the table and the text of a move must tell the two apart. And a rook that leaves to castle may have been the king's only shelter.
 - **Chess960 in Arena is not solved.** Arena writes castling as `O-O`, which UCI does not know and Calvin now reads (found by David the same evening). How it wants an engine to write castling is still open; set aside by David. What is known is in `docs/quirks.md`.
 - **Kira has never seen such a game.** How well Calvin plays Chess960 has not been measured. The training records do not say which rook a right needs, so games from shuffled starts would need that first.
+
+**Three more search rules, 2026-12-24** (steps C3 to C5). Passing the turn only when the evaluation is at the target (+47 ± 17), reducing late moves by a formula (+21 ± 11), and holding moves tried in vain against them (+14 ± 9) each passed on the clock against the build before it. Letting history steer the reductions did not: +4 ± 5 after all 10,000 games, so it is left out. `results/search-matches-2026-12-23/`.
+- **`bench`** went from 1567227 to 1067830.
+- **Early scores mislead both ways.** The fourth change stood at -11 Elo after 830 games and +6 after 2,900.
+
+**OpenBench plays, 2026-12-24** (step F1). The server is up and two PCs at home work for it. Its first match repeated a known result, kira-17 against kira-15, and agreed with it. `docs/openbench.md`.

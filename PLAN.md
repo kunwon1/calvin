@@ -124,9 +124,9 @@ The order follows the Chess Programming Wiki's "Search Progression". Each is imp
 
 - **C1. The evaluation in the main search.** Evaluate each position once, keep it for the ply and in the table. Everything below needs it. *Measured 2026-12-22:* keeping it in the table does not pay while evaluating is so cheap (`docs/journal.md`), so it is written with C2, its first use, without the table, and gated together with it. Try the table again with a larger network (step E).
 - **C2. Reverse futility pruning**: near the leaves, a position already far above the target is not searched. **Done 2026-12-23,** with C1 inside: +142 ± 37 against B5 (232 games).
-- **C3. Null move, refined**: only when the evaluation is at least the target; a reduction that grows with depth.
-- **C4. Late move reductions by formula**: growing with depth and with how late the move is (the logarithmic form), less for moves with a good history, more outside the main line.
-- **C5. History that also punishes**: when a quiet move ends a search, the quiet moves tried before it lose as much as it gains, with the bounded update the History Heuristic page describes.
+- **C3. Null move, refined** (**done 2026-12-24:** +47 ± 17, `results/search-matches-2026-12-23/`): only when the evaluation is at least the target; a reduction that grows with depth.
+- **C4. Late move reductions by formula** (**done 2026-12-24:** +21 ± 11, same place; less for a good history stayed undecided at +4 ± 5 after 10,000 games and is left out, to be tried again after C6): growing with depth and with how late the move is (the logarithmic form), less for moves with a good history, more outside the main line.
+- **C5. History that also punishes** (**done 2026-12-24:** +14 ± 9, same place): when a quiet move ends a search, the quiet moves tried before it lose as much as it gains, with the bounded update the History Heuristic page describes.
 - **C6. Tuning by SPSA.** From here on, every number in the search is a named, tunable value, and a tuning run on our own games sets them. Use OpenBench's tuning (step F1) if it is up; otherwise a small tuner in tooling. Tune after C5 and again at the end of the step.
 - **C7. Aspiration windows, and principal variation search at the root** (**done 2026-12-23:** +33 ± 19 against B4). Taken first (decision 59). A6 showed that each gains alone. Put both in, and test them together against neither.
 - **C8. Late move pruning and futility pruning.**

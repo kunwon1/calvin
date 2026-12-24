@@ -1,0 +1,16 @@
+decision: passed: better
+  Elo: 13.88 +/- 8.60, nElo: 19.23 +/- 11.89
+  LOS: 99.92 %, DrawRatio: 37.07 %, PairsRatio: 1.19
+  Games: 3280, Wins: 938, Losses: 807, Draws: 1535, Points: 1705.5 (52.00 %)
+  Ptnml(0-2): [94, 377, 608, 426, 135], WL/DD Ratio: 0.66
+  LLR: 2.96 (100.4%) (-2.94, 2.94) [0.00, 5.00]
+  SPRT ([0.00, 5.00]) completed - H1 was accepted
+games: 1747 decided; 681 drawn by 3-fold repetition (32 from a lead); 468 drawn by adjudication; 145 drawn by fifty moves rule (19 from a lead); 234 drawn by insufficient mating material (1 from a lead); 9 drawn by stalemate (3 from a lead)
+lost on time: 0 by the new build, 0 by the old
+new: Calvin 0.5.1, bench 1067830 nodes 5036316 nps, git blob 2d8f9e2e49f4601e4fc48d80b90f7cf640284255
+old: Calvin 0.5.1, bench 1077130 nodes 5007438 nps, git blob 9c793246e402fb671cd824ef0c4704e34357818d
+match: -engine cmd=c5 name=New -engine cmd=c4 name=Old -openings file=8moves_v3.pgn format=pgn order=random -pgnout file=c5-history.pgn -each tc=8+0.08 option.Hash=16 option.Threads=1 -srand 1 -rounds 5000 -games 2 -repeat -concurrency 30 -sprt elo0=0 elo1=5 alpha=0.05 beta=0.05 model=logistic -resign movecount=3 score=600 twosided=true -draw movenumber=34 movecount=8 score=20
+about: step C5: does it gain to hold moves tried in vain against them?; a rented OVH C3-64, nothing else running
+computer: linux x86_64, 32 processors
+runner: fastchess alpha 1.8.3 compiled for ubuntu-22.04 20261107-d7b47e8 (CI)
+openings: openings/8moves_v3.pgn, git blob c291d996447a88f677ce32854e5057a98a36b61d

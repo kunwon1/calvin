@@ -1,0 +1,16 @@
+decision: passed: better
+  Elo: 47.09 +/- 16.79, nElo: 67.42 +/- 23.72
+  LOS: 100.00 %, DrawRatio: 37.14 %, PairsRatio: 1.91
+  Games: 824, Wins: 280, Losses: 169, Draws: 375, Points: 467.5 (56.74 %)
+  Ptnml(0-2): [13, 76, 153, 127, 43], WL/DD Ratio: 0.78
+  LLR: 2.95 (100.1%) (-2.94, 2.94) [0.00, 5.00]
+  SPRT ([0.00, 5.00]) completed - H1 was accepted
+games: 450 decided; 181 drawn by 3-fold repetition (7 from a lead); 100 drawn by adjudication; 38 drawn by fifty moves rule (2 from a lead); 55 drawn by insufficient mating material; 2 drawn by stalemate (1 from a lead)
+lost on time: 0 by the new build, 0 by the old
+new: Calvin 0.5.1, bench 1142803 nodes 5185696 nps, git blob c2c7161aa55232b7fee18a6373b12b2aeaa66a05
+old: Calvin 0.5.1, bench 1567227 nodes 4961463 nps, git blob 9aa99412f10186385730f10101f1520619d756c3
+match: -engine cmd=c3 name=New -engine cmd=before name=Old -openings file=8moves_v3.pgn format=pgn order=random -pgnout file=c3-null-move.pgn -each tc=8+0.08 option.Hash=16 option.Threads=1 -srand 1 -rounds 5000 -games 2 -repeat -concurrency 30 -sprt elo0=0 elo1=5 alpha=0.05 beta=0.05 model=logistic -resign movecount=3 score=600 twosided=true -draw movenumber=34 movecount=8 score=20
+about: step C3: does it gain to pass only from the target up, and look less deeply after it?; a rented OVH C3-64, nothing else running
+computer: linux x86_64, 32 processors
+runner: fastchess alpha 1.8.3 compiled for ubuntu-22.04 20261107-d7b47e8 (CI)
+openings: openings/8moves_v3.pgn, git blob c291d996447a88f677ce32854e5057a98a36b61d
