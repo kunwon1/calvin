@@ -41,6 +41,9 @@ const FREE_CAPTURES: u8 = 6;
 /// How many positions to look at between glances at the clock.
 const NODES_PER_GLANCE: u64 = 1024;
 
+/// The least depth at which passing is tried.
+const PASS_DEPTH: u8 = 3;
+
 /// Something that has an opinion on how good a position is.
 ///
 /// It may keep notes on a position, so that after a move it only has to work
@@ -682,11 +685,11 @@ impl<'a, E: Evaluator> Worker<'a, E> {
     /// (zugzwang), which happens mostly when only kings and pawns are left,
     /// so it is not asked then, nor in check, nor near the root. Nor is it
     /// asked right after a pass: two in a row only lead back to where they
-    /// began.
+    /// began. And only a side whose evaluation is at `beta` already is likely
+    /// to pass this, so the others save the search.
     fn after_passing(&mut self, depth: u8, ply: u8, beta: Score) -> Option<Score> {
-        const SHALLOWER: u8 = 3;
         let position = self.game.position();
-        if depth < SHALLOWER
+        if depth < PASS_DEPTH
             || ply == 0
             || position.in_check()
             || self.game.was_passed()
@@ -701,8 +704,18 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         if pieces.is_empty() {
             return None;
         }
+        // A side that is not there yet will hardly get there by passing.
+        let evaluation = self.search.evaluator.evaluate(self.state(), position);
+        if Score::evaluation(evaluation) < beta {
+            return None;
+        }
         let undo = self.game.pass();
-        let reply = self.node(depth - SHALLOWER, ply + 1, -beta, -beta.just_below());
+        let reply = self.node(
+            depth_after_passing(depth),
+            ply + 1,
+            -beta,
+            -beta.just_below(),
+        );
         self.game.unpass(undo);
         let score = -reply?;
         // A checkmate found after a pass is not proven, so it is not claimed.
@@ -832,6 +845,13 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         self.nodes += 1;
         Some(())
     }
+}
+
+/// How deep to look after a pass: three plies less than otherwise, and one
+/// more for every four plies of depth, as a deep search has more to save and
+/// still looks far enough.
+const fn depth_after_passing(depth: u8) -> u8 {
+    depth.saturating_sub(PASS_DEPTH + depth / 4)
 }
 
 /// Counts a move that ended a search `depth` deep.
@@ -1165,6 +1185,29 @@ mod tests {
         assert_eq!(ask(ahead, 4, 1, -Score::mated_at(9)), None);
         // Nothing is claimed when passing is not good enough.
         assert_eq!(ask(ahead, 4, 1, Score::evaluation(1000)), None);
+    }
+
+    #[test]
+    fn passing_is_not_tried_from_below_the_target() {
+        let table = TranspositionTable::new(0).unwrap();
+        let stop = StopSignal::default();
+        let game = Game::new("4k3/8/8/8/8/8/PPP5/Q3K3 w - - 0 1".parse().unwrap());
+        let limits = Limits::default();
+        let looked = |evaluation: i32| {
+            let judge = move |_: &Position| evaluation;
+            let search = Search::new(&judge, &table, &stop);
+            let mut worker = Worker::new(&search, &limits, &game);
+            worker.after_passing(4, 1, Score::evaluation(50));
+            worker.nodes > 0
+        };
+        assert!(looked(50));
+        assert!(!looked(49));
+    }
+
+    #[test]
+    fn a_pass_is_looked_at_less_deeply_the_deeper_the_search() {
+        let depths = [3, 4, 7, 8, 11, 12, 20].map(depth_after_passing);
+        assert_eq!(depths, [0, 0, 3, 3, 6, 6, 12]);
     }
 
     /// Found on 2026-12-21: from depth 6, the other side could answer a pass
