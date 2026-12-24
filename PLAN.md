@@ -127,7 +127,7 @@ The order follows the Chess Programming Wiki's "Search Progression". Each is imp
 - **C3. Null move, refined** (**done 2026-12-24:** +47 ± 17, `results/search-matches-2026-12-23/`): only when the evaluation is at least the target; a reduction that grows with depth.
 - **C4. Late move reductions by formula** (**done 2026-12-24:** +21 ± 11, same place; less for a good history stayed undecided at +4 ± 5 after 10,000 games and is left out, to be tried again after C6): growing with depth and with how late the move is (the logarithmic form), less for moves with a good history, more outside the main line.
 - **C5. History that also punishes** (**done 2026-12-24:** +14 ± 9, same place): when a quiet move ends a search, the quiet moves tried before it lose as much as it gains, with the bounded update the History Heuristic page describes.
-- **C6. Tuning by SPSA.** From here on, every number in the search is a named, tunable value, and a tuning run on our own games sets them. Use OpenBench's tuning (step F1) if it is up; otherwise a small tuner in tooling. Tune after C5 and again at the end of the step.
+- **C6. Tuning by SPSA.** *After release 0.6.0 (decision 61).* From here on, every number in the search is a named, tunable value, and a tuning run on our own games sets them. Use OpenBench's tuning (step F1) if it is up; otherwise a small tuner in tooling. Tune after C5 and again at the end of the step.
 - **C7. Aspiration windows, and principal variation search at the root** (**done 2026-12-23:** +33 ± 19 against B4). Taken first (decision 59). A6 showed that each gains alone. Put both in, and test them together against neither.
 - **C8. Late move pruning and futility pruning.**
 - **C9. Internal iterative reductions**: a position with no remembered move is searched a ply less deeply.
@@ -138,6 +138,8 @@ The order follows the Chess Programming Wiki's "Search Progression". Each is imp
 - **C14. Time management that listens to the search**: spend less when the best move has not changed for several depths, more when the score has just dropped, and scale by the share of positions spent on the best move. One at a time. Measure `GROWTH` in `limits.rs` again first: it was 5 before pruning and will be nearer 2.
 - **C15. Repetition and the fifty-move rule in the table**: no table cut-offs in the main line, none when the fifty-move count is nearly up; a draw score when a repetition is one move away and the mover is behind. Take up only if the game review still shows leads ending in repetition or fifty-move draws.
 - **C16. Remove what no longer pays.** After C13, test again without the check extension and without killers, bounds [-5, 0]; what the search does as well without, goes.
+
+**Next: release 0.6.0** (decision 61), with kira-19 and those of C8, C9 and C11 that pass. First one match of the whole against `main`, as the rules were tested with kira-18; then the game review and the release. The tuning (C6) comes after it.
 
 After every four or five kept items: a release (decision 37) and the game review, whose 700 games are also the match against the seven outside engines.
 
