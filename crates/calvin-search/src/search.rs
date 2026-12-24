@@ -34,6 +34,12 @@ const FAR: i32 = 1000;
 const FAR_AHEAD: i32 = 75;
 const FAR_AHEAD_DEPTH: u8 = 6;
 
+/// How many plies may be left at most for late quiet moves to be left out, and
+/// how far below the target an evaluation must be for each of them, and one
+/// more, for all quiet moves to be, in the network's units.
+const HOPELESS_DEPTH: u8 = 6;
+const FAR_BEHIND: i32 = 100;
+
 /// How many moves are made after the depth has run out before only captures on
 /// one square are followed.
 const FREE_CAPTURES: u8 = 6;
@@ -124,8 +130,8 @@ pub struct Search<'a, E> {
     evaluator: &'a E,
     table: &'a TranspositionTable,
     stop: &'a StopSignal,
-    /// Whether moves late in the order may be searched less deeply, and
-    /// positions far ahead near the end of the depth not at all.
+    /// Whether moves late in the order may be searched less deeply or not at
+    /// all, and positions far ahead near the end of the depth not at all.
     reduces: bool,
 }
 
@@ -487,7 +493,14 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         let in_check = self.game.position().in_check();
         let killers = self.killers[usize::from(ply)];
         let main_line = beta > alpha.just_above();
+        let worth_trying = self.moves_worth_trying(depth, alpha, beta);
+        let mut first_skipped = None;
         for (tried, &mv) in ordered.iter().enumerate() {
+            let ordinary = !is_forcing(mv) && !killers.contains(&brief(mv));
+            if ordinary && tried >= worth_trying && !best.is_lost() && !self.gives_check(mv) {
+                first_skipped.get_or_insert(tried);
+                continue;
+            }
             // The first move is searched in full. The others are first only
             // asked whether they beat it, which is quicker; one that does is
             // searched again in full.
@@ -497,15 +510,8 @@ impl<'a, E: Evaluator> Worker<'a, E> {
                 // Quiet moves late in the order rarely turn out best, so they
                 // are first asked at less depth; one that surprises is asked
                 // again at full depth.
-                let late = self.search.reduces
-                    && depth >= 3
-                    && tried >= 3
-                    && !in_check
-                    && !is_forcing(mv)
-                    && !killers.contains(&brief(mv))
-                    && !self.gives_check(mv);
-                let less = if late {
-                    plies_less(depth, tried, main_line)
+                let less = if ordinary && !in_check {
+                    self.reduction(mv, depth, tried, main_line)
                 } else {
                     0
                 };
@@ -530,7 +536,8 @@ impl<'a, E: Evaluator> Worker<'a, E> {
                     self.remember_capture(mv, depth);
                 } else {
                     self.remember_quiet(mv, depth, ply);
-                    self.hold_against(&ordered[..tried], depth);
+                    let asked = first_skipped.unwrap_or(tried);
+                    self.hold_against(&ordered[..asked], depth);
                 }
                 break;
             }
@@ -541,6 +548,11 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             }
         }
         self.orders[usize::from(ply)] = ordered;
+        if first_skipped.is_some() {
+            // All that is known of the moves left out is that they were not
+            // expected to beat `alpha`.
+            best = best.max(alpha);
+        }
         let entry = Entry {
             best: best_move,
             score: best.relative_to(ply),
@@ -648,6 +660,16 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         Some(best)
     }
 
+    /// How many plies less deeply an ordinary quiet move is asked first.
+    fn reduction(&mut self, mv: Move, depth: u8, tried: usize, main_line: bool) -> u8 {
+        let late = self.search.reduces && depth >= 3 && tried >= 3;
+        if late && !self.gives_check(mv) {
+            plies_less(depth, tried, main_line)
+        } else {
+            0
+        }
+    }
+
     /// Whether a move puts the other king in check.
     fn gives_check(&mut self, mv: Move) -> bool {
         let undo = self.game.play(mv);
@@ -674,6 +696,32 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         let evaluation = self.search.evaluator.evaluate(self.state(), position);
         let sure = Score::evaluation(evaluation - FAR_AHEAD * i32::from(depth));
         (sure >= beta).then_some(sure)
+    }
+
+    /// The place in the order from which quiet moves are left out near the end
+    /// of the depth: early if there are few plies left (late move pruning), at
+    /// once if the evaluation is so far below `alpha` that a quiet move is
+    /// unlikely to make up for it (futility pruning).
+    ///
+    /// None is left out in check, in the main line, or when a checkmate is at
+    /// stake.
+    fn moves_worth_trying(&self, depth: u8, alpha: Score, beta: Score) -> usize {
+        let position = self.game.position();
+        if !self.search.reduces
+            || depth > HOPELESS_DEPTH
+            || beta > alpha.just_above()
+            || alpha.plies_to_mate().is_some()
+            || position.in_check()
+        {
+            return usize::MAX;
+        }
+        let evaluation = self.search.evaluator.evaluate(self.state(), position);
+        let hope = Score::evaluation(evaluation + FAR_BEHIND * (i32::from(depth) + 1));
+        if hope <= alpha {
+            0
+        } else {
+            4 + usize::from(depth) * usize::from(depth)
+        }
     }
 
     /// A score of at least `beta` if passing the turn is already that good.
@@ -1169,6 +1217,58 @@ mod tests {
         assert_eq!(ahead(MIDDLEGAME, 1, Score::mated_at(4), false), None);
         let in_check = "4k3/8/8/8/8/8/4r3/4K3 w - - 0 1";
         assert_eq!(ahead(in_check, 1, low, false), None);
+    }
+
+    #[test]
+    fn hopeless_quiet_moves_are_left_out() {
+        let worth = |text: &str, depth, alpha: Score, beta, exact: bool| {
+            let table = TranspositionTable::new(0).unwrap();
+            let stop = StopSignal::default();
+            let evaluator = |_: &Position| 0;
+            let mut search = Search::new(&evaluator, &table, &stop);
+            if exact {
+                search = search.without_reductions();
+            }
+            let limits = Limits::default();
+            let game = Game::new(text.parse().unwrap());
+            Worker::new(&search, &limits, &game).moves_worth_trying(depth, alpha, beta)
+        };
+        let near = |text, depth, alpha: Score| worth(text, depth, alpha, alpha.just_above(), false);
+        for depth in 1..=HOPELESS_DEPTH {
+            let far = Score::evaluation(FAR_BEHIND * (i32::from(depth) + 1));
+            assert_eq!(near(MIDDLEGAME, depth, far), 0);
+            let some = 4 + usize::from(depth * depth);
+            assert_eq!(near(MIDDLEGAME, depth, far.just_below()), some);
+            // Not in the main line, nor in an exact search.
+            let wide = far.just_above().just_above();
+            assert_eq!(worth(MIDDLEGAME, depth, far, wide, false), usize::MAX);
+            let narrow = far.just_above();
+            assert_eq!(worth(MIDDLEGAME, depth, far, narrow, true), usize::MAX);
+        }
+        let deep = HOPELESS_DEPTH + 1;
+        assert_eq!(near(MIDDLEGAME, deep, Score::DRAW), usize::MAX);
+        assert_eq!(near(MIDDLEGAME, 1, Score::mated_at(4)), usize::MAX);
+        assert_eq!(near(MIDDLEGAME, 1, -Score::mated_at(4)), usize::MAX);
+        let in_check = "4k3/8/8/8/8/8/4r3/4K3 w - - 0 1";
+        assert_eq!(near(in_check, 1, Score::DRAW), usize::MAX);
+    }
+
+    #[test]
+    fn a_position_where_moves_are_left_out_claims_no_more_than_the_target() {
+        let table = TranspositionTable::new(1).unwrap();
+        let stop = StopSignal::default();
+        let evaluator = |_: &Position| 0;
+        let search = Search::new(&evaluator, &table, &stop);
+        let limits = Limits::default();
+        let game = Game::new(Position::start());
+        let mut worker = Worker::new(&search, &limits, &game);
+        // Every move scores 0, but only one was asked.
+        let alpha = Score::evaluation(500);
+        let found = worker.node(1, 1, alpha, alpha.just_above());
+        assert_eq!(found, Some(alpha));
+        assert!(worker.nodes < 5, "{} positions", worker.nodes);
+        // A move that was never asked is not held against.
+        assert!(worker.history.iter().all(|&count| count == 0));
     }
 
     #[test]

@@ -96,6 +96,11 @@ impl Score {
         }
     }
 
+    /// Whether the player to move is being checkmated, or nothing is known yet.
+    pub(crate) const fn is_lost(self) -> bool {
+        self.0 < Self::LOWEST_EVALUATION
+    }
+
     /// The score as it should be stored with a position `ply` moves into the
     /// search: a checkmate is then counted from that position.
     pub(crate) fn relative_to(self, ply: u8) -> Self {
