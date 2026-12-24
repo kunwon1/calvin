@@ -240,3 +240,9 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - **It no longer judges the opponent's passed pawns too kindly.** Its sense of a large middlegame advantage is as flat as before, so more data alone does not cure that.
 - **The new piece values did not show themselves better:** -7 ± 9 against those of kira-15. They stay by the rule, and the way they are read out deserves another look.
 - **The outside opponents have become too weak:** the next review needs some rated 2800 to 3200.
+
+**Chess960, 2026-12-23.** A fun distraction from the plan (David), on a branch of its own. A castling right now says which rook it needs; everything else already worked from any position.
+- **Normal chess does not change:** `bench` is the same 1567227.
+- **Checked** against four published sets of move counts, against the slow second generator from shuffled starts, and once by hand against python-chess: the same legal moves in 112,624 positions of games from all 960 starts, 2,594 of them with castling.
+- **Two traps.** The king may castle to the square next to it, where it could also step, so the table and the text of a move must tell the two apart. And a rook that leaves to castle may have been the king's only shelter.
+- **Kira has never seen such a game.** How well Calvin plays Chess960 has not been measured. The training records do not say which rook a right needs, so games from shuffled starts would need that first.

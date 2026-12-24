@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{Scope, ScopedJoinHandle};
 use std::time::Duration;
 
-use calvin_core::{MoveText, Position};
+use calvin_core::{Move, MoveText, Position};
 use calvin_search::{Game, Report, Score, Search, StopSignal, TranspositionTable};
 use kira_net::Network;
 
@@ -41,6 +41,8 @@ pub(crate) struct Engine<'scope, 'env, W> {
     table: Arc<TranspositionTable>,
     lines: usize,
     overhead: Duration,
+    /// Whether castling is written the way Chess960 needs.
+    chess960: bool,
     running: Option<Running<'scope>>,
 }
 
@@ -67,6 +69,7 @@ impl<'scope, 'env, W: Write + Send> Engine<'scope, 'env, W> {
             table: Arc::new(table),
             lines: *LINES.start(),
             overhead: Duration::from_millis(DEFAULT_OVERHEAD),
+            chess960: false,
             running: None,
         })
     }
@@ -167,6 +170,13 @@ impl<'scope, 'env, W: Write + Send> Engine<'scope, 'env, W> {
                 None => Some(refused()),
             },
             "evalfile" => self.load_network(value).err(),
+            "uci_chess960" => match value.to_ascii_lowercase().parse() {
+                Ok(chess960) => {
+                    self.chess960 = chess960;
+                    None
+                }
+                Err(_) => Some(refused()),
+            },
             "threads" => (value != "1").then(refused),
             _ => Some(format!("no option named {name}")),
         };
@@ -210,14 +220,14 @@ impl<'scope, 'env, W: Write + Send> Engine<'scope, 'env, W> {
         let limits = parameters.limits(side, self.overhead, self.lines);
         let infinite = parameters.is_infinite();
         let stop = Arc::new(StopSignal::default());
-        let (kira, output) = (self.kira.clone(), self.output);
+        let (kira, output, chess960) = (self.kira.clone(), self.output, self.chess960);
         let (game, table, signal) = (self.game.clone(), self.table.clone(), stop.clone());
         let thread = self.scope.spawn(move || {
             let mut result = Ok(());
             let search = Search::new(&*kira, &table, &signal);
             let outcome = search.run(&game, &limits, |report| {
                 if result.is_ok() {
-                    result = say(output, &describe(report));
+                    result = say(output, &describe(report, game.position(), chess960));
                 }
             });
             result?;
@@ -225,7 +235,10 @@ impl<'scope, 'env, W: Write + Send> Engine<'scope, 'env, W> {
                 signal.wait();
             }
             match outcome.best_move() {
-                Some(mv) => say(output, &format!("bestmove {mv}")),
+                Some(mv) => {
+                    let text = move_text(game.position(), mv, chess960);
+                    say(output, &format!("bestmove {text}"))
+                }
                 // The customary answer when the game is already over.
                 None => say(output, "bestmove 0000"),
             }
@@ -255,6 +268,7 @@ option name Threads type spin default 1 min 1 max 1
 option name MultiPV type spin default {} min {} max {}
 option name Move Overhead type spin default {DEFAULT_OVERHEAD} min {} max {}
 option name EvalFile type string default <empty>
+option name UCI_Chess960 type check default false
 uciok",
         env!("CARGO_PKG_VERSION"),
         env!("CARGO_PKG_AUTHORS"),
@@ -276,8 +290,18 @@ fn in_range<T: std::str::FromStr + PartialOrd>(
     value.parse().ok().filter(|number| range.contains(number))
 }
 
-/// What the search has found so far, one line of text for each line of play.
-fn describe(report: &Report<'_>) -> String {
+/// A legal move as the chess program wants it written.
+const fn move_text(position: &Position, mv: Move, chess960: bool) -> MoveText {
+    if chess960 {
+        position.chess960_text(mv)
+    } else {
+        mv.text()
+    }
+}
+
+/// What the search has found so far, one line of text for each line of play
+/// from `position`.
+fn describe(report: &Report<'_>, position: &Position, chess960: bool) -> String {
     let speed = per_second(report.nodes, report.time);
     let time = report.time.as_millis();
     let mut text = String::new();
@@ -291,8 +315,10 @@ fn describe(report: &Report<'_>) -> String {
             score_text(line.score),
             report.nodes,
         );
-        for mv in &line.moves {
-            let _ = write!(text, " {mv}");
+        let mut position = position.clone();
+        for &mv in &line.moves {
+            let _ = write!(text, " {}", move_text(&position, mv, chess960));
+            position.make(mv);
         }
     }
     text
@@ -322,6 +348,23 @@ mod tests {
     }
 
     const MATED: &str = "position fen 7k/8/8/8/8/8/r7/1r5K w - - 0 1";
+
+    #[test]
+    fn castling_is_written_as_asked() {
+        // The rook can get past its king to give mate only by castling, for
+        // which the king stays where it is.
+        let position = "position fen 4rkr1/R7/8/8/8/8/4P1PP/6KR w H - 0 1";
+        let on = "setoption name UCI_Chess960 value true";
+        let off = "setoption name UCI_Chess960 value false";
+        let plain = answers(&[on, off, position, "go depth 2"]);
+        assert!(plain.contains(" pv g1g1") && plain.contains("bestmove g1g1"));
+        let chess960 = answers(&[on, position, "go depth 2"]);
+        assert!(chess960.contains(" pv g1h1") && chess960.contains("bestmove g1h1"));
+        let played = format!("{position} moves g1h1");
+        assert!(answers(&[&played, "go depth 1"]).contains("bestmove 0000"));
+        let refused = answers(&["setoption name UCI_Chess960 value maybe"]);
+        assert!(refused.contains("UCI_Chess960 cannot be maybe"));
+    }
 
     #[test]
     fn introduces_itself() {

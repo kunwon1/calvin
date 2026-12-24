@@ -9,7 +9,7 @@
 
 use std::thread;
 
-use calvin_core::{Position, Rng};
+use calvin_core::{MoveKind, Position, Rng};
 
 type Board = [[u8; 8]; 8];
 
@@ -109,6 +109,37 @@ fn name(from: (i32, i32), to: (i32, i32), promotion: &str) -> String {
     format!("{}{}{promotion}", square(from), square(to))
 }
 
+/// Castling with any rook the rights name, written as in Chess960: the king
+/// takes its own rook.
+fn slow_castling(board: &Board, rights: &str, white: bool) -> Vec<String> {
+    let rank = if white { 0 } else { 7 };
+    let (king, rook) = if white { (b'K', b'R') } else { (b'k', b'r') };
+    let on = |file, piece| at(board, file, rank) == piece;
+    let castle = |right: u8| {
+        let home = (0..8).find(|&file| on(file, king))?;
+        let from = match right.to_ascii_lowercase() {
+            b'k' => (0..8).rfind(|&file| on(file, rook))?,
+            b'q' => (0..8).find(|&file| on(file, rook))?,
+            letter => i32::from(letter) - i32::from(b'a'),
+        };
+        let (king_to, rook_to) = if from > home { (6, 5) } else { (2, 3) };
+        let first = home.min(from).min(king_to).min(rook_to);
+        let last = home.max(from).max(king_to).max(rook_to);
+        let clear = (first..=last).all(|file| file == home || file == from || on(file, b'.'));
+        let safe = (home.min(king_to)..=home.max(king_to))
+            .all(|file| !attacked(board, (file, rank), !white));
+        let mut after = *board;
+        set(&mut after, (home, rank), b'.');
+        set(&mut after, (from, rank), b'.');
+        set(&mut after, (king_to, rank), king);
+        set(&mut after, (rook_to, rank), rook);
+        let allowed = clear && safe && !attacked(&after, (king_to, rank), !white);
+        allowed.then(|| name((home, rank), (from, rank), ""))
+    };
+    let ours = |right: &u8| right.is_ascii_alphabetic() && is_white(*right) == white;
+    rights.bytes().filter(ours).filter_map(castle).collect()
+}
+
 /// Every legal move in a position given as text, in alphabetical order.
 fn slow_moves(text: &str) -> Vec<String> {
     let fields: Vec<&str> = text.split(' ').collect();
@@ -190,31 +221,15 @@ fn slow_moves(text: &str) -> Vec<String> {
         }
     }
 
-    let king_rank = if white { 0 } else { 7 };
-    for (right, empty, over, to) in [('k', vec![5, 6], 5, 6), ('q', vec![1, 2, 3], 3, 2)] {
-        let right = if white {
-            right.to_ascii_uppercase()
-        } else {
-            right
-        };
-        let allowed = fields[2].contains(right)
-            && empty
-                .iter()
-                .all(|&file| at(&board, file, king_rank) == b'.')
-            && [4, over, to]
-                .iter()
-                .all(|&file| !attacked(&board, (file, king_rank), !white));
-        if allowed {
-            legal.push(name((4, king_rank), (to, king_rank), ""));
-        }
-    }
+    legal.extend(slow_castling(&board, fields[2], white));
     legal.sort();
     legal
 }
 
 fn fast_moves(position: &Position) -> Vec<String> {
     let moves = position.legal_moves();
-    let mut names: Vec<String> = moves.iter().map(ToString::to_string).collect();
+    let name = |&mv| position.chess960_text(mv).to_string();
+    let mut names: Vec<String> = moves.iter().map(name).collect();
     names.sort();
     names
 }
@@ -269,4 +284,68 @@ fn both_generators_agree_in_random_games() {
     assert!(positions > 10_000, "{positions} positions");
     assert!(en_passant > 50, "{en_passant} with en passant");
     assert!(checks > 500, "{checks} with check");
+}
+
+/// A back rank Chess960 may start from: bishops on squares of both colours,
+/// and the king between the rooks.
+fn shuffled_rank(rng: &mut Rng) -> String {
+    loop {
+        let mut left = "rnbqkbnr".to_string();
+        let mut rank = String::new();
+        while let Some(&piece) = rng.choose(&left.chars().collect::<Vec<_>>()) {
+            left = left.replacen(piece, "", 1);
+            rank.push(piece);
+        }
+        let opposite = rank.find('b').zip(rank.rfind('b'));
+        let between = rank.find('r') < rank.find('k') && rank.find('k') < rank.rfind('r');
+        if between && opposite.is_some_and(|(first, last)| (first + last) % 2 == 1) {
+            return rank;
+        }
+    }
+}
+
+#[test]
+fn both_generators_agree_in_chess960() {
+    let castled = thread::scope(|scope| {
+        let threads: Vec<_> = (960..964)
+            .map(|seed| scope.spawn(move || compare_chess960(seed)))
+            .collect();
+        let counts = threads.into_iter().map(|thread| thread.join().unwrap());
+        counts.sum::<u32>()
+    });
+    assert!(castled > 200, "castled {castled} times");
+}
+
+/// Plays random games from shuffled positions without pawns in the way of
+/// much, castling wherever it can. Returns how often it castled.
+fn compare_chess960(seed: u64) -> u32 {
+    let mut rng = Rng::new(seed);
+    let mut castled = 0;
+    for _ in 0..60 {
+        let (black, white) = (shuffled_rank(&mut rng), shuffled_rank(&mut rng));
+        let white = white.to_ascii_uppercase();
+        let text = format!("{black}/p1p2p1p/8/8/8/8/P1P2P1P/{white} w KQkq - 0 1");
+        let Ok(mut position) = text.parse::<Position>() else {
+            // The side to move may already attack the other king.
+            continue;
+        };
+        for _ in 0..60 {
+            let text = position.to_string();
+            assert_eq!(fast_moves(&position), slow_moves(&text), "{text}");
+            let moves = position.legal_moves();
+            let castling = moves
+                .iter()
+                .find(|mv| matches!(mv.kind(), MoveKind::Castle(_)));
+            castled += u32::from(castling.is_some());
+            let Some(&mv) = castling.or_else(|| rng.choose(&moves)) else {
+                break;
+            };
+            let before = position.clone();
+            let undo = position.make(mv);
+            let mut returned = position.clone();
+            returned.unmake(mv, undo);
+            assert_eq!(returned, before, "{mv} in {text}");
+        }
+    }
+    castled
 }

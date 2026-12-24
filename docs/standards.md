@@ -242,7 +242,7 @@ Release workflow: tagged, signed binaries with the network built in. Each releas
 **UCI is the only protocol needed.** Every chess application and test tool speaks it.
 
 - Commands: `uci`, `isready`, `ucinewgame`, `position`, `go` (clock, depth, nodes, move time, infinite), `stop`, `quit`.
-- Options: `Hash`, `Threads`, `MultiPV`, `Move Overhead`; later `UCI_Chess960` and `Ponder`.
+- Options: `Hash`, `Threads`, `MultiPV`, `Move Overhead`, `UCI_Chess960`; later `Ponder`.
 - Also: a `bench` command that searches fixed positions and prints a node count, used as the behavioural fingerprint of each commit.
 
 ## 11. Repository and CI infrastructure

@@ -195,7 +195,7 @@ Close the gap to the top engines; the research bets are in `docs/background.md`,
 **Long-term goals** (David, 2026-12-23), wanted but not scheduled:
 
 - **As many clients and interfaces as possible, in addition to UCI.** Candidates to look into: the XBoard protocol (CECP), and USI and UCCI, which programs for shogi and xiangqi use.
-- **As many chess variants as possible, the eastern ones included,** such as xiangqi, shogi, janggi and makruk (old item 19). Each needs its own rules code and almost certainly its own network, trained from its own games; the eastern ones also need other boards, pieces and, in shogi, drops, which today's 64-square board cannot hold. Chess960 is the first.
+- **As many chess variants as possible, the eastern ones included,** such as xiangqi, shogi, janggi and makruk (old item 19). Each needs its own rules code and almost certainly its own network, trained from its own games; the eastern ones also need other boards, pieces and, in shogi, drops, which today's 64-square board cannot hold. Chess960 is the first, added on 2026-12-23 as a fun distraction from the plan (David); its starts could also be tried as a source of varied training games in step D.
 - **Calvin packaged with Linux distributions**, such as Debian, Fedora and Arch. Each has its own rules and its own people who decide. Look into early: what they ask of the network, which is data made by training and not source code, and a build without the internet, which the engine's lack of third-party crates should make easy.
 
 **Parked.** Not scheduled. Each keeps its notes in `docs/background.md`.

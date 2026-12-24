@@ -12,7 +12,7 @@ use std::fmt;
 use std::str::FromStr;
 
 use crate::bitboard::Bitboard;
-use crate::castling::CastlingRights;
+use crate::castling::{CastlingRights, CastlingSide, home_rank};
 use crate::piece::{Colour, Piece, PieceKind};
 use crate::position::Position;
 use crate::square::{File, Rank, Square};
@@ -169,16 +169,75 @@ fn parse_castling(text: &str, position: &Position) -> Result<CastlingRights, Fen
     }
     let mut rights = CastlingRights::NONE;
     for letter in text.chars() {
-        let (colour, side) = CastlingRights::from_char(letter).ok_or(FenError::Castling)?;
-        let path = side.path(colour);
-        let rook = position.pieces(colour, PieceKind::Rook);
-        let at_home = position.king(colour) == path.king_from && rook.contains(path.rook_from);
+        let colour = if letter.is_ascii_uppercase() {
+            Colour::White
+        } else {
+            Colour::Black
+        };
+        let king = position.king(colour);
+        let (side, file) = match letter.to_ascii_lowercase() {
+            'k' => (CastlingSide::King, None),
+            'q' => (CastlingSide::Queen, None),
+            letter => {
+                let file = File::from_char(letter).ok_or(FenError::Castling)?;
+                let side = if file as u8 > king.file() as u8 {
+                    CastlingSide::King
+                } else {
+                    CastlingSide::Queen
+                };
+                (side, Some(file))
+            }
+        };
+        let file = file.or_else(|| outermost_rook(position, colour, side));
+        let file = file.ok_or(FenError::Castling)?;
+        let rook = Square::new(file, home_rank(colour));
+        let at_home = king.rank() == home_rank(colour)
+            && position.pieces(colour, PieceKind::Rook).contains(rook);
         if !at_home || rights.has(colour, side) {
             return Err(FenError::Castling);
         }
-        rights = rights.with(colour, side);
+        rights = rights.with(colour, side, file);
     }
     Ok(rights)
+}
+
+/// The rook that `K` or `Q` means: of those between the king and the edge of
+/// the board on that side, the one nearest to the edge.
+fn outermost_rook(position: &Position, colour: Colour, side: CastlingSide) -> Option<File> {
+    let king = position.king(colour).file() as u8;
+    let rooks = position.pieces(colour, PieceKind::Rook);
+    let has_rook = |file: &File| rooks.contains(Square::new(*file, home_rank(colour)));
+    let mut files = File::ALL.into_iter();
+    match side {
+        CastlingSide::King => files.rfind(has_rook).filter(|&file| file as u8 > king),
+        CastlingSide::Queen => files.find(has_rook).filter(|&file| (file as u8) < king),
+    }
+}
+
+/// Writes the rights as `KQkq`, or in Chess960 with the rook's file where
+/// another rook of that side stands nearer to the edge.
+fn write_castling(position: &Position, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    if position.castling() == CastlingRights::NONE {
+        return f.write_str("-");
+    }
+    for (colour, side) in CastlingRights::ALL {
+        let Some(rook) = position.castling().rook(colour, side) else {
+            continue;
+        };
+        let letter = match side {
+            _ if outermost_rook(position, colour, side) != Some(rook.file()) => {
+                rook.file().to_char()
+            }
+            CastlingSide::King => 'k',
+            CastlingSide::Queen => 'q',
+        };
+        let letter = match colour {
+            Colour::White => letter.to_ascii_uppercase(),
+            Colour::Black => letter,
+        };
+        write!(f, "{letter}")?;
+    }
+    Ok(())
 }
 
 fn parse_en_passant(text: &str, position: &Position) -> Result<Option<Square>, FenError> {
@@ -238,7 +297,8 @@ impl fmt::Display for Position {
             Colour::White => 'w',
             Colour::Black => 'b',
         };
-        write!(f, " {side} {}", self.castling())?;
+        write!(f, " {side} ")?;
+        write_castling(self, f)?;
         match self.en_passant() {
             Some(square) => write!(f, " {square}")?,
             None => f.write_str(" -")?,
@@ -276,6 +336,22 @@ mod tests {
     }
 
     #[test]
+    fn chess960_rights_are_read_both_ways() {
+        // By the rooks' files, or as the outermost rook on each side.
+        for (text, written) in [
+            ("bqnb1rkr/8/8/8/8/8/8/BQ1BNRKR w HFhf - 2 9", "KQkq"),
+            ("4k3/8/8/8/8/8/8/1R1RK1RR w GB - 0 1", "GQ"),
+            ("4k3/8/8/8/8/8/8/1R1RK1RR w KD - 0 1", "KD"),
+            ("rnbqkbnr/8/8/8/8/8/8/RNBQKBNR w HAha - 0 1", "KQkq"),
+        ] {
+            let position: Position = text.parse().unwrap();
+            let again = position.to_string();
+            assert_eq!(again.split(' ').nth(2), Some(written), "{text}");
+            assert_eq!(again.parse(), Ok(position));
+        }
+    }
+
+    #[test]
     fn unusable_en_passant_square_is_dropped() {
         let text = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1";
         let position: Position = text.parse().unwrap();
@@ -306,6 +382,10 @@ mod tests {
             ("4k3/8/8/8/8/8/8/4K3 w K - 0 1", FenError::Castling),
             ("4k3/8/8/8/8/8/8/4K2R w KK - 0 1", FenError::Castling),
             ("4k3/8/8/8/8/8/8/4K2R w Kx - 0 1", FenError::Castling),
+            ("4k3/8/8/8/8/8/8/4K2R w KH - 0 1", FenError::Castling),
+            ("4k3/8/8/8/8/8/8/4K2R w G - 0 1", FenError::Castling),
+            ("4k3/8/8/8/8/8/8/4K2R w E - 0 1", FenError::Castling),
+            ("4k3/8/8/8/8/8/4K3/7R w K - 0 1", FenError::Castling),
             ("4k3/8/8/8/8/8/8/4K3 w - e6 0 1", FenError::EnPassant),
             ("4k3/8/8/8/8/8/8/4K3 w - e 0 1", FenError::EnPassant),
             ("4k3/8/8/8/8/8/8/4K3 w - - -1 1", FenError::Counter),

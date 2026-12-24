@@ -213,21 +213,28 @@ impl<'a> Generator<'a> {
 
     fn castling(&mut self) {
         for side in CastlingSide::ALL {
-            if !self.position.castling().has(self.us, side) {
+            let Some(rook) = self.position.castling().rook(self.us, side) else {
+                continue;
+            };
+            let (king_to, rook_to) = (side.king_to(self.us), side.rook_to(self.us));
+            let king_path = attacks::between(self.king, king_to) | king_to.into();
+            let rook_path = attacks::between(rook, rook_to) | rook_to.into();
+            // King and rook do not stand in each other's way.
+            let others = self.occupied & !(Bitboard::from(self.king) | rook.into());
+            if !((king_path | rook_path) & others).is_empty() {
                 continue;
             }
-            let path = side.path(self.us);
-            let must_be_empty = attacks::between(path.king_from, path.rook_from);
-            let clear = (must_be_empty & self.occupied).is_empty();
-            if clear
-                && !self.attacked(path.king_over, self.occupied)
-                && !self.attacked(path.king_to, self.occupied)
+            // In Chess960 the rook may have shielded the square the king
+            // ends up on, so that one is looked at with the move made.
+            let after = others | king_to.into() | rook_to.into();
+            let over = king_path & !Bitboard::from(king_to);
+            if !over
+                .into_iter()
+                .any(|square| self.attacked(square, self.occupied))
+                && !self.attacked(king_to, after)
             {
-                self.moves.push(Move::new(
-                    path.king_from,
-                    path.king_to,
-                    MoveKind::Castle(side),
-                ));
+                let kind = MoveKind::Castle(side);
+                self.moves.push(Move::new(self.king, king_to, kind));
             }
         }
     }
@@ -325,6 +332,24 @@ mod tests {
         // Castling out of check is not allowed.
         let checked = moves("4r1k1/8/8/8/8/8/8/R3K2R w KQ - 0 1");
         assert!(!checked.contains(&"e1g1".to_string()));
+    }
+
+    #[test]
+    fn a_rook_that_shields_the_king_cannot_leave_to_castle() {
+        // With the rook gone from b1, the queen would attack c1.
+        let shielded = "4k3/8/8/8/8/8/8/qRK5 w B - 0 1";
+        let castles = |text: &str| {
+            let position: Position = text.parse().unwrap();
+            let moves = position.legal_moves();
+            moves
+                .iter()
+                .any(|mv| matches!(mv.kind(), MoveKind::Castle(_)))
+        };
+        assert!(!castles(shielded));
+        assert!(castles("q3k3/8/8/8/8/8/8/1RK5 w B - 0 1"));
+        // A piece beyond the rook but on its way is in the way.
+        assert!(!castles("4k3/8/8/8/8/8/8/1R1N1K2 w B - 0 1"));
+        assert!(!castles("4k3/8/8/8/8/8/8/RN1K4 w A - 0 1"));
     }
 
     #[test]

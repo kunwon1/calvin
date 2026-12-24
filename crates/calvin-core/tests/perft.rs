@@ -28,5 +28,5 @@ fn counts_match_up_to_a_hundred_thousand() {
         }
         assert_eq!(position, before);
     }
-    assert_eq!(checked, 19);
+    assert_eq!(checked, 31);
 }
