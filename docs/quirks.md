@@ -8,7 +8,7 @@ Add an entry when one is found: what was seen and in which version, what we do, 
 
 ### Arena 3.5.1
 
-**Chess960 there is not solved yet** (2026-12-23). Use another program for it until it is.
+**Chess960 there is not solved yet** (2026-12-23). Use Cute Chess for it until it is.
 
 - **Sends castling as `O-O` and `O-O-O` in Chess960.** UCI has no such move. Calvin ignored the whole line, answered for the position before it, and Arena ended the game with "Illegal move!". *We* read `O-O`, `O-O-O` and the same with zeros. *Proof:* Arena's own debug log, sent by David; a test in `crates/calvin/src/engine.rs` plays such a line.
 - **Does not accept every way of writing castling as an engine's move.** What David's games showed:
@@ -24,6 +24,10 @@ Add an entry when one is found: what was seen and in which version, what we do, 
 - **Shuffle chess is not Chess960.** Ctrl+Shift+S starts shuffle chess, which has no castling. Chess960 is "New - Chess 960" in the menu, or a right click on the new-game button. F6 (a position from the clipboard) also dropped the castling rights.
 - **F4 opens its debug window,** which shows every line sent and received. Start there when it reports a fault.
 - **What others say:** that its support for Chess960 came before today's standard and was never changed ([2013](https://talkchess.com/viewtopic.php?t=47481)). One engine's builder reports that writing `O-O` works ([2020](https://talkchess.com/viewtopic.php?t=73132&start=60)), which is not what we saw. Several suggest the adapter Polyglot; we have not tried it.
+
+### Cute Chess
+
+- **Calls Chess960 `fischerandom`** in its list of variants. It works there with Calvin (2026-12-23): in a game David played from a start with the king on g1, both sides castled and all 41 moves were legal by python-chess. Leave `UCI_Chess960` to the program. This is the one to use for Chess960.
 
 ## Match runners
 

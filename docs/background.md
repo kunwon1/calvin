@@ -52,6 +52,16 @@ Kept from section 14 of the old `PLAN.md`, with their numbers. None is scheduled
         - Play the same pairs of networks at a fixed number of positions a move in both games, from a fixed set of shuffled starts with both colours, and compare the gains. kira-17 was 99 Elo ahead of kira-16 in standard chess. `levy networks` would need a Chess960 setting.
         - Our own networks may all share a blind spot, which such matches cannot show. Games against other engines that play Chess960 could.
         - The strongest test: two networks from equal amounts of data, one with some Chess960 games in it, compared in both games. The training records would first have to say which rook a castling right needs.
+        - **First a baseline, before any Chess960 game is trained on** (from the same outside source; David wants it remembered, and does not expect to train on Chess960 soon):
+
+            | Test | What it is for |
+            |---|---|
+            | kira-15 against kira-17, standard chess | the gain we already know |
+            | kira-15 against kira-17, Chess960 | how much of what was learned carries over |
+            | Kira's own score against Stockfish's, on Chess960 positions | the evaluation by itself |
+            | Calvin's full search against Stockfish's, on Chess960 positions | how well it really plays |
+
+            The last two need the same measure on standard positions beside them, or the numbers say little. Stockfish only judges there (decision 45).
         - A side measure only. Standard chess decides which network is kept.
     - **On Lichess** the bot could accept Chess960 challenges, and CCRL keeps a Chess960 list (FRC) for later measurement.
     - **Other variants** (crazyhouse, three-check, atomic, king of the hill and others) change the rules, so each needs its own rules code and almost certainly its own network trained from its own games. Choose by interest and by which ones Lichess bots play.
