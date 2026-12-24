@@ -40,6 +40,10 @@ const FAR_AHEAD_DEPTH: u8 = 6;
 const HOPELESS_DEPTH: u8 = 6;
 const FAR_BEHIND: i32 = 100;
 
+/// The least depth at which a position with no remembered move is searched a
+/// ply less deeply.
+const UNKNOWN_DEPTH: u8 = 4;
+
 /// How many moves are made after the depth has run out before only captures on
 /// one square are followed.
 const FREE_CAPTURES: u8 = 6;
@@ -473,6 +477,12 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         if let Some(score) = deep.and_then(|entry| entry.decides(ply, alpha, beta)) {
             return Some(score);
         }
+        // Without a remembered move the order is poor and the search slow, so
+        // look less far; the next, deeper search will have a move to start
+        // from (internal iterative reduction).
+        let remembered = known.map_or(0, |entry| entry.best);
+        let depth =
+            depth - u8::from(self.search.reduces && remembered == 0 && depth >= UNKNOWN_DEPTH);
 
         if beta <= alpha.just_above()
             && let Some(score) = self.far_ahead(depth, beta)
@@ -489,7 +499,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         let mut best = -Score::INFINITE;
         let mut best_move = 0;
         let mut bound = Bound::Upper;
-        let ordered = self.ordered(&moves, known.map_or(0, |entry| entry.best), ply, true);
+        let ordered = self.ordered(&moves, remembered, ply, true);
         let in_check = self.game.position().in_check();
         let killers = self.killers[usize::from(ply)];
         let main_line = beta > alpha.just_above();
@@ -507,24 +517,12 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             let score = if tried == 0 {
                 self.try_move(mv, depth - 1, ply, alpha, beta)?
             } else {
-                // Quiet moves late in the order rarely turn out best, so they
-                // are first asked at less depth; one that surprises is asked
-                // again at full depth.
                 let less = if ordinary && !in_check {
                     self.reduction(mv, depth, tried, main_line)
                 } else {
                     0
                 };
-                let mut probe =
-                    self.try_move(mv, depth - 1 - less, ply, alpha, alpha.just_above())?;
-                if less > 0 && probe > alpha {
-                    probe = self.try_move(mv, depth - 1, ply, alpha, alpha.just_above())?;
-                }
-                if probe > alpha && probe < beta {
-                    self.try_move(mv, depth - 1, ply, alpha, beta)?
-                } else {
-                    probe
-                }
+                self.ask(mv, depth - 1, ply, alpha, beta, less)?
             };
             if score > best {
                 best = score;
@@ -660,7 +658,31 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         Some(best)
     }
 
-    /// How many plies less deeply an ordinary quiet move is asked first.
+    /// The score of playing a move that is not expected to beat `alpha`: at
+    /// first it is only asked whether it does, `less` plies less deeply. One
+    /// that surprises is asked again at full depth, and then searched in full.
+    fn ask(
+        &mut self,
+        mv: Move,
+        depth: u8,
+        ply: u8,
+        alpha: Score,
+        beta: Score,
+        less: u8,
+    ) -> Option<Score> {
+        let mut probe = self.try_move(mv, depth - less, ply, alpha, alpha.just_above())?;
+        if less > 0 && probe > alpha {
+            probe = self.try_move(mv, depth, ply, alpha, alpha.just_above())?;
+        }
+        if probe > alpha && probe < beta {
+            self.try_move(mv, depth, ply, alpha, beta)
+        } else {
+            Some(probe)
+        }
+    }
+
+    /// How many plies less deeply an ordinary quiet move is asked first: some
+    /// if it is late in the order, as those rarely turn out best.
     fn reduction(&mut self, mv: Move, depth: u8, tried: usize, main_line: bool) -> u8 {
         let late = self.search.reduces && depth >= 3 && tried >= 3;
         if late && !self.gives_check(mv) {
@@ -1269,6 +1291,38 @@ mod tests {
         assert!(worker.nodes < 5, "{} positions", worker.nodes);
         // A move that was never asked is not held against.
         assert!(worker.history.iter().all(|&count| count == 0));
+    }
+
+    #[test]
+    fn a_position_without_a_remembered_move_is_searched_less_deeply() {
+        let depth_stored = |known: bool, exact: bool, depth: u8| {
+            let table = TranspositionTable::new(1).unwrap();
+            let stop = StopSignal::default();
+            let mut search = Search::new(&arbitrary, &table, &stop);
+            if exact {
+                search = search.without_reductions();
+            }
+            let limits = Limits::default();
+            let game = Game::new(MIDDLEGAME.parse().unwrap());
+            let mut worker = Worker::new(&search, &limits, &game);
+            let key = worker.game.memory_key(1);
+            if known {
+                let entry = Entry {
+                    best: brief(find(game.position(), "e1g1")),
+                    score: Score::DRAW,
+                    depth: 1,
+                    bound: Bound::Exact,
+                };
+                table.store(key, entry);
+            }
+            worker.node(depth, 1, -Score::INFINITE, Score::INFINITE);
+            table.find(key).unwrap().depth
+        };
+        let depth = UNKNOWN_DEPTH;
+        assert_eq!(depth_stored(false, false, depth), depth - 1);
+        assert_eq!(depth_stored(true, false, depth), depth);
+        assert_eq!(depth_stored(false, true, depth - 1), depth - 1);
+        assert_eq!(depth_stored(false, false, depth - 1), depth - 1);
     }
 
     #[test]
