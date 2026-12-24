@@ -28,6 +28,22 @@ The definitions are those of the review of 2026-12-21, section 2.
 
 **Left out of item 22's set,** because they come from elsewhere: self-play matches and bare-king checks (the learning rounds), Lichess results (`review.py` reads Lichess games too, but the job plays none), and measures of training.
 
+## The opponents
+
+Changed on 2026-12-23, because Calvin 0.5.0 had grown about 300 stronger than the best of the old seven. Lynx 1.3.0 stays, to tie the new reviews to the old. Ratings are those of the CCRL Blitz list on that day, for one processor.
+
+| Opponent | CCRL Blitz |
+|---|---|
+| Lynx 1.3.0 | 2652 |
+| Lynx 1.5.0 | 2819 |
+| Zahak 6.2 | 2825 |
+| Tcheran 6.0 | 2962 |
+| Lynx 1.7.0 | 3119 |
+| Zahak 8.0 | 3161 |
+| Tcheran 7.0 | 3234 |
+
+Each of the six new ones was started on Linux, answered `uci` and `isready`, and played a move on the clock. Their source code was not read. **Against stronger opponents the counts of blunders, wins from +3 and the like are not comparable with earlier reviews;** the rating and the saved positions are.
+
 ## How it was checked, 2026-12-22
 
 - **On last review's saved verdicts** the program gives the numbers of that review: 731 games, 498 blunders and their kinds, 46 games from +3 not won, how those draws ended, the scale table, and a rating of 2499.

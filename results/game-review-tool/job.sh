@@ -86,7 +86,12 @@ opponents() {
     local name url sum inner answer good=0
     while read -r name url sum inner; do
         mkdir -p "engines/$name"
-        unzip -qo "dl/$name.zip" -d "engines/$name"
+        # Some come packed, some as the bare program.
+        if [ "${url%.zip}" != "$url" ]; then
+            unzip -qo "dl/$name.zip" -d "engines/$name"
+        else
+            cp "dl/$name.zip" "engines/$name/$inner"
+        fi
         chmod +x "engines/$name/$inner"
         if [ -f "engines/$name/appsettings.json" ]; then
             # Lynx: no log files, and its check options' defaults in the

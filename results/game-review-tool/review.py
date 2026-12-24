@@ -36,7 +36,9 @@ JUDGE_NODES = 10_000  # Calvin, for each saved position.
 SEARCH_NODES = 4_000_000  # Calvin, for how much longer each depth takes.
 UNSEEN = 150  # Calvin's score this far above Stockfish's: it did not see it.
 CCRL = {"lynx-0.13.0": 1630, "lynx-0.16.0": 1972, "blunder-5.0.0": 2016, "lynx-0.19.0": 2343,
-        "blunder-7.1.0": 2387, "lynx-1.3.0": 2652, "blunder-8.0.0": 2653}
+        "blunder-7.1.0": 2387, "lynx-1.3.0": 2652, "blunder-8.0.0": 2653,
+        "lynx-1.5.0": 2819, "zahak-6.2": 2825, "tcheran-6.0": 2962, "lynx-1.7.0": 3119,
+        "zahak-8.0": 3161, "tcheran-7.0": 3234}
 # For telling kinds of blunder apart. Nothing like it is in Calvin.
 VALUE = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
 PHASES = ("opening", "middlegame", "endgame")
@@ -421,7 +423,7 @@ def report(folder, *arguments):
             pairs[g.opponent][g.id].append(g.score)
     known = [(CCRL[name], list(pairs[name].values())) for name in CCRL if name in pairs]
     if known:
-        for author in ("all", "lynx", "blunder"):
+        for author in ("all", "lynx", "blunder", "zahak", "tcheran"):
             some = [(CCRL[name], list(pairs[name].values())) for name in CCRL
                     if name in pairs and (author == "all" or name.startswith(author))]
             if some:
