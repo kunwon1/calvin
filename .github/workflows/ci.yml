@@ -115,14 +115,29 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup toolchain install nightly-2026-12-01 --profile minimal --component miri,rust-src
       # Miri is far slower than a normal run, so the long random tests are left out.
+      # The network's tests take longest, and longer with every wider network, so
+      # they run side by side. The last group takes all that the others do not.
       - shell: bash
         run: |
-          cargo +nightly-2026-12-01 miri test --locked \
-            --package calvin-core --package kira-net --lib -- \
-            --skip random --skip lookups_match --skip lines_between --skip computed_now \
-            --skip changes_describe --skip following_moves | tee "$RUNNER_TEMP/miri"
-          # Tests that were renamed or moved must not leave this empty.
-          [ "$(grep -cE '^test result: ok\. [1-9]' "$RUNNER_TEMP/miri")" = 2 ]
+          cargo +nightly-2026-12-01 miri setup
+          run() {
+            cargo +nightly-2026-12-01 miri test --locked --lib --package "$@" > "$RUNNER_TEMP/$group" 2>&1
+          }
+          declare -A started
+          group=core; run calvin-core -- --skip random --skip lookups_match \
+            --skip lines_between --skip computed_now --skip changes_describe & started[$group]=$!
+          group=bad-files; run kira-net -- bad_files_are_refused & started[$group]=$!
+          group=files; run kira-net -- file:: --skip bad_files_are_refused & started[$group]=$!
+          group=network; run kira-net -- --skip file:: --skip following_moves & started[$group]=$!
+          failed=0
+          for group in "${!started[@]}"; do
+            wait "${started[$group]}" || failed=1
+            echo "== $group"
+            cat "$RUNNER_TEMP/$group"
+            # Tests that were renamed or moved must not leave a group empty.
+            grep -qE '^test result: ok\. [1-9]' "$RUNNER_TEMP/$group" || failed=1
+          done
+          exit "$failed"
       # The table and the stop signal are what threads share.
       - shell: bash
         run: |
