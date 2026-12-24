@@ -48,3 +48,8 @@ kira-17 against kira-15, both in the code of `openbench` at `50ad969`, 2026-12-2
 Levy measured release 0.5.0, which has kira-17, at 177 ± 37 over release 0.4.0, which has kira-15. The two agree within their margins, but both margins are wide, and a sequential test that stops early tends to read high.
 
 **The second match was a sharper comparison:** step C3 against `main`, the same day. **Passed [0, 5] after 1,348 games, 457 won, 591 drawn, 300 lost: +41 ± 13.** Pairs: 28, 129, 243, 206, 68. Levy had measured +47 ± 17 in 826 games on a rented server. No crash and no game lost on time, in 1 hour 36 minutes on the two PCs. **So the two ways of testing agree, and a verdict of OpenBench counts like one of Levy.**
+
+**The third was a check on the tester itself:** `main` against `main`, a fixed 4,000 games, the same day. A fair tester should call it even. **4,004 games, 1,096 won, 1,753 drawn, 1,155 lost: −5 ± 6.** Pairs: 89, 360, 1,146, 335, 72. Even is inside the margin; two equal engines land this far apart, one way or the other, about one time in nine. No crash and no game lost on time, in 5 hours 50 minutes. Both sides got the same clock time and searched the same number of nodes, to within a tenth of a percent.
+
+- By PC: −9 ± 10 on one, −2 ± 8 on the other.
+- **What it does not settle:** a bias of a few Elo against the new version would still fit these games, and that matters when a test looks for 0 to 5. A longer self test, about 16,000 games, would halve the margin. Until then, a change that fails narrowly on OpenBench deserves a second look.
