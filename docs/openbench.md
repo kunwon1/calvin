@@ -45,4 +45,6 @@ The rented C3-64, as now, for as long as there is work. A worker runs OpenBench'
 
 kira-17 against kira-15, both in the code of `openbench` at `50ad969`, 2026-12-24: **passed [0, 5] after 402 games, 265 won, 101 drawn, 36 lost.** That is 225 ± 33 Elo. Pairs by points of kira-17, from 0 to 2: 4, 8, 29, 75, 85. No crash and no game lost on time, in 43 minutes on two six-core PCs with four games at once each, the second for the last 21 minutes.
 
-Levy measured release 0.5.0, which has kira-17, at 177 ± 37 over release 0.4.0, which has kira-15. The two agree within their margins, but both margins are wide, and a sequential test that stops early tends to read high. A match with a smaller, decided gain is a sharper comparison and is still to come.
+Levy measured release 0.5.0, which has kira-17, at 177 ± 37 over release 0.4.0, which has kira-15. The two agree within their margins, but both margins are wide, and a sequential test that stops early tends to read high.
+
+**The second match was a sharper comparison:** step C3 against `main`, the same day. **Passed [0, 5] after 1,348 games, 457 won, 591 drawn, 300 lost: +41 ± 13.** Pairs: 28, 129, 243, 206, 68. Levy had measured +47 ± 17 in 826 games on a rented server. No crash and no game lost on time, in 1 hour 36 minutes on the two PCs. **So the two ways of testing agree, and a verdict of OpenBench counts like one of Levy.**
