@@ -62,8 +62,10 @@ Other engines Calvin has played against, in test matches only (decision 42). Not
 
 | Engine | Versions | Licence | From | Used in |
 |---|---|---|---|---|
-| Lynx, by Eduardo Cáceres | 0.13.0, 0.16.0, 0.19.0, 1.3.0 | MIT | [GitHub releases](https://github.com/lynx-chess/Lynx/releases), Linux programs, checked by SHA-256 | `results/outside-yardstick-2026-12-21.txt` |
+| Lynx, by Eduardo Cáceres | 0.13.0, 0.16.0, 0.19.0, 1.3.0, 1.5.0, 1.7.0 | MIT | [GitHub releases](https://github.com/lynx-chess/Lynx/releases), Linux programs, checked by SHA-256 | `results/outside-yardstick-2026-12-21.txt` |
 | Blunder, by Christian Dean | 5.0.0, 7.1.0, 8.0.0 | MIT | [GitHub releases](https://github.com/deanmchris/blunder/releases), Linux programs, checked by SHA-256 | `results/outside-yardstick-2026-12-21.txt` |
+| Zahak, from the `amanjpro` account | 6.2, 8.0 | MIT | [GitHub releases](https://github.com/amanjpro/zahak/releases), Linux programs, checked by SHA-256 | the game review, from 2026-12-23 (`results/game-review-tool/`) |
+| Tcheran, from the `jgilchrist` account | 6.0, 7.0 | AGPL-3.0 | [GitHub releases](https://github.com/jgilchrist/tcheran/releases), Linux programs, checked by SHA-256 | the game review, from 2026-12-23 (`results/game-review-tool/`) |
 
 ## Analysis
 
