@@ -17,7 +17,7 @@ use calvin_search::{Game, Report, Score, Search, StopSignal, TranspositionTable}
 use kira_net::Network;
 
 use crate::bench::{bench, per_second};
-use crate::command::{Command, GoParameters};
+use crate::command::{Command, GoParameters, PlayedMove};
 use crate::{built_in_network, random_network};
 
 /// The sizes of hash table on offer, in megabytes.
@@ -202,11 +202,16 @@ impl<'scope, 'env, W: Write + Send> Engine<'scope, 'env, W> {
     }
 
     /// Moves to a new position, or stays put if any of the moves is illegal.
-    fn set_position(&mut self, start: Position, moves: &[MoveText]) -> io::Result<()> {
+    fn set_position(&mut self, start: Position, moves: &[PlayedMove]) -> io::Result<()> {
         let mut game = Game::new(start);
-        for &text in moves {
-            let Some(mv) = game.position().find_move(text) else {
-                return self.complain(&format!("{text} is illegal in {}", game.position()));
+        for played in moves {
+            let position = game.position();
+            let found = match *played {
+                PlayedMove::Text(text) => position.find_move(text),
+                PlayedMove::Castling(side) => position.find_castling(side),
+            };
+            let Some(mv) = found else {
+                return self.complain(&format!("{played} is illegal in {position}"));
             };
             game.play(mv);
         }
@@ -290,9 +295,11 @@ fn in_range<T: std::str::FromStr + PartialOrd>(
     value.parse().ok().filter(|number| range.contains(number))
 }
 
-/// A legal move as the chess program wants it written.
-const fn move_text(position: &Position, mv: Move, chess960: bool) -> MoveText {
-    if chess960 {
+/// A legal move as the chess program wants it written. Not every program
+/// that plays Chess960 sets the option, and there the usual way of writing
+/// castling could mean another move.
+fn move_text(position: &Position, mv: Move, chess960: bool) -> MoveText {
+    if chess960 || position.is_chess960_castling(mv) {
         position.chess960_text(mv)
     } else {
         mv.text()
@@ -337,6 +344,7 @@ fn score_text(score: Score) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use calvin_core::CastlingSide;
     use std::io::{BufReader, Read};
     use std::sync::mpsc;
 
@@ -356,12 +364,26 @@ mod tests {
         let position = "position fen 4rkr1/R7/8/8/8/8/4P1PP/6KR w H - 0 1";
         let on = "setoption name UCI_Chess960 value true";
         let off = "setoption name UCI_Chess960 value false";
-        let plain = answers(&[on, off, position, "go depth 2"]);
-        assert!(plain.contains(" pv g1g1") && plain.contains("bestmove g1g1"));
-        let chess960 = answers(&[on, position, "go depth 2"]);
-        assert!(chess960.contains(" pv g1h1") && chess960.contains("bestmove g1h1"));
-        let played = format!("{position} moves g1h1");
-        assert!(answers(&[&played, "go depth 1"]).contains("bestmove 0000"));
+        for option in [on, off] {
+            let text = answers(&[option, position, "go depth 2"]);
+            assert!(text.contains(" pv g1h1") && text.contains("bestmove g1h1"));
+        }
+        for castling in ["g1h1", "O-O", "0-0"] {
+            let played = format!("{position} moves {castling}");
+            assert!(answers(&[&played, "go depth 1"]).contains("bestmove 0000"));
+        }
+        let refused = answers(&[&format!("{position} moves O-O-O")]);
+        assert!(refused.contains("error: O-O-O is illegal in 4rkr1/"));
+        // From the usual squares, it is the option that counts.
+        let usual: Position = "4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1".parse().unwrap();
+        for (side, plain, chess960) in [
+            (CastlingSide::King, "e1g1", "e1h1"),
+            (CastlingSide::Queen, "e1c1", "e1a1"),
+        ] {
+            let mv = usual.find_castling(side).unwrap();
+            assert_eq!(move_text(&usual, mv, false).to_string(), plain);
+            assert_eq!(move_text(&usual, mv, true).to_string(), chess960);
+        }
         let refused = answers(&["setoption name UCI_Chess960 value maybe"]);
         assert!(refused.contains("UCI_Chess960 cannot be maybe"));
     }

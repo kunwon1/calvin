@@ -5,9 +5,10 @@
 
 use std::error::Error;
 use std::fmt;
+use std::str::FromStr;
 use std::time::Duration;
 
-use calvin_core::{Colour, FenError, MoveText, ParseMoveError, Position};
+use calvin_core::{CastlingSide, Colour, FenError, MoveText, ParseMoveError, Position};
 use calvin_search::{Clock, Limits, TimeBudget};
 
 /// A command from the chess program.
@@ -31,7 +32,7 @@ pub enum Command {
         /// The position before the moves.
         start: Box<Position>,
         /// The moves to play from there.
-        moves: Vec<MoveText>,
+        moves: Vec<PlayedMove>,
     },
     /// Choose a move.
     Go(GoParameters),
@@ -41,6 +42,38 @@ pub enum Command {
     Quit,
     /// Measure yourself. Not part of UCI, but customary.
     Bench,
+}
+
+/// A move that has been played, as a chess program names it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlayedMove {
+    /// From one square to another, as UCI has it.
+    Text(MoveText),
+    /// `O-O` or `O-O-O`. UCI does not know these, but Arena sends them in
+    /// games of Chess960.
+    Castling(CastlingSide),
+}
+
+impl FromStr for PlayedMove {
+    type Err = ParseMoveError;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        match text {
+            "O-O" | "0-0" => Ok(Self::Castling(CastlingSide::King)),
+            "O-O-O" | "0-0-0" => Ok(Self::Castling(CastlingSide::Queen)),
+            _ => text.parse().map(Self::Text),
+        }
+    }
+}
+
+impl fmt::Display for PlayedMove {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Text(text) => text.fmt(f),
+            Self::Castling(CastlingSide::King) => f.write_str("O-O"),
+            Self::Castling(CastlingSide::Queen) => f.write_str("O-O-O"),
+        }
+    }
 }
 
 /// What may follow `go`.
