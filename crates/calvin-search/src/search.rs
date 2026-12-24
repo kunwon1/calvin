@@ -530,6 +530,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
                     self.remember_capture(mv, depth);
                 } else {
                     self.remember_quiet(mv, depth, ply);
+                    self.hold_against(&ordered[..tried], depth);
                 }
                 break;
             }
@@ -739,7 +740,16 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             killers[0] = brief(mv);
         }
         let index = self.history_index(mv);
-        remember(&mut self.history, index, depth);
+        adjust(&mut self.history[index], lesson(depth));
+    }
+
+    /// Notes that quiet moves were tried in vain before the one that ended the
+    /// search.
+    fn hold_against(&mut self, tried: &[Move], depth: u8) {
+        for &mv in tried.iter().filter(|&&mv| !is_forcing(mv)) {
+            let index = self.history_index(mv);
+            adjust(&mut self.history[index], -lesson(depth));
+        }
     }
 
     /// Where `captures` counts a move that captures or promotes. A
@@ -799,7 +809,10 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             } else if brief == self.killers[ply][1] {
                 turn(Stage::Killer, 0, 0, place)
             } else {
-                turn(Stage::Quiet, 0, self.history[self.history_index(mv)], place)
+                {
+                    let count = self.history[self.history_index(mv)];
+                    turn(Stage::Quiet, 0, MOST_HISTORY + count, place)
+                }
             };
             ranked.push((turn, mv));
         }
@@ -877,6 +890,20 @@ const fn doublings(number: u32) -> u32 {
         number >> (whole - 4)
     };
     whole * 16 + part - 16
+}
+
+/// The furthest a quiet move's history goes, either way.
+const MOST_HISTORY: i32 = 1 << 14;
+
+/// How much a search of some depth says about a quiet move.
+fn lesson(depth: u8) -> i32 {
+    (16 * i32::from(depth) * i32::from(depth)).min(MOST_HISTORY / 8)
+}
+
+/// Moves a count up or down, less the further it already is that way, so it
+/// never passes `MOST_HISTORY` and old experience fades.
+const fn adjust(count: &mut i32, by: i32) {
+    *count += by - *count * by.abs() / MOST_HISTORY;
 }
 
 /// Counts a move that ended a search `depth` deep.
@@ -1304,26 +1331,47 @@ mod tests {
     }
 
     #[test]
-    fn old_experience_fades() {
-        let table = TranspositionTable::new(0).unwrap();
-        let stop = StopSignal::default();
-        let search = Search::new(&arbitrary, &table, &stop);
-        let limits = Limits::default();
-        let game = Game::new(MIDDLEGAME.parse().unwrap());
-        let mut worker = Worker::new(&search, &limits, &game);
-        let moves = game.position().legal_moves();
-        let quiet: Vec<Move> = moves
-            .iter()
-            .copied()
-            .filter(|&mv| !is_forcing(mv))
-            .collect();
-        worker.remember_quiet(quiet[1], 10, 0);
+    fn old_experience_of_captures_fades() {
+        let mut counts = [100, 0];
         for _ in 0..20_000 {
-            worker.remember_quiet(quiet[0], 20, 0);
+            remember(&mut counts, 1, 20);
         }
-        let count = |mv| worker.history[worker.history_index(mv)];
-        assert!(count(quiet[0]) <= 1 << 20);
-        assert!(count(quiet[1]) < 100, "{}", count(quiet[1]));
+        assert!(counts[1] <= 1 << 20);
+        assert!(counts[0] < 100, "{}", counts[0]);
+    }
+
+    #[test]
+    fn history_goes_both_ways_and_fades() {
+        ask(MIDDLEGAME, |worker| {
+            let moves = worker.game.position().legal_moves();
+            let quiet: Vec<Move> = moves
+                .iter()
+                .copied()
+                .filter(|&mv| !is_forcing(mv))
+                .collect();
+            let count = |worker: &Worker<'_, _>, mv| worker.history[worker.history_index(mv)];
+            worker.remember_quiet(quiet[0], 3, 0);
+            worker.hold_against(&moves[..], 2);
+            assert_eq!(count(worker, quiet[0]), 144 - 64);
+            assert_eq!(count(worker, quiet[1]), -64);
+            let other = moves.iter().copied().find(|&mv| is_forcing(mv)).unwrap();
+            assert_eq!(count(worker, other), 0, "captures have their own");
+            // What was tried in vain comes last, though all else is level.
+            let ordered = worker.ordered(&moves, 0, 5, true);
+            let place = |mv| ordered.iter().position(|&other| other == mv);
+            assert!(place(quiet[0]) < place(quiet[1]));
+            for _ in 0..1000 {
+                worker.remember_quiet(quiet[0], 100, 0);
+                worker.hold_against(&quiet[1..2], 100);
+            }
+            let ends = [quiet[0], quiet[1]].map(|mv| count(worker, mv));
+            assert!(ends[0] > MOST_HISTORY * 9 / 10 && ends[0] <= MOST_HISTORY);
+            assert!(ends[1] < -MOST_HISTORY * 9 / 10 && ends[1] >= -MOST_HISTORY);
+            for _ in 0..40 {
+                worker.hold_against(&quiet[..1], 100);
+            }
+            assert!(count(worker, quiet[0]) < 0, "old experience fades");
+        });
     }
 
     #[test]
