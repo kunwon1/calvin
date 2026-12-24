@@ -1,0 +1,22 @@
+piece-values: decision: undecided
+piece-values:   Elo: -7.30 +/- 8.74, nElo: -10.39 +/- 12.43
+piece-values:   LOS: 5.08 %, DrawRatio: 42.93 %, PairsRatio: 0.91
+piece-values:   Games: 3000, Wins: 818, Losses: 881, Draws: 1301, Points: 1468.5 (48.95 %)
+release: decision: undecided
+release:   Elo: 177.22 +/- 37.37, nElo: 221.90 +/- 39.32
+release:   LOS: 100.00 %, DrawRatio: 19.33 %, PairsRatio: 7.64
+release:   Games: 300, Wins: 177, Losses: 36, Draws: 87, Points: 220.5 (73.50 %)
+lynx-0.13.0: 100 games: 99 won, 0 lost, 1 drawn, 0 lost on time
+  crashes or illegal moves: 0
+lynx-0.16.0: 100 games: 99 won, 0 lost, 1 drawn, 0 lost on time
+  crashes or illegal moves: 0
+lynx-0.19.0: 100 games: 93 won, 0 lost, 7 drawn, 0 lost on time
+  crashes or illegal moves: 0
+lynx-1.3.0: 100 games: 72 won, 7 lost, 21 drawn, 0 lost on time
+  crashes or illegal moves: 0
+blunder-5.0.0: 100 games: 98 won, 0 lost, 2 drawn, 0 lost on time
+  crashes or illegal moves: 0
+blunder-7.1.0: 100 games: 93 won, 0 lost, 7 drawn, 0 lost on time
+  crashes or illegal moves: 0
+blunder-8.0.0: 100 games: 78 won, 3 lost, 19 drawn, 0 lost on time
+  crashes or illegal moves: 0

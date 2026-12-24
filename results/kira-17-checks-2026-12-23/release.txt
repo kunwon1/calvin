@@ -1,0 +1,15 @@
+decision: undecided
+  Elo: 177.22 +/- 37.37, nElo: 221.90 +/- 39.32
+  LOS: 100.00 %, DrawRatio: 19.33 %, PairsRatio: 7.64
+  Games: 300, Wins: 177, Losses: 36, Draws: 87, Points: 220.5 (73.50 %)
+  Ptnml(0-2): [5, 9, 29, 54, 53], WL/DD Ratio: 1.42
+  LLR: 0.38 (12.8%) (-2.94, 2.94) [0.00, 1.00]
+games: 213 decided; 34 drawn by 3-fold repetition (3 from a lead); 29 drawn by adjudication; 16 drawn by fifty moves rule (1 from a lead); 7 drawn by insufficient mating material; 1 drawn by stalemate
+lost on time: 0 by the new build, 0 by the old
+new: Calvin 0.4.0, bench 1567227 nodes 4795309 nps, git blob 4b6147275e4bfbe6aca420a601d5d392a55fe64a
+old: Calvin 0.4.0, bench 1415176 nodes 4793989 nps, git blob 1505310e6bc055298f27df1f93dea18525099c4b
+match: -engine cmd=calvin name=New -engine cmd=calvin-release name=Old -openings file=8moves_v3.pgn format=pgn order=random -pgnout file=release.pgn -each tc=30+0.3 option.Hash=16 option.Threads=1 -srand 1 -rounds 150 -games 2 -repeat -concurrency 30 -sprt elo0=0 elo1=1 alpha=0.05 beta=0.05 model=logistic -resign movecount=3 score=600 twosided=true -draw movenumber=34 movecount=8 score=20
+about: the build with kira-17 against release 0.4.0: 300 games whatever the score, so the bounds are only a formality; a rented OVH C3-64, nothing else running
+computer: linux x86_64, 32 processors
+runner: fastchess alpha 1.8.3 compiled for ubuntu-22.04 20261107-d7b47e8 (CI)
+openings: openings/8moves_v3.pgn, git blob c291d996447a88f677ce32854e5057a98a36b61d

@@ -13,7 +13,7 @@ We do not call this a clean-room implementation. The AI model was trained on pub
 
 ## Where it stands
 
-Calvin knows the rules, looks ahead and manages its clock. Its evaluation is a small network that has been through twenty rounds of learning from its own games, starting from random numbers. Its search has the first of the standard techniques that strong engines use to look deeper in the same time, each kept only after it gained in a match on the clock. **It is still early.** It is not on any rating list yet.
+Calvin knows the rules, looks ahead and manages its clock. Its evaluation is a small network that learned from its own games over many rounds, starting from random numbers; the current one learned from 107 million positions. Its search has the first of the standard techniques that strong engines use to look deeper in the same time, each kept only after it gained in a match on the clock. **It is still early.** It is not on any rating list yet.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/strength-dark.svg">
@@ -24,9 +24,9 @@ Each release was measured in matches against engines by other authors, on the sc
 
 What has been measured:
 
-- **Against other engines:** 700 games of version 0.4.0 against four versions of Lynx and three of Blunder, at 2 minutes plus 1 second, put it at about **2750 ± 35** on the scale of the CCRL Blitz list. The same opponents put 0.3.0 at about 2500 ± 35. This is our own estimate, from games on rented servers, not a CCRL rating.
-- **Against its own earlier version:** 0.4.0 beat 0.3.0 by 417 ± 56 Elo over 300 games at 30 seconds plus 0.3 a move, with the same network and a better search. Such matches overstate a gain: against the other engines it was about 250.
-- **Its weaknesses**, from a review of those games with Stockfish: it makes about half as many blunders as 0.3.0, but the middlegame is still where it makes them most often. Most come from misjudging a position, not from missing a capture or a short combination. It also undervalues the opponent's passed pawns.
+- **Against other engines:** 700 games of version 0.5.0 against four versions of Lynx and three of Blunder, at 2 minutes plus 1 second, put it at about **2950 ± 45** on the scale of the CCRL Blitz list. The same opponents put 0.4.0 at about 2750 ± 35. Calvin has outgrown them: the strongest two are rated about 2650, so the next measurement needs stronger ones. This is our own estimate, from games on rented servers, not a CCRL rating.
+- **Against its own earlier version:** 0.5.0 beat 0.4.0 by 177 ± 37 Elo over 300 games at 30 seconds plus 0.3 a move, with the same search and a new network.
+- **Its weaknesses**, from a review of those games with Stockfish: it makes half as many blunders as 0.4.0, but the middlegame is still where it makes them most often. Nearly all come from misjudging a position, not from missing a capture or a short combination. It also underrates a large advantage while the queens are on the board.
 
 Every match and review is in [`results/`](results).
 

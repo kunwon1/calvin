@@ -234,3 +234,9 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - **Piece values:** pawn 1.00, knight 3.36, bishop 3.75, rook 5.11, queen 8.62; a pawn is 96 units, where it was 84. The queen lost most, from 10.00. `bench` changes by 404 positions in 1.57 million.
 - **100 centipawns** are 118 units, where they were 111. Only what is shown changes.
 - **kira-17 and the other network of its run are close to equal.** Against kira-16 it was 3 Elo ahead, against each other 12 ± 11 behind. The choice between them was a toss-up, and either would have done.
+
+**Release 0.5.0, 2026-12-23.** kira-17 built in, with the search of 0.4.0. About **2950 ± 45 on the CCRL Blitz scale**, where 0.4.0 was 2750, by our own estimate; +177 ± 37 over 0.4.0 itself. About $2.90 of server time. Everything is in `results/kira-17-checks-2026-12-23/` and `results/game-review-calvin-0.5.0-2026-12-23/`.
+- **Half as many blunders, at the same depth:** 129, where there were 249. More data and a better player making it improved its judgement, as step D expected.
+- **It no longer judges the opponent's passed pawns too kindly.** Its sense of a large middlegame advantage is as flat as before, so more data alone does not cure that.
+- **The new piece values did not show themselves better:** -7 ± 9 against those of kira-15. They stay by the rule, and the way they are read out deserves another look.
+- **The outside opponents have become too weak:** the next review needs some rated 2800 to 3200.
