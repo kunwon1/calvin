@@ -1,6 +1,6 @@
 # OpenBench
 
-How Calvin's matches move to [OpenBench](https://github.com/AndyGrant/OpenBench) (step F1 of the plan, decisions 55 and 57, [issue 6](https://github.com/kunwon1/calvin/issues/6)). **Calvin's side is ready. The server has been rented and set up since 2026-12-24; the website is open, with a certificate and two accounts. No worker has connected yet.** Written on 2026-12-23 from OpenBench's own documentation and code at that date.
+How Calvin's matches move to [OpenBench](https://github.com/AndyGrant/OpenBench) (step F1 of the plan, decisions 55 and 57, [issue 6](https://github.com/kunwon1/calvin/issues/6)). **Calvin's side is ready. The server has been rented and set up since 2026-12-24; the website is open, with a certificate and two accounts. It played its first match on 2026-12-24, on two PCs at home.** Written on 2026-12-23 from OpenBench's own documentation and code at that date.
 
 ## What it is
 
@@ -38,4 +38,11 @@ The rented C3-64, as now, for as long as there is work. A worker runs OpenBench'
 
 - **A version must be on GitHub before it can be tested,** since workers build from there. Test branches are pushed before their match, not after.
 - **The rules for matches stay** (`docs/standards.md`): 8 s + 0.08, one thread, Hash 16, the same bounds, our own openings.
+- **New accounts have no default engine.** Until it is set to Calvin on the profile page, the form for a new test opens with OpenBench's own rules in place of ours.
 - **The first test on it repeats one that Levy has decided,** so that a difference in the setup shows before anything depends on it.
+
+## The first match
+
+kira-17 against kira-15, both in the code of `openbench` at `50ad969`, 2026-12-24: **passed [0, 5] after 402 games, 265 won, 101 drawn, 36 lost.** That is 225 ± 33 Elo. Pairs by points of kira-17, from 0 to 2: 4, 8, 29, 75, 85. No crash and no game lost on time, in 43 minutes on two six-core PCs with four games at once each, the second for the last 21 minutes.
+
+Levy measured release 0.5.0, which has kira-17, at 177 ± 37 over release 0.4.0, which has kira-15. The two agree within their margins, but both margins are wide, and a sequential test that stops early tends to read high. A match with a smaller, decided gain is a sharper comparison and is still to come.
