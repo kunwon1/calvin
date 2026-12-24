@@ -1,0 +1,33 @@
+                                 band      n    SF   0.4.0  <+1   0.5.1  <+1
+endgame                       50-150    1246    96     135  36%     144  34%
+endgame                      150-300    1198   222     155  24%     167  18%
+endgame                      300-500    2087   410     219   8%     227   6%
+endgame                      500-1000   7124   720     444   1%     472   1%
+no queens                     50-150     683    85      61  76%      59  79%
+no queens                    150-300     404   216     108  45%     106  46%
+no queens                    300-500     377   393     169  14%     182  10%
+no queens                    500-1000    422   637     298   5%     323   3%
+both queens                   50-150    3891    84      48  82%      50  85%
+both queens                  150-300    2515   214      80  61%      91  56%
+both queens                  300-500    2027   392     126  37%     141  28%
+both queens                  500-1000   3403   679     223  14%     263   9%
+- material level or behind    50-150    3221    84      55  80%      53  84%
+- material level or behind   150-300    2009   214      86  59%      92  56%
+- material level or behind   300-500    1528   389     126  36%     136  30%
+- material level or behind   500-1000   2318   669     201  18%     231  13%
+- worse king sheltered        50-150    3171    84      45  84%      48  87%
+- worse king sheltered       150-300    1930   210      75  65%      86  59%
+- worse king sheltered       300-500    1307   388     123  39%     135  30%
+- worse king sheltered       500-1000   1729   648     212  15%     247  11%
+- kings on opposite wings     50-150     446    92      44  80%      46  84%
+- kings on opposite wings    150-300     330   218      62  70%      74  65%
+- kings on opposite wings    300-500     352   394     132  39%     144  26%
+- kings on opposite wings    500-1000    641   707     212  17%     261   9%
+- worse king exposed          50-150     720    87      58  74%      64  75%
+- worse king exposed         150-300     585   224     102  49%     108  45%
+- worse king exposed         300-500     720   400     134  34%     153  24%
+- worse king exposed         500-1000   1674   717     236  12%     283   8%
+one side has a queen          50-150      76    92      90  59%      80  61%
+one side has a queen         150-300      64   239     126  39%     124  38%
+one side has a queen         300-500      67   417     192  16%     186  16%
+one side has a queen         500-1000    416   764     426   1%     458   1%
