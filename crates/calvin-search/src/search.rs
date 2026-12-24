@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 use calvin_core::{Move, MoveKind, MoveList, Position, Square, Undo};
 
+use crate::PIECE_VALUES;
 use crate::exchange::{exchange, gain, value};
 use crate::game::Game;
 use crate::limits::Limits;
@@ -499,18 +500,25 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         let mut best = -Score::INFINITE;
         let mut best_move = 0;
         let mut bound = Bound::Upper;
-        let ordered = self.ordered(&moves, remembered, ply, true);
+        let mut ordered = self.ordered(&moves, remembered, ply, true);
         let in_check = self.game.position().in_check();
         let killers = self.killers[usize::from(ply)];
         let main_line = beta > alpha.just_above();
         let worth_trying = self.moves_worth_trying(depth, alpha, beta);
-        let mut first_skipped = None;
-        for (tried, &mv) in ordered.iter().enumerate() {
+        // Moves left out are swapped behind those asked, `asked` in number.
+        let mut asked = 0;
+        for tried in 0..ordered.len() {
+            let mv = ordered[tried];
             let ordinary = !is_forcing(mv) && !killers.contains(&brief(mv));
-            if ordinary && tried >= worth_trying && !best.is_lost() && !self.gives_check(mv) {
-                first_skipped.get_or_insert(tried);
+            if worth_trying < usize::MAX
+                && !best.is_lost()
+                && (ordinary && tried >= worth_trying || self.loses_too_much(mv, depth))
+                && !self.gives_check(mv)
+            {
                 continue;
             }
+            ordered.swap(asked, tried);
+            asked += 1;
             // The first move is searched in full. The others are first only
             // asked whether they beat it, which is quicker; one that does is
             // searched again in full.
@@ -534,8 +542,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
                     self.remember_capture(mv, depth);
                 } else {
                     self.remember_quiet(mv, depth, ply);
-                    let asked = first_skipped.unwrap_or(tried);
-                    self.hold_against(&ordered[..asked], depth);
+                    self.hold_against(&ordered[..asked - 1], depth);
                 }
                 break;
             }
@@ -545,8 +552,9 @@ impl<'a, E: Evaluator> Worker<'a, E> {
                 self.extend_line(mv, ply);
             }
         }
+        let left_out = bound != Bound::Lower && asked < ordered.len();
         self.orders[usize::from(ply)] = ordered;
-        if first_skipped.is_some() {
+        if left_out {
             // All that is known of the moves left out is that they were not
             // expected to beat `alpha`.
             best = best.max(alpha);
@@ -744,6 +752,18 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         } else {
             4 + usize::from(depth) * usize::from(depth)
         }
+    }
+
+    /// Whether a move gives away more material than the plies left are likely
+    /// to win back: a pawn for each of them, or half a pawn if it takes
+    /// nothing (pruning by exchange evaluation).
+    fn loses_too_much(&self, mv: Move, depth: u8) -> bool {
+        let position = self.game.position();
+        let pawns = i32::from(PIECE_VALUES[0]) * i32::from(depth);
+        let allowed = if is_forcing(mv) { pawns } else { pawns / 2 };
+        // No move loses more than the piece that makes it.
+        let risked = position.piece_on(mv.from()).map_or(0, |p| value(p.kind));
+        risked - gain(position, mv) > allowed && exchange(position, mv) < -allowed
     }
 
     /// A score of at least `beta` if passing the turn is already that good.
@@ -1163,7 +1183,7 @@ mod tests {
     /// followed, so the reply that wins the knight was not seen.
     #[test]
     fn a_capture_is_answered_on_another_square() {
-        let [pawn, ..] = crate::PIECE_VALUES.map(i32::from);
+        let [pawn, ..] = PIECE_VALUES.map(i32::from);
         // The rook can take a free pawn on a7, but then Black takes the knight.
         let hanging = settled("6k1/p7/8/4p3/3N4/8/8/R5K1 w - - 0 1").0;
         assert_eq!(hanging, 0);
@@ -1323,6 +1343,42 @@ mod tests {
         assert_eq!(depth_stored(true, false, depth), depth);
         assert_eq!(depth_stored(false, true, depth - 1), depth - 1);
         assert_eq!(depth_stored(false, false, depth - 1), depth - 1);
+    }
+
+    #[test]
+    fn moves_that_lose_more_than_can_be_won_back_are_known() {
+        // Black's pawns guard d5, b5 and e4. The rook and the knight can both
+        // take on d5, so one protects the other there.
+        let text = "4k3/8/2p5/3p4/8/2N5/7Q/3RK3 w - - 0 1";
+        let loses = |mv, depth| {
+            ask(text, |worker| {
+                let mv = find(worker.game.position(), mv);
+                worker.loses_too_much(mv, depth)
+            })
+        };
+        let [pawn, knight, _, rook, _] = PIECE_VALUES.map(i32::from);
+        let lasts = |loss: i32, each: i32| {
+            // Up to which depth a loss is too much.
+            u8::try_from(
+                (1..=60)
+                    .take_while(|&depth| loss > each * depth / 2)
+                    .count(),
+            )
+            .unwrap()
+        };
+        for (mv, loss, each) in [
+            ("d1d5", rook - 2 * pawn, 2 * pawn),
+            ("c3d5", knight - 2 * pawn, 2 * pawn),
+            ("h2d6", 0, pawn),
+            ("d1d4", 0, pawn),
+            ("c3e4", knight, pawn),
+            ("c3b5", knight, pawn),
+        ] {
+            let most = lasts(loss, each);
+            for depth in 1..=20 {
+                assert_eq!(loses(mv, depth), depth <= most, "{mv} at depth {depth}");
+            }
+        }
     }
 
     #[test]

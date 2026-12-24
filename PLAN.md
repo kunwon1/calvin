@@ -132,14 +132,14 @@ The order follows the Chess Programming Wiki's "Search Progression". Each is imp
 - **C8. Late move pruning and futility pruning** (**done 2026-12-24:** +62 ± 16 with kira-18, in 860 games on OpenBench; its match with kira-19 is that of release 0.6.0).
 - **C9. Internal iterative reductions** (**done 2026-12-24:** +23 ± 10 with kira-18, in 2,210 games on OpenBench): a position with no remembered move is searched a ply less deeply.
 - **C10. Whether the position is improving**, as an input to C2, C4 and C8.
-- **C11. Pruning by exchange evaluation in the main search** (needs B2).
+- **C11. Pruning by exchange evaluation in the main search** (**done 2026-12-24:** +29 ± 11 with kira-18, in 1,796 games on OpenBench).
 - **C12. Continuation history**: how good a move has been after the move before it.
 - **C13. History pruning, singular extensions, and what follows them** in the published list.
 - **C14. Time management that listens to the search**: spend less when the best move has not changed for several depths, more when the score has just dropped, and scale by the share of positions spent on the best move. One at a time. Measure `GROWTH` in `limits.rs` again first: it was 5 before pruning and will be nearer 2.
 - **C15. Repetition and the fifty-move rule in the table**: no table cut-offs in the main line, none when the fifty-move count is nearly up; a draw score when a repetition is one move away and the mover is behind. Take up only if the game review still shows leads ending in repetition or fifty-move draws.
 - **C16. Remove what no longer pays.** After C13, test again without the check extension and without killers, bounds [-5, 0]; what the search does as well without, goes.
 
-**Next: release 0.6.0** (decision 61), with kira-19 and those of C8, C9 and C11 that pass. First one match of the whole against `main`, as the rules were tested with kira-18; then the game review and the release. The tuning (C6) comes after it.
+**Next: release 0.6.0** (decision 61), with kira-19, C8, C9 and C11, which all passed. First one match of the whole against `main`, as the rules were tested with kira-18; then the game review and the release. The tuning (C6) comes after it.
 
 After every four or five kept items: a release (decision 37) and the game review, whose 700 games are also the match against the seven outside engines.
 
