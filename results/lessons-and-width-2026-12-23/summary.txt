@@ -1,0 +1,9 @@
+[09:36:11] new-64 plays with its network; 1660737 nodes 5082965 nps
+[09:36:18] new-128 plays with its network; 1584318 nodes 4065929 nps
+[09:36:24] old-128 plays with its network; 1670363 nodes 4143587 nps
+fixed-lessons-64: Elo: -42.07 +/- 6.77, nElo: -47.76 +/- 7.61 LOS: 0.00 %, DrawRatio: 36.12 %, PairsRatio: 0.63 
+fixed-lessons-128: Elo: -72.88 +/- 6.78, nElo: -84.29 +/- 7.61 LOS: 0.00 %, DrawRatio: 35.30 %, PairsRatio: 0.45 
+clock-new-64: decision: failed: not better Elo: -32.28 +/- 14.95, nElo: -40.96 +/- 18.84 
+clock-new-128: decision: failed: not better Elo: -6.37 +/- 7.60, nElo: -7.89 +/- 9.41 
+clock-old-128: decision: passed: better Elo: 43.17 +/- 16.42, nElo: 55.16 +/- 20.76 
+[11:17:25] passed against kira-17, best first: none

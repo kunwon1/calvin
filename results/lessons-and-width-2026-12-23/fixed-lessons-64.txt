@@ -1,0 +1,12 @@
+Elo: -42.07 +/- 6.77, nElo: -47.76 +/- 7.61
+LOS: 0.00 %, DrawRatio: 36.12 %, PairsRatio: 0.63
+Games: 8000, Wins: 2682, Losses: 3646, Draws: 1672, Points: 3518.0 (43.97 %)
+Ptnml(0-2): [833, 731, 1445, 549, 442], WL/DD Ratio: 6.37
+games: 6328 decided; 842 drawn by 3-fold repetition (79 from a lead); 483 drawn by fifty moves rule (111 from a lead); 326 drawn by insufficient mating material (11 from a lead); 21 drawn by stalemate (8 from a lead)
+new: new-64.kira, git blob e425babc61943c7ed4afb9b801a5a10e1fa46dac
+old: old-64.kira, git blob 84bb79bb98b7333768c3308766b5d521d6af13df
+engine: Calvin 0.5.1, bench 1567227 nodes 4961133 nps, git blob 9aa99412f10186385730f10101f1520619d756c3
+match: -engine cmd=old-64 name=New option.EvalFile=new-64.kira -engine cmd=old-64 name=Old option.EvalFile=old-64.kira -openings file=8moves_v3.pgn format=pgn order=random -pgnout file=fixed-lessons-64.pgn -srand 1 -each nodes=10000 -rounds 4000 -games 2 -repeat -concurrency 31
+about: step D5: a quarter search score and no fade, against half and 0.998, 64 hidden numbers
+runner: fastchess alpha 1.8.3 compiled for ubuntu-22.04 20261107-d7b47e8 (CI)
+openings: openings/8moves_v3.pgn, git blob c291d996447a88f677ce32854e5057a98a36b61d

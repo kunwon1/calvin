@@ -1,0 +1,16 @@
+decision: failed: not better
+  Elo: -32.28 +/- 14.95, nElo: -40.96 +/- 18.84
+  LOS: 0.00 %, DrawRatio: 32.31 %, PairsRatio: 0.68
+  Games: 1306, Wins: 363, Losses: 484, Draws: 459, Points: 592.5 (45.37 %)
+  Ptnml(0-2): [83, 180, 211, 133, 46], WL/DD Ratio: 1.89
+  LLR: -2.95 (-100.0%) (-2.94, 2.94) [0.00, 5.00]
+  SPRT ([0.00, 5.00]) completed - H0 was accepted
+games: 849 decided; 196 drawn by 3-fold repetition (14 from a lead); 149 drawn by adjudication; 60 drawn by fifty moves rule (10 from a lead); 55 drawn by insufficient mating material (1 from a lead); 1 drawn by stalemate
+lost on time: 0 by the new build, 0 by the old
+new: Calvin 0.5.1, bench 1660737 nodes 5059551 nps, git blob 4a1f7a6c931eb47531c257c2dbaf5a5a4b866a7d
+old: Calvin 0.5.1, bench 1567227 nodes 4902778 nps, git blob 9aa99412f10186385730f10101f1520619d756c3
+match: -engine cmd=new-64 name=New -engine cmd=old-64 name=Old -openings file=8moves_v3.pgn format=pgn order=random -pgnout file=clock-new-64.pgn -each tc=8+0.08 option.Hash=16 option.Threads=1 -srand 1 -rounds 3000 -games 2 -repeat -concurrency 30 -sprt elo0=0 elo1=5 alpha=0.05 beta=0.05 model=logistic -resign movecount=3 score=600 twosided=true -draw movenumber=34 movecount=8 score=20
+about: steps D5 and E1: new-64 against old-64; a rented OVH C3-64, nothing else running
+computer: linux x86_64, 32 processors
+runner: fastchess alpha 1.8.3 compiled for ubuntu-22.04 20261107-d7b47e8 (CI)
+openings: openings/8moves_v3.pgn, git blob c291d996447a88f677ce32854e5057a98a36b61d

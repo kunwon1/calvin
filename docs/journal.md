@@ -253,3 +253,5 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - **Early scores mislead both ways.** The fourth change stood at -11 Elo after 830 games and +6 after 2,900.
 
 **OpenBench plays, 2026-12-24** (step F1). The server is up and two PCs at home work for it. Its first match repeated a known result, kira-17 against kira-15, and agreed with it. `docs/openbench.md`.
+
+**Wider, but not bolder, 2026-12-24** (steps D5 and E1). Four networks from the same 107 million positions: the lessons of kira-17 and bolder ones, each with 64 and 128 hidden numbers. Twice the width gained 43 ± 16 Elo on the clock, though it is about 15% slower. The bolder lessons (a quarter search score, no fade) lost at both widths, by 42 and 73 Elo at a fixed number of positions a move. They did make Kira's scores larger, but nearly everywhere alike. The breakdown by kind of position had suggested them; it describes a network and does not say which is stronger. `results/lessons-and-width-2026-12-23/`.

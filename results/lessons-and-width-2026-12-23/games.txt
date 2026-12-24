@@ -1,0 +1,8 @@
+[08:40:27] 21 by kira-15: 320000 games, 277569 decided, 27150577 positions in 481.7 s, written to data/21.data
+21.data 5d77242cdb6589591cf17f46abfc1efb457cbd16
+[08:48:57] 22 by kira-16: 320000 games, 276498 decided, 26684098 positions in 466.0 s, written to data/22.data
+22.data ba7dda75d0573e85c4033757e512a9c4d1256481
+[08:57:26] 23 by kira-16: 320000 games, 276763 decided, 26671568 positions in 464.8 s, written to data/23.data
+23.data 8104cd154659362f5571e0684492e309d41abc5f
+[09:06:00] 24 by kira-16: 320000 games, 276619 decided, 26694770 positions in 469.3 s, written to data/24.data
+24.data 9eacf0755474d4373b4ab528376147a7c58e2ec1

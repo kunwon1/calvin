@@ -1,6 +1,34 @@
 # New lessons and a wider network
 
-The first round of steps D5 and E1 of the plan. **Prepared, not run yet.**
+The first round of steps D5 and E1 of the plan. **Run on 2026-12-24. The wider network passed on the clock; the new lessons are worse at both widths.**
+
+## Results
+
+| Match | Elo | Games | |
+|---|---|---|---|
+| `new-64` against `old-64`, 10,000 positions a move | -42 ± 7 | 8,000 | |
+| `new-128` against `old-128`, 10,000 positions a move | -73 ± 7 | 8,000 | |
+| `new-64` against kira-17, 8 s + 0.08 | -32 ± 15 | 1,306 | failed |
+| `new-128` against kira-17, 8 s + 0.08 | -6 ± 8 | 5,238 | failed |
+| **`old-128` against kira-17, 8 s + 0.08** | **+43 ± 16** | 1,076 | **passed** |
+
+- **`old-128.kira` is the best,** git blob `594e40460e738d08a24e02ca1e90764ab89feac4`. It is worth its price in speed: about 15% fewer positions a second.
+- **The new lessons lost at both widths,** and lost more in the wider network. The idea from the breakdown by kind of position, that flat lessons hold Kira back, is refuted for these two changes made together. Which of them does the harm was not measured.
+- No game was lost on time. The four sets of games had the fingerprints they had for kira-17.
+- **The server** ran the job in 2 h 47 min, about $2.40, and was deleted by it.
+
+**The breakdown again,** medians for the better side in centipawns where Stockfish says +3 to +5 (`table.txt`, `taught.txt`):
+
+| | kira-17 | `new-64` | `old-128` | `new-128` |
+|---|---|---|---|---|
+| Both queens | 141 | 174 | 143 | 182 |
+| Endgame | 227 | 270 | 232 | 279 |
+| Endgame, times both queens | 1.61 | 1.55 | 1.62 | 1.53 |
+
+- The new lessons did what they were meant to: scores are 20 to 30% larger. But they are larger nearly everywhere alike, which changes few moves.
+- `old-128` looks almost the same as kira-17 here and is 43 Elo stronger. **So this table does not show which network is stronger,** and a larger score is not a goal.
+
+**A fault in `job.sh`,** which did no harm: its last line says that no network passed. It looks for `Elo:` at the start of a line, and Levy indents it. Had two networks passed, the last match would have failed.
 
 ## The question
 

@@ -1,0 +1,6 @@
+setup 20
+build 79
+make_games 2059
+learn 1780
+lessons 549
+strength 5511
