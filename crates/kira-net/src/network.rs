@@ -322,7 +322,8 @@ mod tests {
             let network = Network::new(extreme(sign)).unwrap();
             let views = network.look(&position);
             assert_eq!(views.0[0][0], MOST_INPUT_WEIGHT * 33);
-            let exact = 2 * 64 * i64::from(VALUE_ONE) * i64::from(MOST_OUTPUT_WEIGHT) + (1 << 30);
+            let numbers = 2 * i64::try_from(HIDDEN).unwrap();
+            let exact = numbers * i64::from(VALUE_ONE) * i64::from(MOST_OUTPUT_WEIGHT) + (1 << 30);
             let expected = i64::from(sign) * exact / i64::from(OUTPUT_ONE);
             assert_eq!(i64::from(network.judge(&views, Colour::White)), expected);
         }
