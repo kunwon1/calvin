@@ -14,5 +14,7 @@ mkdir "$folder" # Fails if it exists: it may hold results.
 cp "$here/job.sh" "$folder"
 printf 'games=320000\nepochs=10\nclock=6000\nfixed=8000\n' > "$folder/settings"
 git -c core.autocrlf=false archive --format=tar.gz -o "$folder/source.tar.gz" "$commit"
+# The games of kira-17 were played by this commit's search.
+git -c core.autocrlf=false archive --format=tar.gz -o "$folder/player.tar.gz" 461c1da6ad2c30731471b06ca2338ebde6b2267d
 echo "$commit" > "$folder/commit"
 echo "$folder"

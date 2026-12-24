@@ -17,7 +17,7 @@ The breakdown in `results/judgement-by-position-2026-12-23/` suggests two causes
 
 ## The run
 
-1. **The four sets of games are made again.** Each must have the fingerprint it had for kira-17, or the job stops.
+1. **The four sets of games are made again,** by the search of commit `461c1da`, which made them for kira-17. Each must have the fingerprint it had then, or the job stops.
 2. **Three networks are trained,** and an engine is built around each. The width is a constant in the source, so the wide ones have a build of their own. Each engine is checked to play with its own network.
 3. **New lessons against old, at each width:** 8,000 games at 10,000 positions a move.
 4. **Each new network against kira-17 on the clock:** 8 s + 0.08, bounds [0, 5], at most 6,000 games. A wide network is slower, and only the clock counts that.
@@ -28,5 +28,7 @@ The breakdown in `results/judgement-by-position-2026-12-23/` suggests two causes
 **What it cannot tell apart:** which of the two changes in the lessons did it. A second round is planned for that. The search's margins and piece values stay those chosen with kira-17, which favours kira-17 a little.
 
 **To run it:** `sh results/lessons-and-width-2026-12-23/prepare.sh COMMIT`, then `cargo xtask cloud up c3-64 6` and `cargo xtask cloud run target/cloud-jobs/lessons-and-width`.
+
+**A first try stopped after ten minutes, on 2026-12-23.** It let today's search play the games. The piece values have changed since kira-17's games were made, so set 21 came out different, and the job stopped at its first check, before any training.
 
 **Tried before renting:** the whole job in miniature on Windows with the real programs, and on Linux with stand-ins, where two networks passed and played each other. The tests of the network and the trainer also ran at 128 hidden numbers. One fails there by design, because it holds the fingerprint of a network of 64.

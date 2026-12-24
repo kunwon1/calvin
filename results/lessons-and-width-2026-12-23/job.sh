@@ -15,7 +15,9 @@
 #   2. Each new network plays kira-17 on the clock: which makes Calvin stronger?
 #   3. The best two of those play each other on the clock.
 # `prepare.sh` makes the folder it runs in:
-#   source.tar.gz   the source of everything
+#   source.tar.gz   the source of everything but the player of the games
+#   player.tar.gz   the source as it was when kira-17's games were made. The
+#                   search plays them, and has had new piece values since
 #   settings        games= (in each of the four sets), epochs=, clock= (most
 #                   games in a match on the clock), fixed= (games of the
 #                   others); for a trial at home also fastchess= (the program,
@@ -32,8 +34,9 @@ cd "$(dirname "$0")"
 job=$(pwd)
 out=$job/results
 margin=900 # Seconds before the deadline by which all is stored.
-mkdir -p "$out" src wide bin data
+mkdir -p "$out" src wide player bin data
 plain_bench=1567227
+player_bench=1415176
 
 log() { echo "[$(date -u +%H:%M:%S)] $*"; }
 setting() { sed -n "s/^$1=//p" settings; }
@@ -65,6 +68,7 @@ stage() {
 setup() {
     tar xzf source.tar.gz -C src
     tar xzf source.tar.gz -C wide
+    tar xzf player.tar.gz -C player
     sed -i 's/^pub const HIDDEN: usize = 64;/pub const HIDDEN: usize = 128;/' wide/crates/kira-net/src/network.rs
     grep -q '^pub const HIDDEN: usize = 128;' wide/crates/kira-net/src/network.rs
     [ -n "$trial" ] && { cp "$trial" "bin/fastchess$exe"; return; }
@@ -99,15 +103,19 @@ build() {
     local counted
     # shellcheck source=/dev/null
     [ -n "$trial" ] || . "$HOME/.cargo/env"
-    compile src -p calvin -p levy -p kira-datagen
+    compile src -p calvin -p levy
     compile wide -p kira-net # And its trainer.
-    cp src/target/release/{calvin,levy,kira-datagen}$exe bin
+    (cd player && CARGO_TARGET_DIR=target cargo build --quiet --release --locked -p calvin -p kira-datagen < /dev/null)
+    cp src/target/release/{calvin,levy}$exe bin
+    cp player/target/release/kira-datagen$exe bin
     cp src/target-v3/release/kira-train$exe "bin/kira-train-64$exe"
     cp wide/target-v3/release/kira-train$exe "bin/kira-train-128$exe"
     cp src/networks/kira-17.kira "$out/old-64.kira"
     cp "bin/calvin$exe" "bin/old-64$exe"
     counted=$("bin/calvin$exe" bench < /dev/null | awk '{ print $1 }')
     [ "$counted" = "$plain_bench" ] || { log "bench $counted is not right"; return 1; }
+    counted=$("player/target/release/calvin$exe" bench < /dev/null | awk '{ print $1 }')
+    [ "$counted" = "$player_bench" ] || { log "bench $counted of the player is not right"; return 1; }
 }
 
 # Builds the engine with a network inside. Each has a folder of its own: in a
