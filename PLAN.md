@@ -77,6 +77,10 @@ The audit's faults are [issues](https://github.com/kunwon1/calvin/issues) on Git
 
 So "all the issues first" is step A, with two exceptions that are deliberate: issue 7 closes in step B, and issue 6 in step F1.
 
+### Soon, beside the steps
+
+- **Get Calvin playing on PyChess** (pychess.org; David, 2026-12-23). *First:* find out how the site takes bot accounts, and whether the program that runs the Lichess bot can talk to it or needs changing. David makes the account and enters its key. Start with the games Calvin knows: standard chess, and Chess960 once it is merged. The other variants there wait for the long-term item in section 5. *Done when* Calvin has finished games there and they are archived like those on Lichess.
+
 ### Step A. Foundations
 
 Nothing here should make Calvin much stronger. All of it has to be right before anything else is measured.
@@ -186,16 +190,20 @@ Each item is a new network, trained on the data of step D and kept by a match at
 
 Close the gap to the top engines; the research bets are in `docs/background.md`, Appendix A.
 
-## 5. Parked
+## 5. Long-term and parked
 
-Not scheduled. Each keeps its notes in `docs/background.md`.
+**Long-term goals** (David, 2026-12-23), wanted but not scheduled:
+
+- **As many clients and interfaces as possible, in addition to UCI.** Candidates to look into: the XBoard protocol (CECP), and USI and UCCI, which programs for shogi and xiangqi use.
+- **As many chess variants as possible, the eastern ones included,** such as xiangqi, shogi, janggi and makruk (old item 19). Each needs its own rules code and almost certainly its own network, trained from its own games; the eastern ones also need other boards, pieces and, in shogi, drops, which today's 64-square board cannot hold. Chess960 is the first.
+
+**Parked.** Not scheduled. Each keeps its notes in `docs/background.md`.
 
 | What | Why parked |
 |---|---|
 | Our own CUDA trainer (`kira-cuda`) | Dropped, decision 48 |
 | Milton, our own endgame tablebases | A very large detour for a few Elo, decision 51 |
 | A home-built coordinator and worker for other people's computers (old item 18) | OpenBench does it, decision 55 |
-| Chess variants, Chess960 first (old item 19) | Interest, not strength. Chess960 starts as a source of varied training games could be tried in step D |
 | A research round on extra features, and a self-made opening book (old item 20) | After step C |
 | A self-hosted CI runner | Was for GPU tests |
 
