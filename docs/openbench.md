@@ -1,0 +1,37 @@
+# OpenBench
+
+How Calvin's matches move to [OpenBench](https://github.com/AndyGrant/OpenBench) (step F1 of the plan, decisions 55 and 57, [issue 6](https://github.com/kunwon1/calvin/issues/6)). **Calvin's side is ready; no server is rented yet.** Written on 2026-12-23 from OpenBench's own documentation and code at that date.
+
+## What it is
+
+A website that keeps a list of tests, and workers that ask it for work, build both versions of Calvin from GitHub, play games and send the results back. It runs sequential tests, matches of a fixed length, and SPSA tuning, which step C6 needs.
+
+## What it asks of Calvin
+
+| Need | State |
+|---|---|
+| `calvin bench` ends with `N nodes M nps` and gives the same count everywhere | It did already |
+| `Hash` and `Threads` options | They were there already |
+| `make EXE=NAME` builds the program | `openbench/Makefile`; GitHub's checks run it |
+| `EVALFILE=FILE` builds a network in | `crates/calvin/build.rs`, which refuses a broken file |
+| The numbers to tune as UCI options | Step C6 |
+
+**A network of another width needs its own branch,** because the width is a constant in the source.
+
+## The server
+
+- **It needs an OVH project of its own.** In `calvin-dev` the watchdogs delete any server after 12 hours, `cargo xtask cloud up` refuses to rent while another exists, and `cloud down` deletes them all. Those rules stay as they are: they are what makes a rented server impossible to forget.
+- **Small is enough:** it hands out work and stores results, and plays no games. OpenBench's guide asks for MySQL, Gunicorn and nginx.
+- **Encrypted connections are a must,** because workers send a name and a password with every request. That takes a domain name, or a certificate for the bare address.
+- **Settings to change from the defaults:** a secret key of our own, `DEBUG` off, manual registration only, the workers' source pinned to one commit, no database access from outside, and a daily copy of the database kept elsewhere.
+- **The server's address and every password stay out of this repository.**
+
+## The workers
+
+The rented C3-64, as now, for as long as there is work. A worker runs OpenBench's client instead of a job folder. The deadline and the watchdogs stay.
+
+## What changes in how we work
+
+- **A version must be on GitHub before it can be tested,** since workers build from there. Test branches are pushed before their match, not after.
+- **The rules for matches stay** (`docs/standards.md`): 8 s + 0.08, one thread, Hash 16, the same bounds, our own openings.
+- **The first test on it repeats one that Levy has decided,** so that a difference in the setup shows before anything depends on it.

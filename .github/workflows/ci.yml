@@ -91,6 +91,16 @@ jobs:
       - run: cargo build --release --locked --package calvin
         env:
           RUSTFLAGS: -C target-cpu=${{ matrix.cpu }}
+      - name: Build it as an OpenBench worker does
+        if: matrix.cpu == 'x86-64'
+        run: |
+          make -C openbench -j EXE=Calvin-plain
+          make -C openbench -j EXE=Calvin-given EVALFILE="$PWD/networks/kira-16.kira"
+          plain=$(openbench/Calvin-plain bench | cut -d' ' -f1)
+          given=$(openbench/Calvin-given bench | cut -d' ' -f1)
+          echo "bench: $plain, and $given with kira-16"
+          [ "$plain" = "$(target/release/calvin bench | cut -d' ' -f1)" ]
+          [ "$given" != "$plain" ]
 
   miri:
     name: Miri

@@ -22,9 +22,8 @@ use kira_net::Network;
 
 use engine::Engine;
 
-/// The best network so far. Learning rounds put new ones in this folder, and
-/// the tests make sure that this is always the newest.
-const BEST_NETWORK: &[u8] = include_bytes!("../../../networks/kira-17.kira");
+/// The best network so far, or the one given to the build: see `build.rs`.
+const BEST_NETWORK: &[u8] = include_bytes!(env!("CALVIN_NETWORK"));
 
 /// The network learning starts from: random numbers, always the same ones.
 fn random_network() -> Network {
@@ -34,7 +33,7 @@ fn random_network() -> Network {
 /// The network Calvin plays with unless told otherwise.
 #[must_use]
 pub fn built_in_network() -> Network {
-    // The tests load this very file, so there is never a need to fall back.
+    // The build refuses a broken file, so there is never a need to fall back.
     Network::from_bytes(BEST_NETWORK).unwrap_or_else(|_| random_network())
 }
 
