@@ -17,6 +17,7 @@ use crate::PIECE_VALUES;
 use crate::exchange::{exchange, gain, value};
 use crate::game::Game;
 use crate::limits::Limits;
+use crate::numbers::Numbers;
 use crate::score::{MAX_PLY, Score};
 use crate::stop::StopSignal;
 use crate::table::{Bound, Entry, TranspositionTable, brief};
@@ -24,22 +25,15 @@ use crate::table::{Bound, Entry, TranspositionTable, brief};
 /// The deepest a search goes when nothing else ends it.
 const MAX_DEPTH: u8 = 100;
 
-/// How far from the last depth's score the next one is looked for at first, and
-/// how far before looking everywhere, in the network's units.
-const NEAR: i32 = 40;
+/// How far from the last depth's score the next one is looked for before
+/// looking everywhere, in the network's units.
 const FAR: i32 = 1000;
 
-/// How far above the target an evaluation must be for each ply left, in the
-/// network's units, for a position to be passed over, and how many plies may
-/// be left at most.
-const FAR_AHEAD: i32 = 75;
+/// How many plies may be left at most for a position to be passed over.
 const FAR_AHEAD_DEPTH: u8 = 6;
 
-/// How many plies may be left at most for late quiet moves to be left out, and
-/// how far below the target an evaluation must be for each of them, and one
-/// more, for all quiet moves to be, in the network's units.
+/// How many plies may be left at most for hopeless moves to be left out.
 const HOPELESS_DEPTH: u8 = 6;
-const FAR_BEHIND: i32 = 100;
 
 /// The least depth at which a position with no remembered move is searched a
 /// ply less deeply.
@@ -138,6 +132,7 @@ pub struct Search<'a, E> {
     /// Whether moves late in the order may be searched less deeply or not at
     /// all, and positions far ahead near the end of the depth not at all.
     reduces: bool,
+    numbers: Numbers,
 }
 
 impl<'a, E: Evaluator> Search<'a, E> {
@@ -153,7 +148,14 @@ impl<'a, E: Evaluator> Search<'a, E> {
             table,
             stop,
             reduces: true,
+            numbers: Numbers::BEST,
         }
+    }
+
+    /// The same search, steered by other numbers.
+    #[must_use]
+    pub const fn with_numbers(self, numbers: Numbers) -> Self {
+        Self { numbers, ..self }
     }
 
     /// The same search, but one that never looks at a move less deeply than
@@ -342,7 +344,8 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         order: &mut [Move],
     ) -> (Option<Line>, bool) {
         let expected = i32::from(expected.value());
-        let (mut below, mut above) = (NEAR, NEAR);
+        let near = self.search.numbers.near;
+        let (mut below, mut above) = (near, near);
         loop {
             let alpha = if below > FAR {
                 -Score::INFINITE
@@ -694,7 +697,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
     fn reduction(&mut self, mv: Move, depth: u8, tried: usize, main_line: bool) -> u8 {
         let late = self.search.reduces && depth >= 3 && tried >= 3;
         if late && !self.gives_check(mv) {
-            plies_less(depth, tried, main_line)
+            plies_less(&self.search.numbers, depth, tried, main_line)
         } else {
             0
         }
@@ -724,7 +727,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             return None;
         }
         let evaluation = self.search.evaluator.evaluate(self.state(), position);
-        let sure = Score::evaluation(evaluation - FAR_AHEAD * i32::from(depth));
+        let sure = Score::evaluation(evaluation - self.search.numbers.far_ahead * i32::from(depth));
         (sure >= beta).then_some(sure)
     }
 
@@ -746,21 +749,29 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             return usize::MAX;
         }
         let evaluation = self.search.evaluator.evaluate(self.state(), position);
-        let hope = Score::evaluation(evaluation + FAR_BEHIND * (i32::from(depth) + 1));
+        let hope =
+            Score::evaluation(evaluation + self.search.numbers.far_behind * (i32::from(depth) + 1));
         if hope <= alpha {
             0
         } else {
-            4 + usize::from(depth) * usize::from(depth)
+            usize::try_from(self.search.numbers.late_moves).unwrap_or(0)
+                + usize::from(depth) * usize::from(depth)
         }
     }
 
     /// Whether a move gives away more material than the plies left are likely
-    /// to win back: a pawn for each of them, or half a pawn if it takes
-    /// nothing (pruning by exchange evaluation).
+    /// to win back: about a pawn for each of them, or half a pawn if it
+    /// takes nothing (pruning by exchange evaluation).
     fn loses_too_much(&self, mv: Move, depth: u8) -> bool {
         let position = self.game.position();
         let pawns = i32::from(PIECE_VALUES[0]) * i32::from(depth);
-        let allowed = if is_forcing(mv) { pawns } else { pawns / 2 };
+        let numbers = &self.search.numbers;
+        let share = if is_forcing(mv) {
+            numbers.capture_loss
+        } else {
+            numbers.quiet_loss
+        };
+        let allowed = pawns * share / 100;
         // No move loses more than the piece that makes it.
         let risked = position.piece_on(mv.from()).map_or(0, |p| value(p.kind));
         risked - gain(position, mv) > allowed && exchange(position, mv) < -allowed
@@ -830,15 +841,23 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             killers[0] = brief(mv);
         }
         let index = self.history_index(mv);
-        adjust(&mut self.history[index], lesson(depth));
+        let lesson = self.lesson(depth);
+        adjust(&mut self.history[index], lesson);
+    }
+
+    /// How much a search of some depth says about a quiet move.
+    fn lesson(&self, depth: u8) -> i32 {
+        let depth = i32::from(depth);
+        (self.search.numbers.lesson * depth * depth).min(MOST_HISTORY / 8)
     }
 
     /// Notes that quiet moves were tried in vain before the one that ended the
     /// search.
     fn hold_against(&mut self, tried: &[Move], depth: u8) {
+        let lesson = self.lesson(depth);
         for &mv in tried.iter().filter(|&&mv| !is_forcing(mv)) {
             let index = self.history_index(mv);
-            adjust(&mut self.history[index], -lesson(depth));
+            adjust(&mut self.history[index], -lesson);
         }
     }
 
@@ -959,11 +978,12 @@ const fn depth_after_passing(depth: u8) -> u8 {
 /// How many plies less deeply to look at a late move first: more the deeper
 /// the search and the later the move, growing with the logarithm of each, and
 /// one less in the main line. At least one ply is always left.
-fn plies_less(depth: u8, tried: usize, main_line: bool) -> u8 {
+fn plies_less(numbers: &Numbers, depth: u8, tried: usize, main_line: bool) -> u8 {
     let place = u32::try_from(tried).unwrap_or(u32::MAX - 1) + 1;
     // In 256ths of a ply.
-    let less = 200 + doublings(u32::from(depth)) * doublings(place) / 5;
-    let less = u8::try_from(less / 256).unwrap_or(u8::MAX);
+    let both = doublings(u32::from(depth)) * doublings(place);
+    let growth = i32::try_from(both).unwrap_or(0) * numbers.late_growth / 1000;
+    let less = u8::try_from((numbers.late_less + growth) / 256).unwrap_or(u8::MAX);
     less.saturating_sub(u8::from(main_line))
         .min(depth.saturating_sub(2))
 }
@@ -984,11 +1004,6 @@ const fn doublings(number: u32) -> u32 {
 
 /// The furthest a quiet move's history goes, either way.
 const MOST_HISTORY: i32 = 1 << 14;
-
-/// How much a search of some depth says about a quiet move.
-fn lesson(depth: u8) -> i32 {
-    (16 * i32::from(depth) * i32::from(depth)).min(MOST_HISTORY / 8)
-}
 
 /// Moves a count up or down, less the further it already is that way, so it
 /// never passes `MOST_HISTORY` and old experience fades.
@@ -1249,7 +1264,7 @@ mod tests {
             Worker::new(&search, &limits, &game).far_ahead(depth, beta)
         };
         for depth in 1..=FAR_AHEAD_DEPTH {
-            let sure = Score::evaluation(1000 - FAR_AHEAD * i32::from(depth));
+            let sure = Score::evaluation(1000 - Numbers::BEST.far_ahead * i32::from(depth));
             assert_eq!(ahead(MIDDLEGAME, depth, sure, false), Some(sure));
             assert_eq!(ahead(MIDDLEGAME, depth, sure.just_above(), false), None);
             assert_eq!(ahead(MIDDLEGAME, depth, sure, true), None);
@@ -1277,7 +1292,7 @@ mod tests {
         };
         let near = |text, depth, alpha: Score| worth(text, depth, alpha, alpha.just_above(), false);
         for depth in 1..=HOPELESS_DEPTH {
-            let far = Score::evaluation(FAR_BEHIND * (i32::from(depth) + 1));
+            let far = Score::evaluation(Numbers::BEST.far_behind * (i32::from(depth) + 1));
             assert_eq!(near(MIDDLEGAME, depth, far), 0);
             let some = 4 + usize::from(depth * depth);
             assert_eq!(near(MIDDLEGAME, depth, far.just_below()), some);
@@ -1524,7 +1539,7 @@ mod tests {
             [0, 1, 2, 3, 4, 6, 8, 64].map(doublings),
             [0, 0, 16, 24, 32, 40, 48, 96]
         );
-        let less = |depth, tried| plies_less(depth, tried, false);
+        let less = |depth, tried| plies_less(&Numbers::BEST, depth, tried, false);
         assert_eq!(
             [less(3, 3), less(6, 8), less(12, 19), less(20, 40)],
             [1, 2, 3, 5]
@@ -1534,7 +1549,7 @@ mod tests {
                 let here = less(depth, tried);
                 assert!(here < depth - 1, "depth {depth}, move {tried}");
                 assert!(here <= less(depth + 1, tried) && here <= less(depth, tried + 1));
-                let main_line = plies_less(depth, tried, true);
+                let main_line = plies_less(&Numbers::BEST, depth, tried, true);
                 assert!(main_line <= here && main_line + 1 >= here);
             }
         }

@@ -33,6 +33,9 @@ use clap::{Parser, Subcommand};
 
 use shell::{cargo, git};
 
+/// Builds the engine with the numbers of its search as options.
+const TUNING: &str = "--features=tuning";
+
 /// Everything that is done to Calvin by a program. The git hooks and CI call
 /// these tasks too.
 #[derive(Debug, Parser)]
@@ -209,7 +212,10 @@ fn execute(task: Task) -> TaskResult {
     match task {
         Task::Format => cargo(&["fmt", "--all", "--check"]),
         Task::Lint => lint(),
-        Task::Test => cargo(&["test", "--workspace", "--locked"]),
+        Task::Test => {
+            cargo(&["test", "--workspace", "--locked"])?;
+            cargo(&["test", "--package", "calvin", "--lib", "--locked", TUNING])
+        }
         Task::Doc => shell::cargo_with(
             "RUSTDOCFLAGS",
             "-D warnings",
@@ -298,7 +304,15 @@ fn all(tasks: &[&str]) -> TaskResult {
 }
 
 fn lint() -> TaskResult {
-    cargo(&["clippy", "--workspace", "--all-targets", "--locked"])
+    cargo(&["clippy", "--workspace", "--all-targets", "--locked"])?;
+    cargo(&[
+        "clippy",
+        "--package",
+        "calvin",
+        "--all-targets",
+        "--locked",
+        TUNING,
+    ])
 }
 
 /// The quick checks, with tests only for the crates being changed.

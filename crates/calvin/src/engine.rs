@@ -13,7 +13,9 @@ use std::thread::{Scope, ScopedJoinHandle};
 use std::time::Duration;
 
 use calvin_core::{Move, MoveText, Position};
-use calvin_search::{Game, Report, Score, Search, StopSignal, TranspositionTable};
+use calvin_search::{
+    Game, Numbers, Report, Score, Search, StopSignal, TranspositionTable, Tunable,
+};
 use kira_net::Network;
 
 use crate::bench::{bench, per_second};
@@ -43,6 +45,7 @@ pub(crate) struct Engine<'scope, 'env, W> {
     overhead: Duration,
     /// Whether castling is written the way Chess960 needs.
     chess960: bool,
+    numbers: Numbers,
     running: Option<Running<'scope>>,
 }
 
@@ -70,6 +73,7 @@ impl<'scope, 'env, W: Write + Send> Engine<'scope, 'env, W> {
             lines: *LINES.start(),
             overhead: Duration::from_millis(DEFAULT_OVERHEAD),
             chess960: false,
+            numbers: Numbers::default(),
             running: None,
         })
     }
@@ -178,6 +182,10 @@ impl<'scope, 'env, W: Write + Send> Engine<'scope, 'env, W> {
                 Err(_) => Some(refused()),
             },
             "threads" => (value != "1").then(refused),
+            number if tunables().any(|tunable| tunable.name == number) => match value.parse() {
+                Ok(value) if self.numbers.set(number, value) => None,
+                _ => Some(refused()),
+            },
             _ => Some(format!("no option named {name}")),
         };
         problem.map_or(Ok(()), |problem| self.complain(&problem))
@@ -226,10 +234,11 @@ impl<'scope, 'env, W: Write + Send> Engine<'scope, 'env, W> {
         let infinite = parameters.is_infinite();
         let stop = Arc::new(StopSignal::default());
         let (kira, output, chess960) = (self.kira.clone(), self.output, self.chess960);
+        let numbers = self.numbers;
         let (game, table, signal) = (self.game.clone(), self.table.clone(), stop.clone());
         let thread = self.scope.spawn(move || {
             let mut result = Ok(());
-            let search = Search::new(&*kira, &table, &signal);
+            let search = Search::new(&*kira, &table, &signal).with_numbers(numbers);
             let outcome = search.run(&game, &limits, |report| {
                 if result.is_ok() {
                     result = say(output, &describe(report, game.position(), chess960));
@@ -263,9 +272,16 @@ fn say(output: &Mutex<impl Write>, text: &str) -> io::Result<()> {
     output.flush()
 }
 
+/// The numbers of the search offered as options: all in a program built for
+/// tuning them, otherwise none.
+fn tunables() -> impl Iterator<Item = Tunable> {
+    let offered = cfg!(feature = "tuning");
+    Numbers::list().into_iter().filter(move |_| offered)
+}
+
 /// The answer to `uci`.
 fn introduction() -> String {
-    format!(
+    let mut text = format!(
         "id name Calvin {}
 id author {}
 option name Hash type spin default {DEFAULT_HASH} min {} max {}
@@ -274,7 +290,7 @@ option name MultiPV type spin default {} min {} max {}
 option name Move Overhead type spin default {DEFAULT_OVERHEAD} min {} max {}
 option name EvalFile type string default <empty>
 option name UCI_Chess960 type check default false
-uciok",
+",
         env!("CARGO_PKG_VERSION"),
         env!("CARGO_PKG_AUTHORS"),
         HASH.start(),
@@ -284,7 +300,14 @@ uciok",
         LINES.end(),
         OVERHEAD.start(),
         OVERHEAD.end(),
-    )
+    );
+    for Tunable { name, value, range } in tunables() {
+        let (low, high) = (range.start(), range.end());
+        let option = format!("option name {name} type spin default {value} min {low} max {high}");
+        text.push_str(&option);
+        text.push('\n');
+    }
+    text + "uciok"
 }
 
 /// An option's value, if it is a number in range.
@@ -496,6 +519,26 @@ mod tests {
         assert_eq!(text, "readyok\nbestmove 0000\n");
         // The end of the input also stops them.
         assert_eq!(answers(&[MATED, "go"]), "bestmove 0000\n");
+    }
+
+    #[test]
+    fn numbers_are_options_only_when_built_for_tuning() {
+        let offered = cfg!(feature = "tuning");
+        let listed = answers(&["uci"]);
+        for Tunable { name, value, range } in Numbers::list() {
+            assert_eq!(listed.contains(&format!("option name {name} ")), offered);
+            let set = |value| answers(&[&format!("setoption name {name} value {value}")]);
+            assert_eq!(set(value).is_empty(), offered, "{name}");
+            assert!(!set(range.end() + 1).is_empty(), "{name}");
+        }
+        let go = "go depth 8";
+        let changed = answers(&["setoption name far_ahead value 200", go]);
+        let nodes = |text: &str| {
+            text.lines()
+                .rev()
+                .find_map(|line| Some(line.split_once(" nodes ")?.1.split(' ').next()?.to_owned()))
+        };
+        assert_eq!(nodes(&changed) != nodes(&answers(&[go])), offered);
     }
 
     #[test]

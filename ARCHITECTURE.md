@@ -45,6 +45,7 @@ There are no third-party crates.
 - **`Score`** keeps evaluations and checkmates apart, so no evaluation can outrank a checkmate.
 - **`Clock::budget`** shares out the time left as two limits: a share to aim for, a thirtieth of it plus three quarters of the increment, and a hard limit three times that, never more than a tenth of what is left, so the clock recovers instead of running dry. The constants are our own guesses.
 - **`PIECE_VALUES`** says what the pieces are worth, read out of Kira.
+- **`Numbers`** holds the numbers of the search that matches can tune, in one table with the values worth trying (`numbers.rs`). Built with the feature `tuning`, the engine offers each as an option of the same name, for OpenBench's tuner; a normal build does not.
 - **`exchange`** says who comes out ahead if both sides keep capturing on one square, always with the least valuable piece. It does not see pins or checks. The search uses it to put captures in order and to leave out moves that lose material.
 - **When to stop.** A new depth is started only within the move's share, and only if it is expected to finish within the hard limit, at five times as long as the last one took; on a fixed time per move, it is always started. The search stops at the hard limit whatever it is doing. If time runs out in the middle of a depth, the best move found so far still counts: the previous best is searched first, so anything that beats it does so at the new depth too. Time does not count until one depth is done, so there is always a searched move.
 

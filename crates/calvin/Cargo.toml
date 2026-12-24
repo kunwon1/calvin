@@ -11,6 +11,10 @@ license.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+# Offers the numbers of the search as options, for a program that tunes them.
+tuning = []
+
 [dependencies]
 calvin-core.workspace = true
 calvin-search.workspace = true

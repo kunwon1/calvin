@@ -25,6 +25,7 @@
 mod exchange;
 mod game;
 mod limits;
+mod numbers;
 mod piece_values;
 mod score;
 mod search;
@@ -34,6 +35,7 @@ mod table;
 pub use exchange::exchange;
 pub use game::Game;
 pub use limits::{Clock, Limits, TimeBudget};
+pub use numbers::{Numbers, Tunable};
 pub use piece_values::PIECE_VALUES;
 pub use score::{MAX_PLY, Score};
 pub use search::{Evaluator, Line, Outcome, Report, Search};
