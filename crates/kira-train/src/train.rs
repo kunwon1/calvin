@@ -365,7 +365,7 @@ mod tests {
         let model = train(&lessons(3)[..], &[], &few, |_| {}).unwrap();
         let bits = model.layers().flatten().map(|weight| weight.to_bits());
         let mix = |sum: u64, bits| sum.wrapping_mul(31).wrapping_add(u64::from(bits));
-        assert_eq!(bits.fold(0, mix), 801_489_791_121_194_301);
+        assert_eq!(bits.fold(0, mix), 6_710_500_057_352_512_003);
     }
 
     #[test]

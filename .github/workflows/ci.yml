@@ -97,10 +97,13 @@ jobs:
           # Taken first: each `make` below builds over this program.
           direct=$(target/release/calvin bench | cut -d' ' -f1)
           make -C openbench -j EXE=Calvin-plain
-          make -C openbench -j EXE=Calvin-given EVALFILE="$PWD/networks/kira-16.kira"
+          # Another network of the right size: ours with some weights set to 0.
+          cp networks/kira-18.kira "$RUNNER_TEMP/given.kira"
+          dd if=/dev/zero of="$RUNNER_TEMP/given.kira" bs=1 seek=1000 count=9000 conv=notrunc status=none
+          make -C openbench -j EXE=Calvin-given EVALFILE="$RUNNER_TEMP/given.kira"
           plain=$(openbench/Calvin-plain bench | cut -d' ' -f1)
           given=$(openbench/Calvin-given bench | cut -d' ' -f1)
-          echo "bench: $plain, and $given with kira-16"
+          echo "bench: $plain, and $given with another network"
           [ "$plain" = "$direct" ]
           [ "$given" != "$plain" ]
 

@@ -3,8 +3,8 @@
 
 //! The positions `calvin bench` searches, from games of Calvin against itself.
 //!
-//! Written by `cargo xtask find-bench-positions`, with networks/kira-15.kira
-//! and 5000 positions a move. Do not edit by hand.
+//! Written by `cargo xtask find-bench-positions`, with the network built in at
+//! the time and 5000 positions a move. Do not edit by hand.
 
 pub(crate) const POSITIONS: [&str; 24] = [
     "rnbqkbnr/p1p1ppp1/3p4/1p5p/P2P3P/2N4R/1PP1PPP1/R1BQKBN1 b Qkq - 0 1",

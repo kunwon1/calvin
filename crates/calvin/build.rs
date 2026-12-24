@@ -13,7 +13,7 @@ use kira_net::Network;
 
 /// The best network so far. Learning rounds put new ones in this folder, and
 /// the tests make sure that this is always the newest.
-const BEST_NETWORK: &str = "../../networks/kira-17.kira";
+const BEST_NETWORK: &str = "../../networks/kira-18.kira";
 
 fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo::rerun-if-env-changed=EVALFILE");

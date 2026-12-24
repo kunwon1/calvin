@@ -187,11 +187,10 @@ mod tests {
     /// The factor in the engine is the one its own games give.
     #[test]
     fn the_engine_uses_what_was_found() {
-        let even = |table| Tally::from_table(table).scale().unwrap().even;
-        let new = include_str!("../../../results/centipawns-kira-17-1-2026-12-23.txt");
-        let twin = include_str!("../../../results/centipawns-kira-17-2-2026-12-23.txt");
-        // The build that played those games showed 111 of its units as 100.
-        let units = f64::midpoint(even(new), even(twin)) * 1.11;
+        let found = include_str!("../../../results/centipawns-kira-18-2026-12-24.txt");
+        let scale = Tally::from_table(found).scale().unwrap();
+        // The build that played those games showed 118 of its units as 100.
+        let units = scale.even * 1.18;
         assert!((units - f64::from(Score::PAWN)).abs() <= 0.5, "{units}");
     }
 }

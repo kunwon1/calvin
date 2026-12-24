@@ -26,11 +26,10 @@ impl Score {
     /// The evaluation from which Calvin wins half of its games, which is what
     /// a score of one pawn means by convention.
     ///
-    /// Found by `levy centipawns` from 3,200 games between kira-17 and a network
-    /// from the same training data on 2026-12-23. It is the mean of both; the
-    /// numbers are in `results/centipawns-kira-17-1-2026-12-23.txt` and `-2-`.
+    /// Found by `levy centipawns` from games of kira-18 against itself on
+    /// 2026-12-24; the numbers are in `results/centipawns-kira-18-2026-12-24.txt`.
     /// A new network needs a new one.
-    pub const PAWN: i16 = 118;
+    pub const PAWN: i16 = 126;
 
     /// The player to move has been checkmated.
     const MATED_NOW: i16 = -32_000;

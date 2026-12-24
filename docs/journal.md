@@ -255,3 +255,8 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 **OpenBench plays, 2026-12-24** (step F1). The server is up and two PCs at home work for it. Its first match repeated a known result, kira-17 against kira-15, and agreed with it. `docs/openbench.md`.
 
 **Wider, but not bolder, 2026-12-24** (steps D5 and E1). Four networks from the same 107 million positions: the lessons of kira-17 and bolder ones, each with 64 and 128 hidden numbers. Twice the width gained 43 ± 16 Elo on the clock, though it is about 15% slower. The bolder lessons (a quarter search score, no fade) lost at both widths, by 42 and 73 Elo at a fixed number of positions a move. They did make Kira's scores larger, but nearly everywhere alike. The breakdown by kind of position had suggested them; it describes a network and does not say which is stronger. `results/lessons-and-width-2026-12-23/`.
+
+**kira-18, 2026-12-24.** The wide network with the old lessons is built in, behind the search of steps C3 to C5. Its match was played with the search of 0.5.1, where it gained 43 ± 16 Elo.
+- **Piece values** hardly moved: pawn 1.00, knight 3.32, bishop 3.70, rook 5.05, queen 8.35; a pawn is 97 units. So they got no match of their own (step B1).
+- **100 centipawns** are 126 units, where they were 118. Found from kira-18 against itself, both sides counted. That is simpler than a match against a near equal, whose two sides had to be averaged.
+- **A program knows one width.** Calvin no longer reads kira-1 to kira-17, nor does `levy networks` or `kira-datagen`. To use an old network, build the commit that had it.

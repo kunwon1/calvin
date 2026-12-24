@@ -11,7 +11,7 @@ use calvin_search::Evaluator;
 use crate::file::NetworkError;
 
 /// How many numbers the hidden layer has for each view.
-pub const HIDDEN: usize = 64;
+pub const HIDDEN: usize = 128;
 
 /// Inputs to each view: whose piece, which of six kinds, on which square.
 pub const INPUTS: usize = 2 * 6 * 64;
@@ -37,7 +37,7 @@ pub const MOST_INPUT_WEIGHT: i16 = i16::MAX / 33;
 
 /// The largest output weight allowed, either way. All of them together, times
 /// the largest values, must fit in 32 bits with room for the bias.
-pub const MOST_OUTPUT_WEIGHT: i16 = 64 * OUTPUT_ONE;
+pub const MOST_OUTPUT_WEIGHT: i16 = 16 * OUTPUT_ONE;
 
 /// One hidden layer's worth of numbers.
 pub type Layer = [i16; HIDDEN];

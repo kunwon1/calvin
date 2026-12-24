@@ -18,7 +18,7 @@ use std::num::NonZero;
 use kira_datagen::{GameSettings, Record, generate};
 use kira_net::Network;
 
-use crate::{TaskError, shell};
+use crate::TaskError;
 
 /// How many positions to find.
 const COUNT: usize = 24;
@@ -26,16 +26,9 @@ const COUNT: usize = 24;
 /// How many positions the search looks at for each move of the games.
 const NODES: u64 = 5000;
 
-/// The network that plays the games.
-const NETWORK: &str = "networks/kira-15.kira";
-
 /// The source file that holds the positions.
 pub fn source_file() -> Result<String, TaskError> {
-    file_with(&find(&load(NETWORK)?, COUNT, NODES)?)
-}
-
-fn load(path: &str) -> Result<Network, TaskError> {
-    Network::from_bytes(&shell::read_bytes(path)?).map_err(|error| odd(&error))
+    file_with(&find(&calvin::built_in_network(), COUNT, NODES)?)
 }
 
 fn file_with(positions: &[String]) -> Result<String, TaskError> {
@@ -45,8 +38,8 @@ fn file_with(positions: &[String]) -> Result<String, TaskError> {
 
 //! The positions `calvin bench` searches, from games of Calvin against itself.
 //!
-//! Written by `cargo xtask find-bench-positions`, with {NETWORK}
-//! and {NODES} positions a move. Do not edit by hand.
+//! Written by `cargo xtask find-bench-positions`, with the network built in at
+//! the time and {NODES} positions a move. Do not edit by hand.
 
 pub(crate) const POSITIONS: [&str; {}] = [
 ",
@@ -87,6 +80,7 @@ fn odd(error: &impl ToString) -> TaskError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shell;
     use calvin_core::Position;
     use kira_datagen::GameResult;
 
@@ -115,13 +109,6 @@ mod tests {
         let text = file_with(&found).unwrap();
         assert!(text.contains("POSITIONS: [&str; 3]"));
         assert!(found.iter().all(|position| text.contains(position)));
-    }
-
-    #[test]
-    fn loads_only_networks() {
-        assert!(load(NETWORK).is_ok());
-        assert!(matches!(load("LICENSE"), Err(TaskError::Usage(_))));
-        assert!(matches!(load("no-such-file"), Err(TaskError::Io(..))));
     }
 
     #[test]

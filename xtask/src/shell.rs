@@ -125,7 +125,7 @@ mod tests {
     fn finds_the_repository() {
         assert!(files().unwrap().contains(&"PLAN.md".to_string()));
         assert!(read("LICENSE").unwrap().contains("GNU GENERAL PUBLIC"));
-        assert!(read_bytes("networks/kira-17.kira").is_ok());
+        assert!(read_bytes("networks/kira-18.kira").is_ok());
         assert!(git(&["--version"]).is_ok());
         assert!(execute_in_target("git", &["--version"]).is_ok());
         assert!(cargo_with("CARGO_TERM_QUIET", "true", &["--version"]).is_ok());
