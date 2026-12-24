@@ -486,6 +486,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         let ordered = self.ordered(&moves, known.map_or(0, |entry| entry.best), ply, true);
         let in_check = self.game.position().in_check();
         let killers = self.killers[usize::from(ply)];
+        let main_line = beta > alpha.just_above();
         for (tried, &mv) in ordered.iter().enumerate() {
             // The first move is searched in full. The others are first only
             // asked whether they beat it, which is quicker; one that does is
@@ -503,12 +504,10 @@ impl<'a, E: Evaluator> Worker<'a, E> {
                     && !is_forcing(mv)
                     && !killers.contains(&brief(mv))
                     && !self.gives_check(mv);
-                let less = if !late {
-                    0
-                } else if depth >= 6 && tried >= 8 {
-                    2
+                let less = if late {
+                    plies_less(depth, tried, main_line)
                 } else {
-                    1
+                    0
                 };
                 let mut probe =
                     self.try_move(mv, depth - 1 - less, ply, alpha, alpha.just_above())?;
@@ -852,6 +851,32 @@ impl<'a, E: Evaluator> Worker<'a, E> {
 /// still looks far enough.
 const fn depth_after_passing(depth: u8) -> u8 {
     depth.saturating_sub(PASS_DEPTH + depth / 4)
+}
+
+/// How many plies less deeply to look at a late move first: more the deeper
+/// the search and the later the move, growing with the logarithm of each, and
+/// one less in the main line. At least one ply is always left.
+fn plies_less(depth: u8, tried: usize, main_line: bool) -> u8 {
+    let place = u32::try_from(tried).unwrap_or(u32::MAX - 1) + 1;
+    // In 256ths of a ply.
+    let less = 200 + doublings(u32::from(depth)) * doublings(place) / 5;
+    let less = u8::try_from(less / 256).unwrap_or(u8::MAX);
+    less.saturating_sub(u8::from(main_line))
+        .min(depth.saturating_sub(2))
+}
+
+/// How often 1 must be doubled to reach a number, in sixteenths: the logarithm
+/// to base 2, with straight lines between the powers of 2. Whole numbers only,
+/// so that every computer searches the same.
+const fn doublings(number: u32) -> u32 {
+    let number = if number == 0 { 1 } else { number };
+    let whole = number.ilog2();
+    let part = if whole < 4 {
+        number << (4 - whole)
+    } else {
+        number >> (whole - 4)
+    };
+    whole * 16 + part - 16
 }
 
 /// Counts a move that ended a search `depth` deep.
@@ -1254,6 +1279,28 @@ mod tests {
         let reduced = Search::new(&arbitrary, &table, &stop);
         let found = reduced.run(&game, &Limits::depth(5 + 2), |_| {});
         assert!(found.lines[0].score.plies_to_mate().is_some());
+    }
+
+    #[test]
+    fn reductions_grow_slowly_and_leave_a_ply() {
+        assert_eq!(
+            [0, 1, 2, 3, 4, 6, 8, 64].map(doublings),
+            [0, 0, 16, 24, 32, 40, 48, 96]
+        );
+        let less = |depth, tried| plies_less(depth, tried, false);
+        assert_eq!(
+            [less(3, 3), less(6, 8), less(12, 19), less(20, 40)],
+            [1, 2, 3, 5]
+        );
+        for depth in 3..=100 {
+            for tried in 3..218 {
+                let here = less(depth, tried);
+                assert!(here < depth - 1, "depth {depth}, move {tried}");
+                assert!(here <= less(depth + 1, tried) && here <= less(depth, tried + 1));
+                let main_line = plies_less(depth, tried, true);
+                assert!(main_line <= here && main_line + 1 >= here);
+            }
+        }
     }
 
     #[test]
