@@ -79,6 +79,7 @@ So "all the issues first" is step A, with two exceptions that are deliberate: is
 
 ### Soon, beside the steps
 
+- **Chess960 is broken in some fundamental way** (David, 2026-12-24; not to be worked on yet). With the engine of 0.5.1 the Lichess bot lost all of its first eight games against bots in its Chess960 slot, while it won most of its normal games. The cause is not known. *When David takes it up:* first save the records of all the bot's Chess960 games, then find out from them what goes wrong. The bot stops playing Chess960 when it is switched to 0.6.0.
 - **Get Calvin playing on PyChess** (pychess.org; David, 2026-12-23). *First:* find out how the site takes bot accounts, and whether the program that runs the Lichess bot can talk to it or needs changing. David makes the account and enters its key. Start with the games Calvin knows: standard chess, and Chess960. The other variants there wait for the long-term item in section 5. *Done when* Calvin has finished games there and they are archived like those on Lichess.
 
 ### Step A. Foundations
