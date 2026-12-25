@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 David Moore
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Runs on the rented server: one build of Calvin plays the seven outside
+# Runs on the rented server: one build of Calvin plays the outside
 # engines, Stockfish judges its moves (decision 45: judging only), and
 # review.py works out every measure. `prepare.sh` makes the folder it runs in.
 #
@@ -11,8 +11,8 @@
 #
 # Downloads, all as for the earlier jobs: build tools and Python from Ubuntu,
 # Rust through rustup, python-chess 2.0.0 from PyPI, and, checked against
-# their fingerprints, fastchess 1.8.3, Stockfish 19, and Lynx and Blunder
-# from their authors' releases. Nothing of theirs goes into Calvin.
+# their fingerprints, fastchess 1.8.3, Stockfish 19, and Lynx, Zahak and
+# Tcheran from their authors' releases. Nothing of theirs goes into Calvin.
 set -euo pipefail
 cd "$(dirname "$0")"
 job=$(pwd)
@@ -161,7 +161,8 @@ play() {
     case $name in lynx-*) options+=(option.Threads=1) ;; esac
     log "$name: start, at most $((left / 60)) minutes"
     # The same openings in the same order as in the review of 2026-12-21.
-    timeout --signal=TERM --kill-after=60 "$left" "$job/bin/fastchess" \
+    # Ten seconds, the usual patience, is too short when all copies start at once.
+    timeout --signal=TERM --kill-after=60 "$left" "$job/bin/fastchess" -startup-ms 120000 \
         -engine cmd="$job/bin/calvin" name=calvin option.Hash=16 \
         -engine cmd="$job/engines/$name/run.sh" name="$name" "${options[@]}" \
         -each tc="$(setting tc)" -rounds "$(setting rounds)" -games 2 -repeat \

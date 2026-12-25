@@ -271,3 +271,9 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 
 **Three search rules together, 2026-12-24** (steps C8, C9 and C11). Each passed on OpenBench with kira-18, on top of those before it: leaving out hopeless quiet moves +62 ± 16 Elo in 860 games, looking less far where no move is remembered +23 ± 10 in 2,210, and leaving out moves that lose material +29 ± 11 in 1,796. With kira-19 all three together beat the search without them by 100 ± 20 Elo in 570 games (216 won, 298 drawn, 56 lost; 8 s + 0.08 s, SPRT [0, 5]; no crashes, no losses on time). So they gain about as much with the new network as they did one by one with the old.
 - **A limit measured with 64 hidden numbers was too small for 256.** The test of one learning round failed when C11 changed its games. Rounding alone gives up to 18.6 where the limit was 12; it is now 25.
+
+**Release 0.6.0, 2026-12-25.** kira-19 and six new search rules. About **3235 ± 23 on the CCRL Blitz scale**, where 0.5.0 was 2950, by our own estimate, from 600 games against engines of three other authors. About $2.50 of server time. Everything is in `results/game-review-calvin-0.6.0-2026-12-25/`.
+- **Five ply deeper** in the middlegame at the same time control, and a third fewer blunders there per move, against stronger opponents. Its endgame blunders did not become fewer, and a quarter of all its blunders are now king moves.
+- **A measure that misleads against strong opponents:** the average centipawn loss rose from 13 to 17, though it fell for every kind of position from -3 to +10. Lost positions, where a step towards mate counts as thousands, make up the difference.
+- **Lynx 1.5.0 never played:** some of its 30 copies did not start, twice. It is off the list.
+- **Not measured:** 0.6.0 against 0.5.0 itself.

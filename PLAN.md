@@ -8,7 +8,7 @@ Calvin is a chess engine written from scratch in Rust: an alpha-beta search with
 
 | Name | What it is | Status |
 |---|---|---|
-| **Calvin** | The engine: rules, move generation, search, clock, UCI | Released, 0.5.1 (2026-12-23); 0.5.0, which plays normal chess the same, is about 2950 on the CCRL Blitz scale by our own estimate |
+| **Calvin** | The engine: rules, move generation, search, clock, UCI | Released, 0.6.0 (2026-12-25), about 3235 on the CCRL Blitz scale by our own estimate |
 | **Kira** | The learned evaluation: network, inference, self-play generator, trainer | In use; kira-19 is built in |
 | **Levy** | The testing harness: runs matches through a trusted outside runner | Runs learning rounds, network matches and build-against-build matches |
 | **Milton** | Self-generated endgame tablebases | Parked (decision 51) |
@@ -140,7 +140,7 @@ The order follows the Chess Programming Wiki's "Search Progression". Each is imp
 - **C15. Repetition and the fifty-move rule in the table**: no table cut-offs in the main line, none when the fifty-move count is nearly up; a draw score when a repetition is one move away and the mover is behind. Take up only if the game review still shows leads ending in repetition or fifty-move draws.
 - **C16. Remove what no longer pays.** After C13, test again without the check extension and without killers, bounds [-5, 0]; what the search does as well without, goes.
 
-**Next: release 0.6.0** (decision 61), with kira-19, C8, C9 and C11. The three rules together gained 100 ± 20 Elo with kira-19 (2026-12-24). What is left is the game review and the release. The tuning (C6) comes after it.
+**Release 0.6.0 is done** (2026-12-25, decision 61), with kira-19, C3 to C5, C8, C9 and C11: about 3235 ± 23 on the CCRL Blitz scale (`results/game-review-calvin-0.6.0-2026-12-25/`). **Next: the tuning (C6).** The next game review needs opponents rated 3300 to 3500.
 
 After every four or five kept items: a release (decision 37) and the game review, whose 700 games are also the match against the seven outside engines.
 

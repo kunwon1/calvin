@@ -13,21 +13,20 @@ We do not call this a clean-room implementation. The AI model was trained on pub
 
 ## Where it stands
 
-Calvin knows the rules, looks ahead and manages its clock. Its evaluation is a small network that learned from its own games over many rounds, starting from random numbers; the current one learned from 107 million positions. Its search has the first of the standard techniques that strong engines use to look deeper in the same time, each kept only after it gained in a match on the clock. **It is still early.** It is not on any rating list yet.
+Calvin knows the rules, looks ahead and manages its clock. Its evaluation is a small network that learned from its own games over many rounds, starting from random numbers; the current one learned from 216 million positions. Its search has many of the standard techniques that strong engines use to look deeper in the same time, each kept only after it gained in a match on the clock. **It is still early.** It is not on any rating list yet.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/strength-dark.svg">
   <img src="docs/strength-light.svg" alt="Estimated Elo of each release, rising from 1760 for 0.1.0">
 </picture>
 
-Each release was measured in matches against engines by other authors, on the scale of the CCRL Blitz list, give or take 35 to 45 Elo. For 0.1.0, its network was measured with the search of 0.2.0.
+Each release was measured in matches against engines by other authors, on the scale of the CCRL Blitz list, give or take 25 to 45 Elo. For 0.1.0, its network was measured with the search of 0.2.0.
 
 What has been measured:
 
-- **Against other engines:** 700 games of version 0.5.0 against four versions of Lynx and three of Blunder, at 2 minutes plus 1 second, put it at about **2950 ± 45** on the scale of the CCRL Blitz list. The same opponents put 0.4.0 at about 2750 ± 35. Calvin has outgrown them: the strongest two are rated about 2650, so the next measurement needs stronger ones. This is our own estimate, from games on rented servers, not a CCRL rating.
-- **Version 0.5.1** added Chess960 and plays normal chess exactly as 0.5.0 does, so the figures of 0.5.0 stand for it. Its strength at Chess960 has not been measured.
-- **Against its own earlier version:** 0.5.0 beat 0.4.0 by 177 ± 37 Elo over 300 games at 30 seconds plus 0.3 a move, with the same search and a new network.
-- **Its weaknesses**, from a review of those games with Stockfish: it makes half as many blunders as 0.4.0, but the middlegame is still where it makes them most often. Nearly all come from misjudging a position, not from missing a capture or a short combination. It also underrates a large advantage while the queens are on the board.
+- **Against other engines:** 600 games of version 0.6.0 against versions of Lynx, Zahak and Tcheran, at 2 minutes plus 1 second, put it at about **3235 ± 25** on the scale of the CCRL Blitz list. Weaker opponents put 0.5.0 at about 2950 ± 45. This is our own estimate, from games on rented servers, not a CCRL rating.
+- **At Chess960** its strength has not been measured, and it lost all of its first eight games against other bots on Lichess. Something is wrong there that we have not looked into yet.
+- **Its weaknesses**, from a review of those games with Stockfish: for each move it makes a third fewer blunders in the middlegame than 0.5.0, but no fewer in the endgame. Nearly all come from misjudging a position, not from missing a capture or a short combination. It also underrates a large advantage while the queens are on the board.
 
 Every match and review is in [`results/`](results).
 
@@ -39,7 +38,7 @@ Ready-built programs for Windows and Linux are on the [releases page](https://gi
 
 ## Play it on Lichess
 
-Calvin plays on Lichess as [calvinbot9000](https://lichess.org/@/calvinbot9000), a bot account that plays the latest release and announces its version when a game starts. Anyone can challenge it to bullet, blitz or rapid, rated or casual, at normal chess or Chess960. Its rating there is one more outside measure of its strength; it is new, so the rating is still settling. Every finished game is published, by version, in [calvin-archives](https://github.com/kunwon1/calvin-archives).
+Calvin plays on Lichess as [calvinbot9000](https://lichess.org/@/calvinbot9000), a bot account that plays the latest release and announces its version when a game starts. Anyone can challenge it to bullet, blitz or rapid, rated or casual, at normal chess. Its rating there is one more outside measure of its strength; it is new, so the rating is still settling. Every finished game is published, by version, in [calvin-archives](https://github.com/kunwon1/calvin-archives).
 
 ## Running it
 
@@ -75,14 +74,15 @@ cargo run --release -p levy -- learn --rounds 3 --games 64000
 
 It needs [fastchess](https://github.com/Disservin/fastchess) on the `PATH`, or named by the `FASTCHESS` variable. Since round 11, each round plays 64,000 games, which takes a few minutes on a 32-processor rented server and much longer on a desktop; [`CONTRIBUTING.md`](CONTRIBUTING.md) describes the tasks that rent one. Training gives the same network on any machine, so a round can be checked anywhere.
 
-- [`networks/`](networks) has every network that was kept. Calvin plays with any of them through the option `EvalFile`.
+- [`networks/`](networks) has every network that was kept. Calvin plays with a network of its own size through the option `EvalFile`; an older one needs the Calvin of its time.
 - [`results/`](results) has the outcome of every round, including the failures, and how to repeat it.
 
-The training games are too large to keep here, but anyone can make them again, byte for byte. Since round 21 each result names the source code, the network, the seed and the fingerprint of its data:
+The training games are too large to keep here, but anyone can make them again, byte for byte. Since round 21 each result names the source code, the network, the seed and the fingerprint of its data. The first of the eight sets that kira-19 learned from is made by the source code of that day:
 
 ```
-cargo run --release -p kira-datagen -- --network networks/kira-15.kira --seed 21 --games 64000 --nodes 2000 --out round-021.data
-git hash-object --no-filters round-021.data
+git checkout 560b56c
+cargo run --release -p kira-datagen -- --network networks/kira-18.kira --seed 25 --games 320000 --nodes 2000 --out 25.data
+git hash-object --no-filters 25.data
 ```
 
 ## Working on it

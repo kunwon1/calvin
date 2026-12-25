@@ -1,0 +1,16 @@
+lynx-1.3.0: 100 games: 90 won, 0 lost, 10 drawn, 0 lost on time
+  crashes or illegal moves: 0
+lynx-1.5.0: ended early with code 1
+  crashes or illegal moves: 0
+zahak-6.2: 100 games: 77 won, 1 lost, 22 drawn, 0 lost on time
+  crashes or illegal moves: 0
+tcheran-6.0: 100 games: 71 won, 7 lost, 22 drawn, 0 lost on time
+  crashes or illegal moves: 0
+lynx-1.7.0: 100 games: 43 won, 13 lost, 44 drawn, 0 lost on time
+  crashes or illegal moves: 0
+zahak-8.0: 100 games: 39 won, 14 lost, 47 drawn, 0 lost on time
+  crashes or illegal moves: 0
+tcheran-7.0: 100 games: 25 won, 15 lost, 60 drawn, 0 lost on time
+  crashes or illegal moves: 0
+lynx-1.5.0: ended early with code 1
+  crashes or illegal moves: 1

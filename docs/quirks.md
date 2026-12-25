@@ -44,6 +44,10 @@ Add an entry when one is found: what was seen and in which version, what we do, 
 - **Sends faulty lines of analysis now and then** (0.13.0). fastchess warns about them, and a count of "illegal moves" once took six such warnings for real ones. *We* leave them out of the count: the moves it played were legal.
 - **Moves almost at once in short games:** at 30 s + 0.3 it spent about a tenth of a second a move and lost 200 to 0. *We* play other engines at 2 min + 1 s, where their ratings come from.
 
+### Lynx 1.5.0
+
+- **Does not always start when 30 copies start at once** (2026-12-25). Alone it answers. In a match some copies never sent `uciok`, neither in ten seconds nor in two minutes, and fastchess stopped the match. 1.3.0 and 1.7.0 started normally in the same job. The cause is not known. *We* no longer play it. *Proof:* `results/game-review-calvin-0.6.0-2026-12-25/`.
+
 ### Blunder 8.0.0
 
 - **Takes seconds to start,** because it builds its tables first. A check that sent `isready` and `quit` at once wrongly failed it. *We* send `uci` and wait patiently, then `isready`.

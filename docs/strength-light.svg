@@ -8,21 +8,24 @@
 </linearGradient></defs>
 <rect width="800" height="300" rx="10" fill="#f6f8fa"/>
 <text x="28" y="36" font-size="16" font-weight="600" fill="#1f2328">Estimated Elo by release</text>
-<polygon fill="url(#fade)" points="60,248 60,220 230,178 400,140 570,113 740,92 740,248"/>
-<polyline fill="none" stroke="#257de0" stroke-width="3" stroke-linejoin="round" points="60,220 230,178 400,140 570,113 740,92"/>
-<circle cx="60" cy="220" r="6" fill="#257de0" stroke="#f6f8fa" stroke-width="3"/>
-<text x="60" y="202" font-size="19" font-weight="700" text-anchor="middle" fill="#1f2328">1760</text>
+<polygon fill="url(#fade)" points="60,248 60,225 196,190 332,158 468,135 604,117 740,92 740,248"/>
+<polyline fill="none" stroke="#257de0" stroke-width="3" stroke-linejoin="round" points="60,225 196,190 332,158 468,135 604,117 740,92"/>
+<circle cx="60" cy="225" r="6" fill="#257de0" stroke="#f6f8fa" stroke-width="3"/>
+<text x="60" y="207" font-size="19" font-weight="700" text-anchor="middle" fill="#1f2328">1760</text>
 <text x="60" y="278" font-size="13" text-anchor="middle" fill="#59636e">0.1.0</text>
-<circle cx="230" cy="178" r="6" fill="#257de0" stroke="#f6f8fa" stroke-width="3"/>
-<text x="230" y="160" font-size="19" font-weight="700" text-anchor="middle" fill="#1f2328">2150</text>
-<text x="230" y="278" font-size="13" text-anchor="middle" fill="#59636e">0.2.0</text>
-<circle cx="400" cy="140" r="6" fill="#257de0" stroke="#f6f8fa" stroke-width="3"/>
-<text x="400" y="122" font-size="19" font-weight="700" text-anchor="middle" fill="#1f2328">2500</text>
-<text x="400" y="278" font-size="13" text-anchor="middle" fill="#59636e">0.3.0</text>
-<circle cx="570" cy="113" r="6" fill="#257de0" stroke="#f6f8fa" stroke-width="3"/>
-<text x="570" y="95" font-size="19" font-weight="700" text-anchor="middle" fill="#1f2328">2750</text>
-<text x="570" y="278" font-size="13" text-anchor="middle" fill="#59636e">0.4.0</text>
+<circle cx="196" cy="190" r="6" fill="#257de0" stroke="#f6f8fa" stroke-width="3"/>
+<text x="196" y="172" font-size="19" font-weight="700" text-anchor="middle" fill="#1f2328">2150</text>
+<text x="196" y="278" font-size="13" text-anchor="middle" fill="#59636e">0.2.0</text>
+<circle cx="332" cy="158" r="6" fill="#257de0" stroke="#f6f8fa" stroke-width="3"/>
+<text x="332" y="140" font-size="19" font-weight="700" text-anchor="middle" fill="#1f2328">2500</text>
+<text x="332" y="278" font-size="13" text-anchor="middle" fill="#59636e">0.3.0</text>
+<circle cx="468" cy="135" r="6" fill="#257de0" stroke="#f6f8fa" stroke-width="3"/>
+<text x="468" y="117" font-size="19" font-weight="700" text-anchor="middle" fill="#1f2328">2750</text>
+<text x="468" y="278" font-size="13" text-anchor="middle" fill="#59636e">0.4.0</text>
+<circle cx="604" cy="117" r="6" fill="#257de0" stroke="#f6f8fa" stroke-width="3"/>
+<text x="604" y="99" font-size="19" font-weight="700" text-anchor="middle" fill="#1f2328">2950</text>
+<text x="604" y="278" font-size="13" text-anchor="middle" fill="#59636e">0.5.0</text>
 <circle cx="740" cy="92" r="6" fill="#257de0" stroke="#f6f8fa" stroke-width="3"/>
-<text x="740" y="74" font-size="19" font-weight="700" text-anchor="middle" fill="#1f2328">2950</text>
-<text x="740" y="278" font-size="13" text-anchor="middle" fill="#59636e">0.5.0</text>
+<text x="740" y="74" font-size="19" font-weight="700" text-anchor="middle" fill="#1f2328">3235</text>
+<text x="740" y="278" font-size="13" text-anchor="middle" fill="#59636e">0.6.0</text>
 </svg>

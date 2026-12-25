@@ -1,6 +1,6 @@
 # The game review, as one job
 
-Plays one build of Calvin against the seven outside engines, has Stockfish judge every move, and prints every measure beside those of an earlier review. It does what the review of 2026-12-21 (`results/game-review-2026-12-21/`) did by hand with seven scripts, and answers `docs/operations.md`, item 22.
+Plays one build of Calvin against the outside engines, has Stockfish judge every move, and prints every measure beside those of an earlier review. It does what the review of 2026-12-21 (`results/game-review-2026-12-21/`) did by hand with seven scripts, and answers `docs/operations.md`, item 22.
 
 **Stockfish only judges (decision 45).** Nothing it says goes into Calvin, into training or into tuning.
 
@@ -35,14 +35,15 @@ Changed on 2026-12-23, because Calvin 0.5.0 had grown about 300 stronger than th
 | Opponent | CCRL Blitz |
 |---|---|
 | Lynx 1.3.0 | 2652 |
-| Lynx 1.5.0 | 2819 |
 | Zahak 6.2 | 2825 |
 | Tcheran 6.0 | 2962 |
 | Lynx 1.7.0 | 3119 |
 | Zahak 8.0 | 3161 |
 | Tcheran 7.0 | 3234 |
 
-Each of the six new ones was started on Linux, answered `uci` and `isready`, and played a move on the clock. Their source code was not read. **Against stronger opponents the counts of blunders, wins from +3 and the like are not comparable with earlier reviews;** the rating and the saved positions are.
+**Lynx 1.5.0 (2819) was taken out on 2026-12-25:** 30 copies started at once did not all answer, twice (`docs/quirks.md`). Calvin 0.6.0 is level with the strongest, so the next review needs some rated 3300 to 3500.
+
+Each of the new ones was started on Linux, answered `uci` and `isready`, and played a move on the clock. Their source code was not read. **Against stronger opponents the counts of blunders, wins from +3 and the like are not comparable with earlier reviews;** the rating and the saved positions are.
 
 ## How it was checked, 2026-12-22
 
