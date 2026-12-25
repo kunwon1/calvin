@@ -16,5 +16,5 @@ export EVALFILE
 
 .PHONY: build
 build:
-	cargo build --release --locked --package calvin --manifest-path ../Cargo.toml --target-dir ../target
+	cargo build --release --locked --package calvin --features tuning --manifest-path ../Cargo.toml --target-dir ../target
 	cp ../target/release/calvin$(SUFFIX) $(NAME)$(SUFFIX)
