@@ -53,3 +53,27 @@ Levy measured release 0.5.0, which has kira-17, at 177 ± 37 over release 0.4.0,
 
 - By PC: −9 ± 10 on one, −2 ± 8 on the other.
 - **What it does not settle:** a bias of a few Elo against the new version would still fit these games, and that matters when a test looks for 0 to 5. A longer self test, about 16,000 games, would halve the margin. Until then, a change that fails narrowly on OpenBench deserves a second look.
+
+## Tuning the search
+
+Step C6 lets OpenBench find the numbers of the search by SPSA: it plays pairs of games between two versions whose numbers all differ a little, and moves each number towards the side that wins. The numbers and the values worth trying are in `crates/calvin-search/src/numbers.rs`. Only a build with the feature `tuning` offers them as options, so **the branch to tune is one whose `openbench/Makefile` adds `--features tuning`.** That branch is never merged; the numbers it finds are, after a match.
+
+The lines for the form, as name, kind, value, lowest, highest, last step (about a twentieth of the range), and rate:
+
+```text
+near, int, 40, 10, 150, 7, 0.005
+far_ahead, int, 75, 25, 200, 9, 0.005
+far_behind, int, 100, 30, 300, 14, 0.005
+late_moves, int, 4, 1, 12, 1, 0.005
+capture_loss, int, 100, 30, 300, 14, 0.005
+quiet_loss, int, 50, 10, 200, 10, 0.005
+late_less, int, 200, 0, 600, 30, 0.005
+late_growth, int, 200, 50, 500, 22, 0.005
+lesson, int, 16, 2, 64, 3, 0.005
+```
+
+- **2,500 points of eight pairs each, 40,000 games,** with OpenBench's usual alpha 0.602, gamma 0.101 and A 0.1. A simulation of nine numbers on 2026-12-25 chose the length and the rate: 40,000 games at 0.005 found most of what there was to gain in three of the four cases tried, and about half where the numbers matter least. Half the games, or the rate 0.002, found clearly less in most cases; twice the games added little in most.
+- **The distribution "Multiple",** so that every two games at once try numbers of their own. "Single" gives a whole machine one set, which wastes a rented server.
+- **Scale NPS 1,500,000,** about Calvin's speed with kira-19. OpenBench multiplies the clock by this number over the speed it measures. Its setting of 5,000,000 was never fitted to Calvin, and made the clocks of the last tests before 2026-12-25 about 2.3 times as long as 8 s + 0.08. Both sides got the same, so those verdicts stand, but at that longer time control. *Still to do:* settle one value for the matches too.
+- **The outcome is only a proposal.** The tuned numbers go in after they win a match against the old ones with the usual bounds.
+- **Not tuned here:** Kira's piece values (decision 47), and depths, whose steps are too coarse for this method.
