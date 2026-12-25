@@ -268,3 +268,6 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - **100 centipawns** are 138 units, where they were 126. Found from 3,200 games of kira-19 against itself.
 - **Two limits of the trainer's tests are wider:** rounding a network of random weights moves an evaluation a little more with twice the numbers, and a training run on a few thousand positions learns a little less.
 - **Calvin no longer reads kira-18,** which has another width.
+
+**Three search rules together, 2026-12-24** (steps C8, C9 and C11). Each passed on OpenBench with kira-18, on top of those before it: leaving out hopeless quiet moves +62 ± 16 Elo in 860 games, looking less far where no move is remembered +23 ± 10 in 2,210, and leaving out moves that lose material +29 ± 11 in 1,796. With kira-19 all three together beat the search without them by 100 ± 20 Elo in 570 games (216 won, 298 drawn, 56 lost; 8 s + 0.08 s, SPRT [0, 5]; no crashes, no losses on time). So they gain about as much with the new network as they did one by one with the old.
+- **A limit measured with 64 hidden numbers was too small for 256.** The test of one learning round failed when C11 changed its games. Rounding alone gives up to 18.6 where the limit was 12; it is now 25.
