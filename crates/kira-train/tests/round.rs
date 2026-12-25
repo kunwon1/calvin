@@ -36,9 +36,10 @@ fn games_become_a_network_that_plays() {
     assert!(losses[2] < losses[0], "{losses:?}");
 
     let exported = export(&model).unwrap();
-    // Rounding alone gave up to 8.5 over 32 rounds with other games.
+    // Rounding alone gave up to 18.6 over 96 rounds with other games. It grows
+    // with the width of the network, so measure again after changing that.
     let difference = largest_difference(&model, &exported, &records);
-    assert!(difference < 12.0, "{difference}");
+    assert!(difference < 25.0, "{difference}");
     let second = Network::from_bytes(&exported.to_bytes()).unwrap();
     assert_ne!(second, first);
 
