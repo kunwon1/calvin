@@ -213,6 +213,15 @@ impl<'a, E: Evaluator> Search<'a, E> {
     }
 }
 
+/// What the evaluator says about a position the search is at.
+#[derive(Clone, Copy)]
+struct Outlook {
+    /// The evaluation, or nothing in check, where it means little.
+    evaluation: Option<i32>,
+    /// Whether that is better than when the same side was last to move.
+    improving: bool,
+}
+
 /// The state of a running search.
 ///
 /// Methods that score a position return `None` if they were interrupted.
@@ -224,6 +233,8 @@ struct Worker<'a, E: Evaluator> {
     /// The evaluator's notes on the positions that led here, the current one
     /// last. Kept in a pile so that none has to be copied to come back to it.
     states: Vec<E::State>,
+    /// For each ply, the evaluation of the position there, or nothing in check.
+    evaluations: Vec<Option<i32>>,
     nodes: u64,
     /// Whether there is a move to play. Until then, time does not count.
     has_answer: bool,
@@ -252,6 +263,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             start: Instant::now(),
             game: game.clone(),
             states: vec![search.evaluator.start(game.position())],
+            evaluations: vec![None; usize::from(MAX_PLY) + 1],
             nodes: 0,
             has_answer: false,
             lines: vec![Vec::new(); usize::from(MAX_PLY) + 1],
@@ -390,6 +402,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         if self.count_node().is_none() {
             return (best, false);
         }
+        self.look_out(0);
         for (tried, &mv) in moves.iter().enumerate() {
             let mut score = None;
             if tried > 0 {
@@ -452,6 +465,26 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         &self.states[self.states.len() - 1]
     }
 
+    /// Evaluates the current position, notes that for `ply`, and compares it
+    /// with the last time the same side was to move and not in check, two
+    /// plies back or four.
+    fn look_out(&mut self, ply: u8) -> Outlook {
+        let position = self.game.position();
+        let evaluation =
+            (!position.in_check()).then(|| self.search.evaluator.evaluate(self.state(), position));
+        let ply = usize::from(ply);
+        self.evaluations[ply] = evaluation;
+        let before = [2, 4]
+            .into_iter()
+            .filter_map(|back| ply.checked_sub(back))
+            .find_map(|ply| self.evaluations[ply]);
+        let improving = evaluation.zip(before).is_some_and(|(now, then)| now > then);
+        Outlook {
+            evaluation,
+            improving,
+        }
+    }
+
     /// The score of the current position.
     ///
     /// The answer is exact between `alpha` and `beta`. At or below `alpha` it
@@ -488,8 +521,9 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         let depth =
             depth - u8::from(self.search.reduces && remembered == 0 && depth >= UNKNOWN_DEPTH);
 
+        let outlook = self.look_out(ply);
         if beta <= alpha.just_above()
-            && let Some(score) = self.far_ahead(depth, beta)
+            && let Some(score) = self.far_ahead(depth, beta, outlook)
         {
             return Some(score);
         }
@@ -497,17 +531,16 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         if moves.is_empty() {
             return Some(self.score_without_moves(ply));
         }
-        if let Some(score) = self.after_passing(depth, ply, beta) {
+        if let Some(score) = self.after_passing(depth, ply, beta, outlook) {
             return Some(score);
         }
         let mut best = -Score::INFINITE;
         let mut best_move = 0;
         let mut bound = Bound::Upper;
         let mut ordered = self.ordered(&moves, remembered, ply, true);
-        let in_check = self.game.position().in_check();
         let killers = self.killers[usize::from(ply)];
         let main_line = beta > alpha.just_above();
-        let worth_trying = self.moves_worth_trying(depth, alpha, beta);
+        let worth_trying = self.moves_worth_trying(depth, alpha, beta, outlook);
         // Moves left out are swapped behind those asked, `asked` in number.
         let mut asked = 0;
         for tried in 0..ordered.len() {
@@ -528,8 +561,8 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             let score = if tried == 0 {
                 self.try_move(mv, depth - 1, ply, alpha, beta)?
             } else {
-                let less = if ordinary && !in_check {
-                    self.reduction(mv, depth, tried, main_line)
+                let less = if ordinary && outlook.evaluation.is_some() {
+                    self.reduction(mv, depth, tried, main_line, outlook.improving)
                 } else {
                     0
                 };
@@ -694,10 +727,17 @@ impl<'a, E: Evaluator> Worker<'a, E> {
 
     /// How many plies less deeply an ordinary quiet move is asked first: some
     /// if it is late in the order, as those rarely turn out best.
-    fn reduction(&mut self, mv: Move, depth: u8, tried: usize, main_line: bool) -> u8 {
+    fn reduction(
+        &mut self,
+        mv: Move,
+        depth: u8,
+        tried: usize,
+        main_line: bool,
+        improving: bool,
+    ) -> u8 {
         let late = self.search.reduces && depth >= 3 && tried >= 3;
         if late && !self.gives_check(mv) {
-            plies_less(&self.search.numbers, depth, tried, main_line)
+            plies_less(&self.search.numbers, depth, tried, main_line, improving)
         } else {
             0
         }
@@ -716,47 +756,54 @@ impl<'a, E: Evaluator> Worker<'a, E> {
     /// pruning). Not asked in check, nor when a checkmate is at stake.
     ///
     /// Only for windows one point wide, so that the main line is always
-    /// searched in full.
-    fn far_ahead(&self, depth: u8, beta: Score) -> Option<Score> {
-        let position = self.game.position();
-        if !self.search.reduces
-            || depth > FAR_AHEAD_DEPTH
-            || beta.plies_to_mate().is_some()
-            || position.in_check()
-        {
+    /// searched in full. A side that is improving needs a little less.
+    fn far_ahead(&self, depth: u8, beta: Score, outlook: Outlook) -> Option<Score> {
+        if !self.search.reduces || depth > FAR_AHEAD_DEPTH || beta.plies_to_mate().is_some() {
             return None;
         }
-        let evaluation = self.search.evaluator.evaluate(self.state(), position);
-        let sure = Score::evaluation(evaluation - self.search.numbers.far_ahead * i32::from(depth));
+        let evaluation = outlook.evaluation?;
+        let numbers = &self.search.numbers;
+        let less = if outlook.improving {
+            numbers.better_ahead
+        } else {
+            0
+        };
+        let margin = (numbers.far_ahead * i32::from(depth) - less).max(0);
+        let sure = Score::evaluation(evaluation - margin);
         (sure >= beta).then_some(sure)
     }
 
     /// The place in the order from which quiet moves are left out near the end
     /// of the depth: early if there are few plies left (late move pruning), at
     /// once if the evaluation is so far below `alpha` that a quiet move is
-    /// unlikely to make up for it (futility pruning).
+    /// unlikely to make up for it (futility pruning). Earlier, too, if the
+    /// position is not improving.
     ///
     /// None is left out in check, in the main line, or when a checkmate is at
     /// stake.
-    fn moves_worth_trying(&self, depth: u8, alpha: Score, beta: Score) -> usize {
-        let position = self.game.position();
+    fn moves_worth_trying(&self, depth: u8, alpha: Score, beta: Score, outlook: Outlook) -> usize {
         if !self.search.reduces
             || depth > HOPELESS_DEPTH
             || beta > alpha.just_above()
             || alpha.plies_to_mate().is_some()
-            || position.in_check()
         {
             return usize::MAX;
         }
-        let evaluation = self.search.evaluator.evaluate(self.state(), position);
-        let hope =
-            Score::evaluation(evaluation + self.search.numbers.far_behind * (i32::from(depth) + 1));
+        let Some(evaluation) = outlook.evaluation else {
+            return usize::MAX;
+        };
+        let numbers = &self.search.numbers;
+        let depth = i32::from(depth);
+        let hope = Score::evaluation(evaluation + numbers.far_behind * (depth + 1));
         if hope <= alpha {
-            0
-        } else {
-            usize::try_from(self.search.numbers.late_moves).unwrap_or(0)
-                + usize::from(depth) * usize::from(depth)
+            return 0;
         }
+        let share = if outlook.improving {
+            100
+        } else {
+            numbers.worse_moves
+        };
+        usize::try_from((numbers.late_moves + depth * depth) * share / 100).unwrap_or(0)
     }
 
     /// Whether a move gives away more material than the plies left are likely
@@ -788,11 +835,20 @@ impl<'a, E: Evaluator> Worker<'a, E> {
     /// asked right after a pass: two in a row only lead back to where they
     /// began. And only a side whose evaluation is at `beta` already is likely
     /// to pass this, so the others save the search.
-    fn after_passing(&mut self, depth: u8, ply: u8, beta: Score) -> Option<Score> {
+    fn after_passing(
+        &mut self,
+        depth: u8,
+        ply: u8,
+        beta: Score,
+        outlook: Outlook,
+    ) -> Option<Score> {
+        // A side that is not there yet will hardly get there by passing.
+        if Score::evaluation(outlook.evaluation?) < beta {
+            return None;
+        }
         let position = self.game.position();
         if depth < PASS_DEPTH
             || ply == 0
-            || position.in_check()
             || self.game.was_passed()
             || beta.plies_to_mate().is_some()
         {
@@ -803,11 +859,6 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             & !position.pieces(side, calvin_core::PieceKind::Pawn)
             & !position.pieces(side, calvin_core::PieceKind::King);
         if pieces.is_empty() {
-            return None;
-        }
-        // A side that is not there yet will hardly get there by passing.
-        let evaluation = self.search.evaluator.evaluate(self.state(), position);
-        if Score::evaluation(evaluation) < beta {
             return None;
         }
         let undo = self.game.pass();
@@ -977,13 +1028,15 @@ const fn depth_after_passing(depth: u8) -> u8 {
 
 /// How many plies less deeply to look at a late move first: more the deeper
 /// the search and the later the move, growing with the logarithm of each, and
-/// one less in the main line. At least one ply is always left.
-fn plies_less(numbers: &Numbers, depth: u8, tried: usize, main_line: bool) -> u8 {
+/// one less in the main line. More, too, if the position is not improving. At
+/// least one ply is always left.
+fn plies_less(numbers: &Numbers, depth: u8, tried: usize, main_line: bool, improving: bool) -> u8 {
     let place = u32::try_from(tried).unwrap_or(u32::MAX - 1) + 1;
     // In 256ths of a ply.
     let both = doublings(u32::from(depth)) * doublings(place);
     let growth = i32::try_from(both).unwrap_or(0) * numbers.late_growth / 1000;
-    let less = u8::try_from((numbers.late_less + growth) / 256).unwrap_or(u8::MAX);
+    let worse = if improving { 0 } else { numbers.worse_less };
+    let less = u8::try_from((numbers.late_less + growth + worse) / 256).unwrap_or(u8::MAX);
     less.saturating_sub(u8::from(main_line))
         .min(depth.saturating_sub(2))
 }
@@ -1251,7 +1304,7 @@ mod tests {
 
     #[test]
     fn positions_far_ahead_are_passed_over() {
-        let ahead = |text: &str, depth, beta, exact: bool| {
+        let ahead_if = |text: &str, depth, beta, exact: bool, improving| {
             let table = TranspositionTable::new(0).unwrap();
             let stop = StopSignal::default();
             let evaluator = |_: &Position| 1000;
@@ -1261,13 +1314,32 @@ mod tests {
             }
             let limits = Limits::default();
             let game = Game::new(text.parse().unwrap());
-            Worker::new(&search, &limits, &game).far_ahead(depth, beta)
+            let mut worker = Worker::new(&search, &limits, &game);
+            let outlook = worker.look_out(0);
+            worker.far_ahead(
+                depth,
+                beta,
+                Outlook {
+                    improving,
+                    ..outlook
+                },
+            )
         };
+        let ahead = |text, depth, beta, exact| ahead_if(text, depth, beta, exact, false);
         for depth in 1..=FAR_AHEAD_DEPTH {
             let sure = Score::evaluation(1000 - Numbers::BEST.far_ahead * i32::from(depth));
             assert_eq!(ahead(MIDDLEGAME, depth, sure, false), Some(sure));
             assert_eq!(ahead(MIDDLEGAME, depth, sure.just_above(), false), None);
             assert_eq!(ahead(MIDDLEGAME, depth, sure, true), None);
+            let better = Score::evaluation(i32::from(sure.value()) + Numbers::BEST.better_ahead);
+            assert_eq!(
+                ahead_if(MIDDLEGAME, depth, better, false, true),
+                Some(better)
+            );
+            assert_eq!(
+                ahead_if(MIDDLEGAME, depth, better.just_above(), false, true),
+                None
+            );
         }
         let low = Score::DRAW;
         assert_eq!(ahead(MIDDLEGAME, FAR_AHEAD_DEPTH + 1, low, false), None);
@@ -1277,8 +1349,44 @@ mod tests {
     }
 
     #[test]
+    fn a_position_is_compared_with_the_same_sides_last_one() {
+        // The evaluation is the number of the move, or less with `sign` -1.
+        for sign in [1, -1] {
+            let judge = |position: &Position| {
+                let text = position.to_string();
+                sign * text.rsplit(' ').next().unwrap().parse::<i32>().unwrap()
+            };
+            let table = TranspositionTable::new(0).unwrap();
+            let stop = StopSignal::default();
+            let search = Search::new(&judge, &table, &stop);
+            let limits = Limits::default();
+            let looks = |start: &str, moves: &[&str]| {
+                let game = Game::new(start.parse().unwrap());
+                let mut worker = Worker::new(&search, &limits, &game);
+                let first = worker.look_out(0);
+                assert!(!first.improving, "nothing to compare with");
+                let mut last = first;
+                for (ply, mv) in (1..).zip(moves) {
+                    let mv = find(worker.game.position(), mv);
+                    worker.play(mv);
+                    last = worker.look_out(ply);
+                }
+                (last.evaluation, last.improving)
+            };
+            let kings = "4k3/8/8/8/8/8/8/R3K3 w - - 0 1";
+            assert!(!looks(kings, &["e1e2"]).1, "one ply says nothing");
+            assert_eq!(looks(kings, &["e1e2", "e8e7"]), (Some(2 * sign), sign > 0));
+            // Black is in check after two plies, so the first counts again.
+            let check = ["e1e2", "e8e7", "a1a7"];
+            assert_eq!(looks(kings, &check), (None, false));
+            let late = ["e1e2", "e8e7", "a1a7", "e7e6", "a7a1"];
+            assert_eq!(looks(kings, &late), (Some(3 * sign), sign > 0));
+        }
+    }
+
+    #[test]
     fn hopeless_quiet_moves_are_left_out() {
-        let worth = |text: &str, depth, alpha: Score, beta, exact: bool| {
+        let worth_if = |text: &str, depth, alpha: Score, beta, exact: bool, improving| {
             let table = TranspositionTable::new(0).unwrap();
             let stop = StopSignal::default();
             let evaluator = |_: &Position| 0;
@@ -1288,8 +1396,20 @@ mod tests {
             }
             let limits = Limits::default();
             let game = Game::new(text.parse().unwrap());
-            Worker::new(&search, &limits, &game).moves_worth_trying(depth, alpha, beta)
+            let mut worker = Worker::new(&search, &limits, &game);
+            let outlook = worker.look_out(0);
+            worker.moves_worth_trying(
+                depth,
+                alpha,
+                beta,
+                Outlook {
+                    improving,
+                    ..outlook
+                },
+            )
         };
+        let worth =
+            |text, depth, alpha, beta, exact| worth_if(text, depth, alpha, beta, exact, true);
         let near = |text, depth, alpha: Score| worth(text, depth, alpha, alpha.just_above(), false);
         for depth in 1..=HOPELESS_DEPTH {
             let far = Score::evaluation(Numbers::BEST.far_behind * (i32::from(depth) + 1));
@@ -1297,6 +1417,11 @@ mod tests {
             let least = usize::try_from(Numbers::BEST.late_moves).unwrap();
             let some = least + usize::from(depth * depth);
             assert_eq!(near(MIDDLEGAME, depth, far.just_below()), some);
+            let share = usize::try_from(Numbers::BEST.worse_moves).unwrap();
+            assert_eq!(
+                worth_if(MIDDLEGAME, depth, far.just_below(), far, false, false),
+                some * share / 100
+            );
             // Not in the main line, nor in an exact search.
             let wide = far.just_above().just_above();
             assert_eq!(worth(MIDDLEGAME, depth, far, wide, false), usize::MAX);
@@ -1444,7 +1569,8 @@ mod tests {
         let ask = |text: &str, depth: u8, ply: u8, beta: Score| {
             let game = Game::new(text.parse().unwrap());
             let mut worker = Worker::new(&search, &limits, &game);
-            let answer = worker.after_passing(depth, ply, beta);
+            let outlook = worker.look_out(ply);
+            let answer = worker.after_passing(depth, ply, beta, outlook);
             assert_eq!(
                 worker.game.position(),
                 game.position(),
@@ -1477,7 +1603,8 @@ mod tests {
             let judge = move |_: &Position| evaluation;
             let search = Search::new(&judge, &table, &stop);
             let mut worker = Worker::new(&search, &limits, &game);
-            worker.after_passing(4, 1, Score::evaluation(50));
+            let outlook = worker.look_out(1);
+            worker.after_passing(4, 1, Score::evaluation(50), outlook);
             worker.nodes > 0
         };
         assert!(looked(50));
@@ -1514,7 +1641,8 @@ mod tests {
             table.clear();
             let beta = Score::evaluation(beta);
             let mut worker = Worker::new(&search, &limits, &game);
-            let answer = worker.after_passing(depth, 1, beta);
+            let outlook = worker.look_out(1);
+            let answer = worker.after_passing(depth, 1, beta, outlook);
             assert!(answer.is_some_and(|score| score >= beta), "depth {depth}");
         }
     }
@@ -1549,17 +1677,20 @@ mod tests {
         };
         assert_eq!(
             [(3, 3), (6, 8), (12, 19), (20, 40)]
-                .map(|(depth, tried)| plies_less(&fixed, depth, tried, false)),
+                .map(|(depth, tried)| plies_less(&fixed, depth, tried, false, true)),
             [1, 2, 3, 5]
         );
-        let less = |depth, tried| plies_less(&Numbers::BEST, depth, tried, false);
-        for depth in 3..=100 {
-            for tried in 3..218 {
+        for (depth, tried) in (3..=100).flat_map(|depth| (3..218).map(move |tried| (depth, tried)))
+        {
+            for improving in [false, true] {
+                let less =
+                    |depth, tried| plies_less(&Numbers::BEST, depth, tried, false, improving);
                 let here = less(depth, tried);
                 assert!(here < depth - 1, "depth {depth}, move {tried}");
                 assert!(here <= less(depth + 1, tried) && here <= less(depth, tried + 1));
-                let main_line = plies_less(&Numbers::BEST, depth, tried, true);
+                let main_line = plies_less(&Numbers::BEST, depth, tried, true, improving);
                 assert!(main_line <= here && main_line + 1 >= here);
+                assert!(plies_less(&Numbers::BEST, depth, tried, false, true) <= here);
             }
         }
     }

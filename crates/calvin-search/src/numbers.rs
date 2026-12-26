@@ -68,11 +68,16 @@ numbers! {
     /// How far above the target an evaluation must be for each ply left for a
     /// position to be passed over, in the network's units.
     far_ahead = 62, 25 to 200;
+    /// How much less that is, all plies together, if the position is improving.
+    better_ahead = 40, 0 to 120;
     /// How far below the target an evaluation must be for each ply left, and
     /// one more, for quiet moves to be left out, in the network's units.
     far_behind = 41, 30 to 300;
     /// How many quiet moves are asked at least near the end of the depth.
     late_moves = 8, 1 to 12;
+    /// How many of them are asked if the position is not improving, in
+    /// hundredths.
+    worse_moves = 50, 10 to 99;
     /// How much a capture may lose for each ply left, in hundredths of a pawn.
     capture_loss = 67, 30 to 300;
     /// The same for a quiet move.
@@ -82,6 +87,9 @@ numbers! {
     /// How much that grows with the logarithms of the depth and of the place
     /// in the order, in thousandths.
     late_growth = 223, 50 to 500;
+    /// How much less deeply still if the position is not improving, in 256ths
+    /// of a ply.
+    worse_less = 128, 0 to 400;
     /// How much a quiet move's history changes at depth one; it grows with the
     /// square of the depth.
     lesson = 15, 2 to 64;
