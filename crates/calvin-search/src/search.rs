@@ -760,7 +760,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
     }
 
     /// Whether a move gives away more material than the plies left are likely
-    /// to win back: about a pawn for each of them, or half a pawn if it
+    /// to win back: a share of a pawn for each of them, a smaller one if it
     /// takes nothing (pruning by exchange evaluation).
     fn loses_too_much(&self, mv: Move, depth: u8) -> bool {
         let position = self.game.position();
@@ -1294,7 +1294,8 @@ mod tests {
         for depth in 1..=HOPELESS_DEPTH {
             let far = Score::evaluation(Numbers::BEST.far_behind * (i32::from(depth) + 1));
             assert_eq!(near(MIDDLEGAME, depth, far), 0);
-            let some = 4 + usize::from(depth * depth);
+            let least = usize::try_from(Numbers::BEST.late_moves).unwrap();
+            let some = least + usize::from(depth * depth);
             assert_eq!(near(MIDDLEGAME, depth, far.just_below()), some);
             // Not in the main line, nor in an exact search.
             let wide = far.just_above().just_above();
@@ -1376,18 +1377,20 @@ mod tests {
             // Up to which depth a loss is too much.
             u8::try_from(
                 (1..=60)
-                    .take_while(|&depth| loss > each * depth / 2)
+                    .take_while(|&depth| loss > each * depth / 100)
                     .count(),
             )
             .unwrap()
         };
+        let capture = pawn * Numbers::BEST.capture_loss;
+        let quiet = pawn * Numbers::BEST.quiet_loss;
         for (mv, loss, each) in [
-            ("d1d5", rook - 2 * pawn, 2 * pawn),
-            ("c3d5", knight - 2 * pawn, 2 * pawn),
-            ("h2d6", 0, pawn),
-            ("d1d4", 0, pawn),
-            ("c3e4", knight, pawn),
-            ("c3b5", knight, pawn),
+            ("d1d5", rook - 2 * pawn, capture),
+            ("c3d5", knight - 2 * pawn, capture),
+            ("h2d6", 0, quiet),
+            ("d1d4", 0, quiet),
+            ("c3e4", knight, quiet),
+            ("c3b5", knight, quiet),
         ] {
             let most = lasts(loss, each);
             for depth in 1..=20 {
@@ -1539,11 +1542,17 @@ mod tests {
             [0, 1, 2, 3, 4, 6, 8, 64].map(doublings),
             [0, 0, 16, 24, 32, 40, 48, 96]
         );
-        let less = |depth, tried| plies_less(&Numbers::BEST, depth, tried, false);
+        let fixed = Numbers {
+            late_less: 200,
+            late_growth: 200,
+            ..Numbers::BEST
+        };
         assert_eq!(
-            [less(3, 3), less(6, 8), less(12, 19), less(20, 40)],
+            [(3, 3), (6, 8), (12, 19), (20, 40)]
+                .map(|(depth, tried)| plies_less(&fixed, depth, tried, false)),
             [1, 2, 3, 5]
         );
+        let less = |depth, tried| plies_less(&Numbers::BEST, depth, tried, false);
         for depth in 3..=100 {
             for tried in 3..218 {
                 let here = less(depth, tried);
@@ -1577,8 +1586,9 @@ mod tests {
             let count = |worker: &Worker<'_, _>, mv| worker.history[worker.history_index(mv)];
             worker.remember_quiet(quiet[0], 3, 0);
             worker.hold_against(&moves[..], 2);
-            assert_eq!(count(worker, quiet[0]), 144 - 64);
-            assert_eq!(count(worker, quiet[1]), -64);
+            let lesson = Numbers::BEST.lesson;
+            assert_eq!(count(worker, quiet[0]), lesson * 9 - lesson * 4);
+            assert_eq!(count(worker, quiet[1]), -lesson * 4);
             let other = moves.iter().copied().find(|&mv| is_forcing(mv)).unwrap();
             assert_eq!(count(worker, other), 0, "captures have their own");
             // What was tried in vain comes last, though all else is level.
