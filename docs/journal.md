@@ -295,3 +295,7 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - **What changed most:** quiet moves are given up at less than half the distance below the target, but more of the others are asked near the end of the depth.
 - **Four tests knew the old numbers by heart** and failed. They read them from the table now, so that the next tuning does not break them.
 - **Which of the nine made the gain was not measured.** A match stopped early by its own success also tends to flatter the winner a little.
+
+**Whether the position is improving, 2026-12-26** (step C10). All three uses at once **lost: -5 ± 6 Elo** against the tuned search in 6,820 games (1,536 won, 3,643 drawn, 1,641 lost; pairs 182, 853, 1,429, 780, 166; 8 s + 0.08, SPRT [0, 5] rejected; no crashes, no losses on time; about an hour of server time). A position improving was passed over 40 units sooner; one that was not got half as many quiet moves near the end of the depth, and half a ply less for late moves.
+- **The rule lost, not its code:** with the three amounts at nothing, the bench is that of the search without it, to the position.
+- **A likely reason, not shown:** the nine numbers were tuned the day before without this rule. It mostly leaves out more on top of them, and they were already where leaving out more had stopped winning.
