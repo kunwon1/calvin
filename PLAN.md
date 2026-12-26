@@ -128,7 +128,7 @@ The order follows the Chess Programming Wiki's "Search Progression". Each is imp
 - **C3. Null move, refined** (**done 2026-12-24:** +47 ± 17, `results/search-matches-2026-12-23/`): only when the evaluation is at least the target; a reduction that grows with depth.
 - **C4. Late move reductions by formula** (**done 2026-12-24:** +21 ± 11, same place; less for a good history stayed undecided at +4 ± 5 after 10,000 games and is left out, to be tried again after C6): growing with depth and with how late the move is (the logarithmic form), less for moves with a good history, more outside the main line.
 - **C5. History that also punishes** (**done 2026-12-24:** +14 ± 9, same place): when a quiet move ends a search, the quiet moves tried before it lose as much as it gains, with the bounded update the History Heuristic page describes.
-- **C6. Tuning by SPSA.** *After release 0.6.0 (decision 61). Prepared 2026-12-25: nine numbers are options in a build with the feature `tuning`; the recipe is in `docs/openbench.md`.* From here on, every number in the search is a named, tunable value, and a tuning run on our own games sets them. Use OpenBench's tuning (step F1) if it is up; otherwise a small tuner in tooling. Tune after C5 and again at the end of the step.
+- **C6. Tuning by SPSA** (**first tuning done 2026-12-26:** nine numbers, +28 ± 11 against 0.6.0 in 1,870 games on OpenBench; the recipe is in `docs/openbench.md`). From here on, every number in the search is a named, tunable value, and a tuning run on our own games sets them. Use OpenBench's tuning (step F1) if it is up; otherwise a small tuner in tooling. Tune after C5 and again at the end of the step.
 - **C7. Aspiration windows, and principal variation search at the root** (**done 2026-12-23:** +33 ± 19 against B4). Taken first (decision 59). A6 showed that each gains alone. Put both in, and test them together against neither.
 - **C8. Late move pruning and futility pruning** (**done 2026-12-24:** +62 ± 16 with kira-18, in 860 games on OpenBench).
 - **C9. Internal iterative reductions** (**done 2026-12-24:** +23 ± 10 with kira-18, in 2,210 games on OpenBench): a position with no remembered move is searched a ply less deeply.
@@ -140,7 +140,7 @@ The order follows the Chess Programming Wiki's "Search Progression". Each is imp
 - **C15. Repetition and the fifty-move rule in the table**: no table cut-offs in the main line, none when the fifty-move count is nearly up; a draw score when a repetition is one move away and the mover is behind. Take up only if the game review still shows leads ending in repetition or fifty-move draws.
 - **C16. Remove what no longer pays.** After C13, test again without the check extension and without killers, bounds [-5, 0]; what the search does as well without, goes.
 
-**Release 0.6.0 is done** (2026-12-25, decision 61), with kira-19, C3 to C5, C8, C9 and C11: about 3235 ± 23 on the CCRL Blitz scale (`results/game-review-calvin-0.6.0-2026-12-25/`). **Next: the tuning (C6).** The next game review needs opponents rated 3300 to 3500.
+**Release 0.6.0 is done** (2026-12-25, decision 61), with kira-19, C3 to C5, C8, C9 and C11: about 3235 ± 23 on the CCRL Blitz scale (`results/game-review-calvin-0.6.0-2026-12-25/`). **The first tuning (C6) is done** (2026-12-26). The next game review needs opponents rated 3300 to 3500.
 
 After every four or five kept items: a release (decision 37) and the game review, whose 700 games are also the match against the seven outside engines.
 

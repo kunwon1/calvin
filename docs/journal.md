@@ -277,3 +277,21 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 - **A measure that misleads against strong opponents:** the average centipawn loss rose from 13 to 17, though it fell for every kind of position from -3 to +10. Lost positions, where a step towards mate counts as thousands, make up the difference.
 - **Lynx 1.5.0 never played:** some of its 30 copies did not start, twice. It is off the list.
 - **Not measured:** 0.6.0 against 0.5.0 itself.
+
+**The first tuning of the search, 2026-12-26** (step C6). OpenBench's tuner played 40,040 games of Calvin against itself at 8 s + 0.08 on a rented server, in 9 h 12 min for about $8. Rounded, the numbers it found beat 0.6.0 by **28 ± 11 Elo** in 1,870 games (514 won, 991 drawn, 365 lost; pairs 28, 200, 370, 269, 68; 8 s + 0.08, SPRT [0, 5] accepted; half an hour of server time). No crashes, no losses on time in either.
+
+| Number | Before | Found | Used |
+|---|---|---|---|
+| `near` | 40 | 24.09 | 24 |
+| `far_ahead` | 75 | 62.04 | 62 |
+| `far_behind` | 100 | 41.05 | 41 |
+| `late_moves` | 4 | 7.70 | 8 |
+| `capture_loss` | 100 | 67.34 | 67 |
+| `quiet_loss` | 50 | 40.74 | 41 |
+| `late_less` | 200 | 194.32 | 194 |
+| `late_growth` | 200 | 222.79 | 223 |
+| `lesson` | 16 | 15.48 | 15 |
+
+- **What changed most:** quiet moves are given up at less than half the distance below the target, but more of the others are asked near the end of the depth.
+- **Four tests knew the old numbers by heart** and failed. They read them from the table now, so that the next tuning does not break them.
+- **Which of the nine made the gain was not measured.** A match stopped early by its own success also tends to flatter the winner a little.
