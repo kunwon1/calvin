@@ -64,27 +64,27 @@ macro_rules! numbers {
 numbers! {
     /// How far from the last depth's score the next one is looked for at
     /// first, in the network's units.
-    near = 40, 10 to 150;
+    near = 24, 10 to 150;
     /// How far above the target an evaluation must be for each ply left for a
     /// position to be passed over, in the network's units.
-    far_ahead = 75, 25 to 200;
+    far_ahead = 62, 25 to 200;
     /// How far below the target an evaluation must be for each ply left, and
     /// one more, for quiet moves to be left out, in the network's units.
-    far_behind = 100, 30 to 300;
+    far_behind = 41, 30 to 300;
     /// How many quiet moves are asked at least near the end of the depth.
-    late_moves = 4, 1 to 12;
+    late_moves = 8, 1 to 12;
     /// How much a capture may lose for each ply left, in hundredths of a pawn.
-    capture_loss = 100, 30 to 300;
+    capture_loss = 67, 30 to 300;
     /// The same for a quiet move.
-    quiet_loss = 50, 10 to 200;
+    quiet_loss = 41, 10 to 200;
     /// How much less deeply every late move is asked, in 256ths of a ply.
-    late_less = 200, 0 to 600;
+    late_less = 194, 0 to 600;
     /// How much that grows with the logarithms of the depth and of the place
     /// in the order, in thousandths.
-    late_growth = 200, 50 to 500;
+    late_growth = 223, 50 to 500;
     /// How much a quiet move's history changes at depth one; it grows with the
     /// square of the depth.
-    lesson = 16, 2 to 64;
+    lesson = 15, 2 to 64;
 }
 
 impl Default for Numbers {
