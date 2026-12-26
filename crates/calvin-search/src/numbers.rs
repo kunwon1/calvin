@@ -77,7 +77,7 @@ numbers! {
     late_moves = 8, 1 to 12;
     /// How many of them are asked if the position is not improving, in
     /// hundredths.
-    worse_moves = 50, 10 to 99;
+    worse_moves = 100, 10 to 100;
     /// How much a capture may lose for each ply left, in hundredths of a pawn.
     capture_loss = 67, 30 to 300;
     /// The same for a quiet move.
@@ -89,7 +89,7 @@ numbers! {
     late_growth = 223, 50 to 500;
     /// How much less deeply still if the position is not improving, in 256ths
     /// of a ply.
-    worse_less = 128, 0 to 400;
+    worse_less = 0, 0 to 400;
     /// How much a quiet move's history changes at depth one; it grows with the
     /// square of the depth.
     lesson = 15, 2 to 64;
@@ -114,7 +114,7 @@ mod tests {
             assert_eq!(numbers, Numbers::default(), "{name}");
             for edge in [*range.start(), *range.end()] {
                 assert!(numbers.set(name, edge), "{name}");
-                assert_ne!(numbers, Numbers::default(), "{name}");
+                assert_eq!(numbers == Numbers::default(), edge == value, "{name}");
             }
             let before = numbers;
             assert!(!numbers.set(name, range.start() - 1), "{name}");
