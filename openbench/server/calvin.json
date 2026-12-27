@@ -1,6 +1,6 @@
 {
     "source": "https://github.com/kunwon1/calvin",
-    "nps": 5000000,
+    "nps": 1500000,
     "build_path": "openbench",
     "build_compilers": "cargo>=1.100.0",
     "build_cpuflags": "",
