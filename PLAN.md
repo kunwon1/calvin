@@ -11,7 +11,7 @@ Calvin is a chess engine written from scratch in Rust: an alpha-beta search with
 | **Calvin** | The engine: rules, move generation, search, clock, UCI | Released, 0.6.0 (2026-12-25), about 3235 on the CCRL Blitz scale by our own estimate |
 | **Kira** | The learned evaluation: network, inference, self-play generator, trainer | In use; kira-19 is built in |
 | **Levy** | The testing harness: runs matches through a trusted outside runner | Runs learning rounds, network matches and build-against-build matches |
-| **Milton** | Self-generated endgame tablebases | Parked (decision 51) |
+| **Milton** | Self-generated endgame tablebases | Parked (decision 51), with a tentative plan in section 5 |
 | **Scruffles** | Reserved for the next thing that needs a name | Unassigned |
 
 Five standing principles govern every choice.
@@ -204,13 +204,27 @@ Close the gap to the top engines; the research bets are in `docs/background.md`,
 - **As many chess variants as possible, the eastern ones included,** such as xiangqi, shogi, janggi and makruk (old item 19). Each needs its own rules code and almost certainly its own network, trained from its own games; the eastern ones also need other boards, pieces and, in shogi, drops, which today's 64-square board cannot hold. Chess960 is the first, added on 2026-12-23 as a fun distraction from the plan (David); its starts could also be tried as a source of varied training games in step D.
 - **Calvin packaged with Linux distributions**, such as Debian, Fedora and Arch. Each has its own rules and its own people who decide. Look into early: what they ask of the network, which is data made by training and not source code, and a build without the internet, which the engine's lack of third-party crates should make easy.
 - **Calvin in the browser** (David, 2026-12-24): the engine compiled to WebAssembly or an equivalent, and a small chess app as a proof of concept, on a web page where anyone can play against Calvin. The engine runs on the visitor's own computer, so no server does the thinking. Look into early: the search's threads and clock, which a browser provides differently; the size of the network in the download; and the speed against the normal build. The rule against third-party crates in the engine stays, so what connects it to the page belongs in a crate of its own.
+- **Our own endgame tablebases, Milton** (David, 2026-12-26; *tentative*): exact results for every position with few pieces, like Syzygy's, worked out by our own code from the rules of chess alone. Decision 51 stands until David takes this up.
+  1. **Start with three pieces and go up from there.** King and pawn against king comes first, then the rest of the three-piece endings, then four pieces.
+  2. **Build them incrementally,** each ending from the smaller ones already finished, without rebuilding those. A pawn can promote, so exact results for king and pawn need king and queen, and king and rook, against king: those two small tables belong to the first step. A bishop or a knight alone cannot win, so those endings are simply draws.
+  3. **Store them efficiently,** probably in a binary format of our own. To choose: whether to keep only win, draw or loss, or also the distance to the win, and how to use symmetry to leave positions out.
+  4. **Test them against Syzygy for accuracy,** every position where the tables are small enough. Syzygy is only compared with: nothing of it goes into our tables, the engine or the training data. That use still needs a decision, as Stockfish's did (decision 45), because decision 7 excludes Syzygy.
+  5. **Then try them in training Kira.** Three networks, alike in everything but their data:
+
+     | Network | Training data |
+     |---|---|
+     | Kira-A | Self-play only |
+     | Kira-B | Self-play and positions from our tablebases |
+     | Kira-C | Self-play, with games decided by our tablebases once they reach one |
+
+     Measure which plays best, both with and without the tablebases during games. The hope is that Kira learns the opposition, zugzwang, fortresses, bishops of the wrong colour, the drawing exceptions of rook pawns, king races, and the difference between being ahead in material and being able to win, all derived from the rules of chess. Three pieces can teach only some of these: the bishop of the wrong colour, for one, needs four.
 
 **Parked.** Not scheduled. Each keeps its notes in `docs/background.md`.
 
 | What | Why parked |
 |---|---|
 | Our own CUDA trainer (`kira-cuda`) | Dropped, decision 48 |
-| Milton, our own endgame tablebases | A very large detour for a few Elo, decision 51 |
+| Milton, our own endgame tablebases | A very large detour for a few Elo, decision 51; a tentative plan is among the goals above |
 | A home-built coordinator and worker for other people's computers (old item 18) | OpenBench does it, decision 55 |
 | A research round on extra features, and a self-made opening book (old item 20) | After step C |
 | A self-hosted CI runner | Was for GPU tests |
