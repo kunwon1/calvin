@@ -69,7 +69,7 @@ numbers! {
     /// position to be passed over, in the network's units.
     far_ahead = 62, 25 to 200;
     /// How much less that is, all plies together, if the position is improving.
-    better_ahead = 0, 0 to 120;
+    better_ahead = 40, 0 to 120;
     /// How far below the target an evaluation must be for each ply left, and
     /// one more, for quiet moves to be left out, in the network's units.
     far_behind = 41, 30 to 300;
