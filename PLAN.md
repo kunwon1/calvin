@@ -132,7 +132,7 @@ The order follows the Chess Programming Wiki's "Search Progression". Each is imp
 - **C7. Aspiration windows, and principal variation search at the root** (**done 2026-12-23:** +33 ± 19 against B4). Taken first (decision 59). A6 showed that each gains alone. Put both in, and test them together against neither.
 - **C8. Late move pruning and futility pruning** (**done 2026-12-24:** +62 ± 16 with kira-18, in 860 games on OpenBench).
 - **C9. Internal iterative reductions** (**done 2026-12-24:** +23 ± 10 with kira-18, in 2,210 games on OpenBench): a position with no remembered move is searched a ply less deeply.
-- **C10. Whether the position is improving**, as an input to C2, C4 and C8. *All three at once lost on 2026-12-26: -5 ± 6 Elo in 6,820 games on OpenBench. Next: each one alone.*
+- **C10. Whether the position is improving**, as an input to C2 and C4 (**done 2026-12-27:** +3 ± 2.5 in 31,962 games on OpenBench). Alone, each of the two gained about 5. As an input to C8 it gained nothing, and with it all three together lost, so it is left out there.
 - **C11. Pruning by exchange evaluation in the main search** (**done 2026-12-24:** +29 ± 11 with kira-18, in 1,796 games on OpenBench).
 - **C12. Continuation history**: how good a move has been after the move before it.
 - **C13. History pruning, singular extensions, and what follows them** in the published list.

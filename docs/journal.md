@@ -309,3 +309,17 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 | WebAssembly without | 0.58 to 0.60 million |
 
 The program is 1.4 MB, or 0.4 MB compressed as servers send it. Played by hand in the built-in browser, both ways of using the page work: moves by click and drag, promotion, taking back, both colours, pausing, a phone's width, dark mode, and a game of Calvin against itself to its end. The page's script has no automatic tests yet; what it is told by `calvin-web` does.
+
+**Improving, one use at a time and then the two that won, 2026-12-26 and 27** (step C10). All against the tuned search, on OpenBench at 8 s + 0.08, SPRT [0, 5], with no crashes and no losses on time:
+
+| What asks whether the position is improving | Games | Won, drawn, lost | Pairs (0, ½, 1, 1½, 2 points) | Elo | Result |
+|---|---|---|---|---|---|
+| Passing over a position that is far ahead: 40 units sooner if so | 12,648 | 2,998, 6,848, 2,802 | 301, 1,468, 2,596, 1,652, 307 | +5.4 ± 4.0 | accepted |
+| Late moves: a quarter of a ply less if not | 11,646 | 2,766, 6,309, 2,571 | 285, 1,327, 2,410, 1,510, 291 | +5.8 ± 4.2 | accepted |
+| Quiet moves near the end of the depth: fewer if not | 24,650 | 5,743, 13,222, 5,685 | 613, 2,940, 5,178, 2,969, 627 | +0.8 ± 2.9 | undecided so far |
+| **The first two together** | **31,962** | **7,349, 17,548, 7,065** | **678, 3,843, 6,748, 3,941, 771** | **+3.1 ± 2.5** | **accepted, kept** |
+
+- **The two gains do not add up.** Together they measure no more than either alone, though the margins are too wide to say how much is lost. A match that ends when it succeeds also flatters the winner, and the longest match here is the one to trust: about 3 Elo.
+- **The third use is left out of the code.** With it switched off, the bench is that of the build that won, 466,722.
+- **Splitting the rule up was worth it.** All three at once had lost. The late-move share was also halved, from half a ply, so what the third use alone cost is not shown.
+- **Cost:** two servers of about 5 hours 40 minutes each, at most $5.17 each, and $0.86 for one that waited in vain for its password.
