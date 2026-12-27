@@ -299,3 +299,13 @@ The ten new rounds gave nine networks that won their matches. The best, kira-9, 
 **Whether the position is improving, 2026-12-26** (step C10). All three uses at once **lost: -5 ± 6 Elo** against the tuned search in 6,820 games (1,536 won, 3,643 drawn, 1,641 lost; pairs 182, 853, 1,429, 780, 166; 8 s + 0.08, SPRT [0, 5] rejected; no crashes, no losses on time; about an hour of server time). A position improving was passed over 40 units sooner; one that was not got half as many quiet moves near the end of the depth, and half a ply less for late moves.
 - **The rule lost, not its code:** with the three amounts at nothing, the bench is that of the search without it, to the position.
 - **A likely reason, not shown:** the nine numbers were tuned the day before without this rule. It mostly leaves out more on top of them, and they were already where leaving out more had stopped winning.
+
+**Calvin in a browser, 2026-12-26.** Compiled to WebAssembly as an ordinary program that reads and writes text (WASI), Calvin needed no change: its bench is 493,451 positions there too. Speed on the development PC, running in Node:
+
+| Build | Positions a second |
+|---|---|
+| The normal program | 1.35 to 1.47 million |
+| WebAssembly with vector instructions | 1.07 to 1.12 million |
+| WebAssembly without | 0.58 to 0.60 million |
+
+The program is 1.4 MB, or 0.4 MB compressed as servers send it. Played by hand in the built-in browser, both ways of using the page work: moves by click and drag, promotion, taking back, both colours, pausing, a phone's width, dark mode, and a game of Calvin against itself to its end. The page's script has no automatic tests yet; what it is told by `calvin-web` does.

@@ -8,6 +8,7 @@ This describes the code as it is. [`PLAN.md`](PLAN.md) section 4 describes where
 | `calvin-search` | Looking ahead: search, transposition table, time management | `calvin-core` |
 | `kira-net` | Kira, the evaluation network, and its files | `calvin-core`, `calvin-search` |
 | `calvin` | The engine program: talks to chess programs and puts the parts together | All of the above |
+| `calvin-web` | Calvin for a web page: answers one request at a time, with the rules of chess for a page that knows none | `calvin`, `calvin-core`, `calvin-search` |
 | `kira-datagen` | Plays Calvin against itself and writes down positions and results | `calvin-core`, `calvin-search`, `kira-net` |
 | `kira-train` | Finds the weights that best predict the results | `calvin-core`, `kira-datagen`, `kira-net` |
 | `levy` | Runs matches between networks or builds, and whole learning rounds; not part of the engine | `kira-datagen`, `kira-net`, `kira-train` |
@@ -60,6 +61,14 @@ A network with two views of the board, one from each player's side, 64 numbers i
 - **A network file** holds a version, the size of the hidden layer and the weights.
 
 The best network from `networks/` is built into Calvin. A test makes sure it is the newest.
+
+## calvin-web and web
+
+- **The page (`web/`) knows no chess.** It draws the board and sends the moves of the game so far to `calvin-web`, which answers with the position, the legal moves, the moves as people write them, the result if there is one and, if asked, Calvin's thoughts and move. All of it is text, one fact on a line.
+- **The program is an ordinary one** that reads and writes text, compiled for `wasm32-wasip1`. `web/worker.js` provides the few system functions it asks for. The usual way, functions that the page can call, needs outside crates or `unsafe` attributes.
+- **Every request is a run of its own, on one thread.** A running program can only be handed more input by sharing memory between threads, and GitHub's pages do not send the headers browsers want for that. So nothing is remembered from one move to the next.
+- **In the first eight plies Calvin picks among its four best moves,** if they are within a quarter of a pawn of the best, so that games differ.
+- **`cargo xtask web`** builds it all into `target/web`, with vector instructions, which make it nearly twice as fast.
 
 ## kira-datagen
 

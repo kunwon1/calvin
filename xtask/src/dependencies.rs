@@ -6,7 +6,13 @@
 use crate::{TaskError, TaskResult, problems, shell};
 
 /// The crates the shipped engine may contain. All of them forbid `unsafe`.
-const ENGINE_CRATES: [&str; 4] = ["calvin", "calvin-core", "calvin-search", "kira-net"];
+const ENGINE_CRATES: [&str; 5] = [
+    "calvin",
+    "calvin-core",
+    "calvin-search",
+    "calvin-web",
+    "kira-net",
+];
 
 /// Checks licences and advisories, then what goes into the engine itself.
 pub fn check() -> TaskResult {
@@ -19,7 +25,8 @@ fn engine_problems() -> Result<Vec<String>, TaskError> {
     let arguments = [
         "tree",
         "--package",
-        "calvin",
+        // Everything the engine is made of, and the browser version with it.
+        "calvin-web",
         "--edges",
         "normal,build",
         "--prefix",

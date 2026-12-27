@@ -23,6 +23,7 @@ mod self_play;
 mod shell;
 mod source;
 mod vectorised;
+mod web;
 
 use std::fmt;
 use std::io::{self, Write};
@@ -118,6 +119,8 @@ enum Task {
     /// Tool: read out of Kira what the pieces are worth and write it to
     /// calvin-search. To be run whenever the engine gets a new network.
     FindPieceValues,
+    /// Tool: build the page on which Calvin plays in a browser.
+    Web,
     /// Rented servers (`OVHcloud` project calvin-dev; none lives over 12 hours).
     #[command(subcommand)]
     Cloud(CloudTask),
@@ -276,6 +279,7 @@ fn execute(task: Task) -> TaskResult {
             piece_values::find_positions(POSITIONS, GAMES, NODES)
         }
         Task::FindPieceValues => piece_values::find_values(piece_values::VALUES),
+        Task::Web => web::build(),
         Task::Cloud(task) => execute_cloud(task),
     }
 }

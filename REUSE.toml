@@ -14,3 +14,9 @@ SPDX-License-Identifier = "GPL-3.0-or-later"
 path = ["openings/8moves_v3.pgn"]
 SPDX-FileCopyrightText = "The contributors to the Stockfish books repository"
 SPDX-License-Identifier = "CC0-1.0"
+
+# The drawings of the chess pieces on the web page. See PROVENANCE.md.
+[[annotations]]
+path = ["web/pieces/LICENSE.txt", "web/pieces/bb.svg", "web/pieces/bk.svg", "web/pieces/bn.svg", "web/pieces/bp.svg", "web/pieces/bq.svg", "web/pieces/br.svg", "web/pieces/wb.svg", "web/pieces/wk.svg", "web/pieces/wn.svg", "web/pieces/wp.svg", "web/pieces/wq.svg", "web/pieces/wr.svg"]
+SPDX-FileCopyrightText = "2006 Colin M. L. Burnett"
+SPDX-License-Identifier = "BSD-3-Clause"

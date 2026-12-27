@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 David Moore
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "calvin-web"
+description = "Calvin for a web page: plays, and tells the page the rules"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+calvin.workspace = true
+calvin-core.workspace = true
+calvin-search.workspace = true
+
+[lints]
+workspace = true

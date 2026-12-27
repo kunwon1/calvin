@@ -131,6 +131,7 @@ Following the Rust API Guidelines:
 | `calvin-core` | Board, pieces, moves, move generation, position text format | Forbidden |
 | `calvin-search` | Alpha-beta, transposition table, time management | Forbidden |
 | `calvin` (binary) | UCI front-end, `bench` | Forbidden |
+| `calvin-web` | Calvin for the web page in `web/`: the rules and Calvin's moves as plain text | Forbidden |
 | `kira-net` | Network definition and inference | Forbidden |
 | `kira-datagen` | Self-play game generator | Forbidden |
 | `kira-train` | CPU reference trainer, optimiser, export | Forbidden |

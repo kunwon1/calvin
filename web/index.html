@@ -1,0 +1,62 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 David Moore -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Calvin plays chess</title>
+  <meta name="description" content="Play against the chess engine Calvin, or watch it play itself. It runs entirely in your browser.">
+  <link rel="icon" href="pieces/wn.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="page.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Calvin</h1>
+    <nav>
+      <a href="#play">Play against Calvin</a>
+      <a href="#watch">Watch Calvin play itself</a>
+    </nav>
+  </header>
+  <main>
+    <section class="table" aria-label="Chessboard">
+      <div class="bar" aria-hidden="true"><div id="white-share"></div></div>
+      <div id="board"></div>
+      <dialog id="promotion" aria-label="Promote the pawn to"></dialog>
+    </section>
+    <section class="side">
+      <p id="status" role="status">Loading Calvin…</p>
+      <div class="controls">
+        <button id="new" type="button">New game</button>
+        <button id="undo" type="button" class="play-only">Take back</button>
+        <button id="colour" type="button" class="play-only">Play Black</button>
+        <button id="pause" type="button" class="watch-only">Pause</button>
+        <button id="flip" type="button">Turn the board</button>
+        <label>Calvin thinks for
+          <select id="time">
+            <option value="300">0.3 seconds</option>
+            <option value="1000" selected>1 second</option>
+            <option value="3000">3 seconds</option>
+            <option value="10000">10 seconds</option>
+          </select>
+          a move
+        </label>
+      </div>
+      <h2>What Calvin thinks</h2>
+      <p class="thought"><strong id="score">–</strong> <span id="effort"></span></p>
+      <p id="line"></p>
+      <h2>Moves</h2>
+      <ol id="moves"></ol>
+    </section>
+  </main>
+  <footer>
+    <p>Calvin <span id="version"></span> taught itself to judge positions by playing
+      against itself, starting from nothing but the rules of chess. It runs entirely in your browser, on one
+      thread, so it is weaker here than <a href="https://github.com/kunwon1/calvin">the real program</a>.</p>
+    <p>Free software under the GPL, version 3 or later. Pieces drawn by
+      <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces/Standard_transparent">Colin M. L. Burnett</a>
+      (<a href="pieces/LICENSE.txt">licence</a>).</p>
+  </footer>
+</body>
+</html>
