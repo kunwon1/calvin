@@ -5,6 +5,10 @@
 [![Licence: GPL-3.0-or-later](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue)](LICENSE)
 [![Blitz rating on Lichess](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Flichess.org%2Fapi%2Fuser%2Fcalvinbot9000&query=%24.perfs.blitz.rating&label=lichess%20blitz&color=blue)](https://lichess.org/@/calvinbot9000)
 
+### ♞ [Play against Calvin now](https://kunwon1.github.io/calvin/#play) · [Watch Calvin play itself](https://kunwon1.github.io/calvin/#watch)
+
+Both run entirely in your browser, with nothing to install.
+
 **Calvin is written with an AI assistant.** The code in this repository is written by Claude, an AI model made by Anthropic, under the direction of David Moore, who sets the goals and makes the design decisions.
 
 Calvin is given the rules of chess and nothing else. Its evaluation is learned entirely from games it plays against itself, starting from random numbers. No code or data from other chess engines is copied into it, and [`PROVENANCE.md`](PROVENANCE.md) records the paper or description each technique was implemented from.
@@ -39,6 +43,10 @@ Ready-built programs for Windows and Linux are on the [releases page](https://gi
 ## Play it on Lichess
 
 Calvin plays on Lichess as [calvinbot9000](https://lichess.org/@/calvinbot9000), a bot account that plays the latest release and announces its version when a game starts. Anyone can challenge it to bullet, blitz or rapid, rated or casual, at normal chess. Its rating there is one more outside measure of its strength; it is new, so the rating is still settling. Every finished game is published, by version, in [calvin-archives](https://github.com/kunwon1/calvin-archives).
+
+## In the browser
+
+The [page](https://kunwon1.github.io/calvin/) runs the newest version from `main`, compiled to WebAssembly. It searches exactly as the ordinary program does, but on one thread, at up to three quarters of the speed, and it forgets what it found between moves, so it is somewhat weaker. `cargo xtask web` builds it into `target/web`, from where any web server can offer it.
 
 ## Running it
 
