@@ -90,6 +90,11 @@ numbers! {
     /// How much a quiet move's history changes at depth one; it grows with the
     /// square of the depth.
     lesson = 15, 2 to 64;
+    /// How much it counts how a quiet move has done as an answer to the move
+    /// just played, in hundredths of how it has done in general.
+    answer_share = 100, 0 to 300;
+    /// The same for how it has done as a sequel to the side's own last move.
+    sequel_share = 100, 0 to 300;
 }
 
 impl Default for Numbers {

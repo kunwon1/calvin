@@ -27,6 +27,7 @@ mod game;
 mod limits;
 mod numbers;
 mod piece_values;
+mod replies;
 mod score;
 mod search;
 mod stop;

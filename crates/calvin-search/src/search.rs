@@ -18,6 +18,7 @@ use crate::exchange::{exchange, gain, value};
 use crate::game::Game;
 use crate::limits::Limits;
 use crate::numbers::Numbers;
+use crate::replies::{MOST, Replies, Step, adjust};
 use crate::score::{MAX_PLY, Score};
 use crate::stop::StopSignal;
 use crate::table::{Bound, Entry, TranspositionTable, brief};
@@ -233,6 +234,9 @@ struct Worker<'a, E: Evaluator> {
     /// The evaluator's notes on the positions that led here, the current one
     /// last. Kept in a pile so that none has to be copied to come back to it.
     states: Vec<E::State>,
+    /// The steps that led here from where the search began, the last one last,
+    /// and nothing for a pass.
+    steps: Vec<Option<Step>>,
     /// For each ply, the evaluation of the position there, or nothing in check.
     evaluations: Vec<Option<i32>>,
     nodes: u64,
@@ -245,6 +249,8 @@ struct Worker<'a, E: Evaluator> {
     /// For each side and each pair of squares, how often a quiet move between
     /// them ended a search, weighted by depth.
     history: Vec<i32>,
+    /// The same for each pair of steps a ply or two apart.
+    replies: Replies,
     /// For each kind of piece, square and kind of piece taken, how often such
     /// a capture ended a search, weighted by depth.
     captures: Vec<i32>,
@@ -263,12 +269,14 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             start: Instant::now(),
             game: game.clone(),
             states: vec![search.evaluator.start(game.position())],
+            steps: Vec::new(),
             evaluations: vec![None; usize::from(MAX_PLY) + 1],
             nodes: 0,
             has_answer: false,
             lines: vec![Vec::new(); usize::from(MAX_PLY) + 1],
             killers: vec![[0; 2]; usize::from(MAX_PLY) + 1],
             history: vec![0; 2 * 4096],
+            replies: Replies::new(),
             captures: vec![0; CAPTURES],
             orders: vec![Vec::new(); usize::from(MAX_PLY) + 1],
             ranked: Vec::new(),
@@ -452,12 +460,21 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         let evaluator = self.search.evaluator;
         let state = evaluator.play(self.state(), self.game.position(), mv);
         self.states.push(state);
+        self.steps.push(Some(Step::new(self.game.position(), mv)));
         self.game.play(mv)
     }
 
     fn take_back(&mut self, mv: Move, undo: Undo) {
         self.game.take_back(mv, undo);
         self.states.pop();
+        self.steps.pop();
+    }
+
+    /// The step just taken, by the other side, and the one before that, by the
+    /// side to move, as far as the search knows them.
+    fn steps_before(&self) -> [Option<Step>; 2] {
+        let mut steps = self.steps.iter().rev().copied();
+        [(); 2].map(|()| steps.next().flatten())
     }
 
     /// The evaluator's notes on the current position.
@@ -863,6 +880,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             return None;
         }
         let undo = self.game.pass();
+        self.steps.push(None);
         let reply = self.node(
             depth_after_passing(depth),
             ply + 1,
@@ -870,6 +888,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             -beta.just_below(),
         );
         self.game.unpass(undo);
+        self.steps.pop();
         let score = -reply?;
         // A checkmate found after a pass is not proven, so it is not claimed.
         (score >= beta).then_some(if score.plies_to_mate().is_some() {
@@ -892,15 +911,33 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             killers[1] = killers[0];
             killers[0] = brief(mv);
         }
+        self.learn(mv, self.lesson(depth));
+    }
+
+    /// Moves every count of a quiet move of the side to move up or down.
+    fn learn(&mut self, mv: Move, by: i32) {
         let index = self.history_index(mv);
-        let lesson = self.lesson(depth);
-        adjust(&mut self.history[index], lesson);
+        adjust(&mut self.history[index], by);
+        let step = Step::new(self.game.position(), mv);
+        for before in self.steps_before() {
+            self.replies.adjust(before, step, by);
+        }
+    }
+
+    /// How well a quiet move of the side to move has done, in general and
+    /// after the steps before it.
+    fn promise(&self, mv: Move, [last, own]: [Option<Step>; 2]) -> i32 {
+        let step = Step::new(self.game.position(), mv);
+        let numbers = &self.search.numbers;
+        let answer = self.replies.count(last, step) * numbers.answer_share;
+        let sequel = self.replies.count(own, step) * numbers.sequel_share;
+        self.history[self.history_index(mv)] + (answer + sequel) / 100
     }
 
     /// How much a search of some depth says about a quiet move.
     fn lesson(&self, depth: u8) -> i32 {
         let depth = i32::from(depth);
-        (self.search.numbers.lesson * depth * depth).min(MOST_HISTORY / 8)
+        (self.search.numbers.lesson * depth * depth).min(MOST / 8)
     }
 
     /// Notes that quiet moves were tried in vain before the one that ended the
@@ -908,8 +945,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
     fn hold_against(&mut self, tried: &[Move], depth: u8) {
         let lesson = self.lesson(depth);
         for &mv in tried.iter().filter(|&&mv| !is_forcing(mv)) {
-            let index = self.history_index(mv);
-            adjust(&mut self.history[index], -lesson);
+            self.learn(mv, -lesson);
         }
     }
 
@@ -936,7 +972,8 @@ impl<'a, E: Evaluator> Worker<'a, E> {
     ///    searches most often;
     /// 3. the quiet moves that ended searches at this ply lately;
     /// 4. captures and promotions that lose material, in the same order;
-    /// 5. the other quiet moves, those that ended searches most often first.
+    /// 5. the other quiet moves, those that ended searches most often first,
+    ///    in general and after the last two moves.
     ///
     /// Without `all`, only the captures and promotions that do not lose
     /// material are listed.
@@ -949,6 +986,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         let mut ranked = mem::take(&mut self.ranked);
         order.clear();
         ranked.clear();
+        let before = self.steps_before();
         for (place, &mv) in (0..).zip(moves.iter()) {
             let brief = brief(mv);
             let position = self.game.position();
@@ -970,10 +1008,12 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             } else if brief == self.killers[ply][1] {
                 turn(Stage::Killer, 0, 0, place)
             } else {
-                {
-                    let count = self.history[self.history_index(mv)];
-                    turn(Stage::Quiet, 0, MOST_HISTORY + count, place)
-                }
+                turn(
+                    Stage::Quiet,
+                    0,
+                    LEAST_PROMISE + self.promise(mv, before),
+                    place,
+                )
             };
             ranked.push((turn, mv));
         }
@@ -1056,14 +1096,8 @@ const fn doublings(number: u32) -> u32 {
     whole * 16 + part - 16
 }
 
-/// The furthest a quiet move's history goes, either way.
-const MOST_HISTORY: i32 = 1 << 14;
-
-/// Moves a count up or down, less the further it already is that way, so it
-/// never passes `MOST_HISTORY` and old experience fades.
-const fn adjust(count: &mut i32, by: i32) {
-    *count += by - *count * by.abs() / MOST_HISTORY;
-}
+/// More than any quiet move can have against it, whatever the shares.
+const LEAST_PROMISE: i32 = 7 * MOST;
 
 /// Counts a move that ended a search `depth` deep.
 fn remember(counts: &mut [i32], index: usize, depth: u8) {
@@ -1717,12 +1751,51 @@ mod tests {
                 worker.hold_against(&quiet[1..2], 100);
             }
             let ends = [quiet[0], quiet[1]].map(|mv| count(worker, mv));
-            assert!(ends[0] > MOST_HISTORY * 9 / 10 && ends[0] <= MOST_HISTORY);
-            assert!(ends[1] < -MOST_HISTORY * 9 / 10 && ends[1] >= -MOST_HISTORY);
+            assert!(ends[0] > MOST * 9 / 10 && ends[0] <= MOST);
+            assert!(ends[1] < -MOST * 9 / 10 && ends[1] >= -MOST);
             for _ in 0..40 {
                 worker.hold_against(&quiet[..1], 100);
             }
             assert!(count(worker, quiet[0]) < 0, "old experience fades");
+        });
+    }
+
+    #[test]
+    fn quiet_moves_are_judged_by_the_moves_before_them() {
+        ask(MIDDLEGAME, |worker| {
+            let [first, second] = {
+                let moves = worker.game.position().legal_moves();
+                let mut quiet = moves.iter().copied().filter(|&mv| !is_forcing(mv));
+                [quiet.next().unwrap(), quiet.next().unwrap()]
+            };
+            let quiet_reply = |worker: &Worker<'_, _>| {
+                let moves = worker.game.position().legal_moves();
+                *moves.iter().rfind(|&&mv| !is_forcing(mv)).unwrap()
+            };
+            let undo = worker.play(first);
+            let reply = quiet_reply(worker);
+            worker.learn(reply, 100);
+            let before = worker.steps_before();
+            assert!(before[0].is_some() && before[1].is_none());
+            let share = Numbers::BEST.answer_share;
+            assert_eq!(worker.promise(reply, before), 100 + share);
+            let moves = worker.game.position().legal_moves();
+            assert_eq!(worker.ordered(&moves, 0, 5, true).len(), moves.len());
+            // Two plies on, the first move is the side's own last one.
+            let undo_reply = worker.play(reply);
+            let sequel = quiet_reply(worker);
+            worker.learn(sequel, 100);
+            let before = worker.steps_before();
+            assert!(before[0].is_some() && before[1].is_some());
+            let both = share + Numbers::BEST.sequel_share;
+            assert_eq!(worker.promise(sequel, before), 100 + both);
+            worker.take_back(reply, undo_reply);
+            worker.take_back(first, undo);
+            // After another move, only what is known in general counts.
+            let undo = worker.play(second);
+            assert_eq!(worker.promise(reply, worker.steps_before()), 100);
+            worker.take_back(second, undo);
+            assert_eq!(worker.steps_before(), [None, None]);
         });
     }
 
