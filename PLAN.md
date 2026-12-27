@@ -190,7 +190,7 @@ Each item is a new network, trained on the data of step D and kept by a match at
 - **F3. Unbalanced test openings** (a published set such as UHO) once more than about half of test games are drawn; logged in `PROVENANCE.md` like the present set.
 - **F4. Mutation testing** in the scheduled workflow, and signed release files, both promised in `docs/standards.md` and not yet there.
 - **F5. Rating lists.** Read each list's rules on originality and disclosure, state how Calvin meets them, and submit.
-- **F6. Syzygy tablebases:** David decides (decision 51). They are exact results for positions of up to seven pieces, allowed by every list, worth a few Elo.
+- **F6. Syzygy tablebases:** decided, never in games (decision 62). Any tablebases Calvin plays with are its own (section 5).
 
 ### Step G. Frontier
 
@@ -208,7 +208,7 @@ Close the gap to the top engines; the research bets are in `docs/background.md`,
   1. **Start with three pieces and go up from there.** King and pawn against king comes first, then the rest of the three-piece endings, then four pieces.
   2. **Build them incrementally,** each ending from the smaller ones already finished, without rebuilding those. A pawn can promote, so exact results for king and pawn need king and queen, and king and rook, against king: those two small tables belong to the first step. A bishop or a knight alone cannot win, so those endings are simply draws.
   3. **Store them efficiently,** probably in a binary format of our own. To choose: whether to keep only win, draw or loss, or also the distance to the win, and how to use symmetry to leave positions out.
-  4. **Test them against Syzygy for accuracy,** every position where the tables are small enough. Syzygy is only compared with: nothing of it goes into our tables, the engine or the training data. That use still needs a decision, as Stockfish's did (decision 45), because decision 7 excludes Syzygy.
+  4. **Test them against Syzygy for accuracy,** every position where the tables are small enough. Syzygy is only compared with: nothing of it goes into our tables, the engine or the training data. It is an outside testing tool, as Stockfish is (decision 62).
   5. **Then try them in training Kira.** Three networks, alike in everything but their data:
 
      | Network | Training data |
@@ -234,7 +234,7 @@ Close the gap to the top engines; the research bets are in `docs/background.md`,
 1. **Where OpenBench runs** (issue 6): answered, on a small rented server that is always on (decision 57). Its price is still to be approved.
 2. **The budget for step D:** generating 100 million positions and more is tens of dollars, not cents.
 3. **Overflow checks in released builds:** answered, they stay (decision 56).
-4. **Syzygy** (F6).
+4. **Syzygy** (F6): answered, never in games, only to test our own tablebases (decision 62).
 5. **How far trust's precedence reaches** (`docs/standards.md`, section 9): the working reading is tools and test data around the engine only.
 6. **The yardstick for the Stockfish goal** is proposed, not agreed (`docs/background.md`). It does not matter for a long time.
 7. **Branch protection on `main`:** answered. David turned it on on 2026-12-21: every CI job must pass first, for administrators too, with no force pushes. `CONTRIBUTING.md` says how to push.

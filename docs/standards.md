@@ -29,7 +29,7 @@ Rules:
 3. **Sources we work from:** the rules of chess, published papers, and prose descriptions of techniques. We do not read other engines' source to implement a feature.
 4. **Provenance log.** Each technique gets a line in `PROVENANCE.md` naming the paper or description it was implemented from.
 
-Consequences: no Syzygy tablebases for now (decisions 7 and 51). A general training framework is tooling, not chess data, and may be adopted when our own trainer becomes the limit, as long as it trains only on our own games (decision 48).
+Consequences: no Syzygy tablebases in the engine, in games, in training or in tuning; they may only test our own tablebases, from outside (decisions 7 and 62). A general training framework is tooling, not chess data, and may be adopted when our own trainer becomes the limit, as long as it trains only on our own games (decision 48).
 
 **Test openings: trust overrides the sourcing rule (decided 2026-12-19).** Levy uses standard published opening sets to start test games, because that is the choice that is best for community trust: our results are then comparable with everyone else's. This overrides the earlier decision that test openings come from our own generator. They never enter the engine and never touch training: self-play games that produce Kira's training data start from positions made by our own generator, with no external opening set involved.
 
