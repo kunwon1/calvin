@@ -19,9 +19,10 @@ use calvin_core::{Position, Rng};
 use calvin_search::{Game, Limits, Search, StopSignal, TableError, TranspositionTable};
 
 /// How many plies more than the checkmate's length the full search may need.
-/// Measured on these positions, 2026-12-21: one ply is not enough for some,
-/// two is for all.
-const SLACK: u8 = 2;
+/// Measured on 15 times as many positions, 2026-12-27: two plies are not
+/// enough for one or two of about 450 checkmates, with or without history
+/// pruning. Three are for all.
+const SLACK: u8 = 3;
 
 /// Whether the player to move can force checkmate within `moves` moves.
 fn can_mate(position: &mut Position, moves: u8) -> bool {

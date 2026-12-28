@@ -556,7 +556,8 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             let ordinary = !is_forcing(mv) && !killers.contains(&brief(mv));
             if worth_trying < usize::MAX
                 && !best.is_lost()
-                && (ordinary && tried >= worth_trying || self.loses_too_much(mv, depth))
+                && (ordinary && (tried >= worth_trying || self.has_poor_record(mv, depth))
+                    || self.loses_too_much(mv, depth))
                 && !self.gives_check(mv)
             {
                 continue;
@@ -813,6 +814,13 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             usize::try_from(numbers.late_moves).unwrap_or(0)
                 + usize::from(depth) * usize::from(depth)
         }
+    }
+
+    /// Whether a quiet move has been tried in vain so often that it is
+    /// unlikely to do better now (history pruning).
+    fn has_poor_record(&self, mv: Move, depth: u8) -> bool {
+        let limit = self.search.numbers.poor_record * i32::from(depth);
+        self.experience.history[self.history_index(mv)] < -limit
     }
 
     /// Whether a move gives away more material than the plies left are likely
@@ -1482,6 +1490,38 @@ mod tests {
         assert_eq!(near(MIDDLEGAME, 1, -Score::mated_at(4)), usize::MAX);
         let in_check = "4k3/8/8/8/8/8/4r3/4K3 w - - 0 1";
         assert_eq!(near(in_check, 1, Score::DRAW), usize::MAX);
+    }
+
+    #[test]
+    fn quiet_moves_with_a_poor_record_are_left_out() {
+        let searched = |record: i32, exact: bool, wide: bool| {
+            let table = TranspositionTable::new(0).unwrap();
+            let stop = StopSignal::default();
+            let evaluator = |_: &Position| 0;
+            let mut search = Search::new(&evaluator, &table, &stop);
+            if exact {
+                search = search.without_reductions();
+            }
+            let limits = Limits::default();
+            let game = Game::new(Position::start());
+            let mut worker = Worker::new(&search, &limits, &game);
+            worker.experience.history.fill(record);
+            // Every move scores 0, just short of the target, so all that are
+            // worth trying are tried.
+            let alpha = Score::DRAW;
+            let beta = alpha.just_above();
+            let beta = if wide { beta.just_above() } else { beta };
+            worker.node(1, 1, alpha, beta);
+            worker.nodes
+        };
+        let limit = -Numbers::BEST.poor_record;
+        let all = searched(0, false, false);
+        assert_eq!(searched(limit, false, false), all);
+        // Only the first is left, which is always tried.
+        assert_eq!(searched(limit - 1, false, false), 2);
+        // Not in the main line, nor in an exact search.
+        assert_eq!(searched(limit - 1, false, true), searched(0, false, true));
+        assert_eq!(searched(limit - 1, true, false), searched(0, true, false));
     }
 
     #[test]

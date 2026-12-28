@@ -75,6 +75,9 @@ numbers! {
     far_behind = 41, 30 to 300;
     /// How many quiet moves are asked at least near the end of the depth.
     late_moves = 8, 1 to 12;
+    /// How far below nothing a quiet move's history must be for each ply left
+    /// for the move to be left out.
+    poor_record = 25, 1 to 400;
     /// How much a capture may lose for each ply left, in hundredths of a pawn.
     capture_loss = 67, 30 to 300;
     /// The same for a quiet move.
