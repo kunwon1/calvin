@@ -365,3 +365,8 @@ The program is 1.4 MB, or 0.4 MB compressed as servers send it. Played by hand i
 - **Positions needed: no change.** On the same 280 whole games to depth 9, both changes together need 2.5 ± 1.6% fewer than `main`, and the kept counts alone 2.5 ± 1.8%. The order can differ a little, because the others are now ordered by what the first move's search has taught.
 - **Cycles are a better measure of speed than the clock or processor time**, whose margins were about 4% for the same question.
 - Both go to a match together, against `main`. `bench` is 465,706.
+
+**Kept counts and late sorting: passed, 2026-12-27** (branch `keep-counts`, commit 2657956, against `main` at c1125d3). On OpenBench at 8 s + 0.08, SPRT [0, 5]: **+18.7 ± 8.6 Elo in 2,806 games** (720 won, 1,517 drawn, 569 lost; pairs 50, 312, 573, 373, 95; LLR 2.96), with no crashes and no losses on time.
+
+- **More than expected.** About 5% less time to the same depth was thought to be worth 3 to 5 Elo. A test that stops as soon as it is sure tends to overstate the gain, so the true one is probably smaller. Why it would still be more than the saving explains is not known; the savings were measured at depth 9 and with a 16 MB table, and games on the clock go deeper.
+- **Cost:** one server for about an hour, at most $1.72. It was deleted by hand when the match ended, because it had gone on to older tests of lower priority.
