@@ -500,11 +500,8 @@ impl<'a, E: Evaluator> Worker<'a, E> {
     fn node(&mut self, depth: u8, ply: u8, mut alpha: Score, beta: Score) -> Option<Score> {
         // In check there are few moves and the danger is real: look one move
         // further.
-        let depth = if self.game.position().in_check() && ply < MAX_PLY / 2 {
-            depth.saturating_add(1)
-        } else {
-            depth
-        };
+        let further = self.game.position().in_check() && ply < MAX_PLY / 2;
+        let depth = depth.saturating_add(u8::from(further));
         if depth == 0 || ply >= MAX_PLY {
             return self.settle(ply, alpha, beta, None);
         }
@@ -543,13 +540,18 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         let mut best = -Score::INFINITE;
         let mut best_move = 0;
         let mut bound = Bound::Upper;
-        let mut ordered = self.ordered(&moves, remembered, ply, true);
+        let mut ordered = self.first_to_try(&moves, remembered, ply);
         let killers = self.killers[usize::from(ply)];
         let main_line = beta > alpha.just_above();
         let worth_trying = self.moves_worth_trying(depth, alpha, beta, outlook.evaluation);
         // Moves left out are swapped behind those asked, `asked` in number.
         let mut asked = 0;
-        for tried in 0..ordered.len() {
+        for tried in 0..moves.len() {
+            if tried == ordered.len() {
+                // The remembered move was not enough.
+                self.orders[usize::from(ply)] = ordered;
+                ordered = self.ordered(&moves, remembered, ply, true);
+            }
             let mv = ordered[tried];
             let ordinary = !is_forcing(mv) && !killers.contains(&brief(mv));
             if worth_trying < usize::MAX
@@ -594,7 +596,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
                 self.extend_line(mv, ply);
             }
         }
-        let left_out = bound != Bound::Lower && asked < ordered.len();
+        let left_out = bound != Bound::Lower && asked < moves.len();
         self.orders[usize::from(ply)] = ordered;
         if left_out {
             // All that is known of the moves left out is that they were not
@@ -934,6 +936,23 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         remember(&mut self.experience.captures, index, depth);
     }
 
+    /// Only the remembered move, or all in order if it is not among `moves`.
+    ///
+    /// It often ends the search by itself, and then putting the others in
+    /// order would be wasted. If not, `ordered` lists it first again, and the
+    /// others by what its search has taught.
+    ///
+    /// The list is to be given back as that of `ordered` is.
+    fn first_to_try(&mut self, moves: &MoveList, remembered: u16, ply: u8) -> Vec<Move> {
+        let Some(&first) = moves.iter().find(|&&mv| brief(mv) == remembered) else {
+            return self.ordered(moves, remembered, ply, true);
+        };
+        let mut order = mem::take(&mut self.orders[usize::from(ply)]);
+        order.clear();
+        order.push(first);
+        order
+    }
+
     /// The moves in the order to try them:
     ///
     /// 1. the one remembered as best;
@@ -1206,6 +1225,47 @@ mod tests {
             let safe = worker.ordered(&moves, 0, 3, false);
             assert_eq!(safe, part(Stage::Capture));
         });
+    }
+
+    #[test]
+    fn the_others_are_put_in_order_only_after_the_remembered_move() {
+        ask(MIDDLEGAME, |worker| {
+            let position = worker.game.position().clone();
+            let moves = position.legal_moves();
+            let remembered = brief(find(&position, "e1g1"));
+            let first = worker.first_to_try(&moves, remembered, 3);
+            assert_eq!(first, [find(&position, "e1g1")]);
+            assert_eq!(worker.ordered(&moves, remembered, 3, true)[0], first[0]);
+            // Nothing remembered, or a move from another position.
+            for unknown in [0, brief(find(&Position::start(), "e2e4"))] {
+                let all = worker.first_to_try(&moves, unknown, 3);
+                assert_eq!(all, worker.ordered(&moves, unknown, 3, true));
+                assert_eq!(all.len(), moves.len());
+            }
+        });
+    }
+
+    #[test]
+    fn a_remembered_move_that_disappoints_hides_no_other() {
+        // The queen can be taken, but a quiet move is remembered.
+        let text = "4k3/8/8/3q4/4P3/8/8/4K3 w - - 0 1";
+        let table = TranspositionTable::new(1).unwrap();
+        let stop = StopSignal::default();
+        let search = Search::new(&material, &table, &stop);
+        let limits = Limits::default();
+        let game = Game::new(text.parse().unwrap());
+        let mut worker = Worker::new(&search, &limits, &game);
+        let key = worker.game.memory_key(1);
+        let entry = Entry {
+            best: brief(find(game.position(), "e1f2")),
+            score: Score::DRAW,
+            depth: 1,
+            bound: Bound::Upper,
+        };
+        table.store(key, entry);
+        worker.node(3, 1, -Score::INFINITE, Score::INFINITE);
+        let takes = brief(find(game.position(), "e4d5"));
+        assert_eq!(table.find(key).unwrap().best, takes);
     }
 
     #[test]

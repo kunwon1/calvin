@@ -356,5 +356,12 @@ The program is 1.4 MB, or 0.4 MB compressed as servers send it. Played by hand i
 | Halved before every search | -3.2 ± 1.3% | -1.6 ± 1.8% | -1.0 ± 5.2% | **-2.5 ± 1.8%** |
 
 - **Halved is what was written.** Kept in full, the saving of 3.1% measured before does not last: that covered only plies 16 to 55, and later in a game it is gone.
-- **No match yet.** A saving this small would be worth perhaps 2 or 3 Elo, which is an estimate, and near the least that a match of one evening can show.
+- **No match for this alone.** A saving this small would be worth perhaps 2 or 3 Elo, which is an estimate, and near the least that a match of one evening can show.
 - `bench` is unchanged at 466,722, because it starts every search without experience.
+
+**Putting the moves in order later, 2026-12-27** (branch `keep-counts`, on top of the entry before). The remembered move is searched alone, and the others are put in order only if it has not ended the search.
+
+- **Speed: 2.7 ± 0.5% faster**, in processor cycles for 200,000 positions from each of 50 positions, the best of four runs. A copy of the same build came out at +0.1 ± 0.4%, and `main` (c1125d3) at 0.0 ± 0.4%, so keeping the counts costs no speed.
+- **Positions needed: no change.** On the same 280 whole games to depth 9, both changes together need 2.5 ± 1.6% fewer than `main`, and the kept counts alone 2.5 ± 1.8%. The order can differ a little, because the others are now ordered by what the first move's search has taught.
+- **Cycles are a better measure of speed than the clock or processor time**, whose margins were about 4% for the same question.
+- Both go to a match together, against `main`. `bench` is 465,706.
