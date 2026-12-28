@@ -323,3 +323,8 @@ The program is 1.4 MB, or 0.4 MB compressed as servers send it. Played by hand i
 - **The third use is left out of the code.** With it switched off, the bench is that of the build that won, 466,722.
 - **Splitting the rule up was worth it.** All three at once had lost. The late-move share was also halved, from half a ply, so what the third use alone cost is not shown.
 - **Cost:** two servers of about 5 hours 40 minutes each, at most $5.17 each, and $0.86 for one that waited in vain for its password.
+
+**Quiet moves ordered by the moves before them, first try, 2026-12-27** (step C12, branch `test-c12`, commit 110329b). Two more counts for every quiet move, how it did after the opponent's last move and after our own move before that, each added to the general count at full weight. Against `main` (c1125d3) on OpenBench at 8 s + 0.08, SPRT [0, 5]: **undecided, about +0.7 ± 2.5 Elo** after 31,544 games (7,142 won, 17,328 drawn, 7,074 lost; pairs 746, 3,761, 6,689, 3,838, 742; LLR -1.77), with no crashes and no losses on time. **Not kept as written.**
+- **Measured before the match:** to depth 10 on 160 positions from our own games it needed 2.3 ± 4.3% fewer positions, so no clear saving, and each position took about 3% longer.
+- **Not yet known** is what holds it back. To be looked at: the weights, since the two new counts can outweigh the general one two to one; the speed; the new table starting empty at every move; and the limits on late moves, tuned for the old order.
+- **Cost:** one server for 5 hours 39 minutes, at most $5.17.
