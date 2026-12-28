@@ -328,3 +328,22 @@ The program is 1.4 MB, or 0.4 MB compressed as servers send it. Played by hand i
 - **Measured before the match:** to depth 10 on 160 positions from our own games it needed 2.3 ± 4.3% fewer positions, so no clear saving, and each position took about 3% longer.
 - **Not yet known** is what holds it back. To be looked at: the weights, since the two new counts can outweigh the general one two to one; the speed; the new table starting empty at every move; and the limits on late moves, tuned for the old order.
 - **Cost:** one server for 5 hours 39 minutes, at most $5.17.
+
+**What holds continuation history back, 2026-12-27** (step C12). Measured on the development PC with an experimental build; no matches. "Fewer" is positions needed to reach depth 10, the average of the ratios, with 95% margins.
+
+| What was changed | 400 single positions | 120 games of the bot, 20 positions in turn |
+|---|---|---|
+| Both new counts at 50% | 1.7 ± 3.2% fewer | |
+| At 100%, as in the match | 2.8 ± 3.1% fewer | |
+| At 200% | 2.9 ± 2.7% fewer | |
+| Answers alone, at 100% | 2.0 ± 3.0% fewer | |
+| Sequels alone, at 100% | 0.4 ± 2.6% more | |
+| No new counts, the old ones kept between moves | | 3.1 ± 1.9% fewer |
+| At 100%, the new counts kept, the old ones not | | 4.6 ± 2.1% fewer |
+| At 50%, all kept, moves sorted late | | 5.2 ± 2.0% fewer |
+| No new counts, moves sorted late | 0.5 ± 2.3% more | 1.1 ± 1.9% fewer |
+
+- **The weights are not the reason.** None stands out from the others.
+- **The speed is.** With the new counts kept up but not used, the search visits the same positions about 4 to 5% more slowly (3.7 ± 3.7% by processor time; 5% by the clock), which takes back what the better order gives.
+- **The counts we already have are thrown away after every move.** Keeping them saves about as much as the new table does, at no cost in speed. This helps with or without C12.
+- **Sorting late** means sorting the other moves only once the remembered one has not ended the search. It seems to win back some speed, but the margins (about 4%) are too wide to say how much.
