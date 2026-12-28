@@ -8,13 +8,13 @@ use std::fs;
 use std::io::{self, Write};
 use std::ops::{ControlFlow, RangeInclusive};
 use std::panic;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{Scope, ScopedJoinHandle};
 use std::time::Duration;
 
 use calvin_core::{Move, MoveText, Position};
 use calvin_search::{
-    Game, Numbers, Report, Score, Search, StopSignal, TranspositionTable, Tunable,
+    Experience, Game, Numbers, Report, Score, Search, StopSignal, TranspositionTable, Tunable,
 };
 use kira_net::Network;
 
@@ -41,6 +41,9 @@ pub(crate) struct Engine<'scope, 'env, W> {
     game: Game,
     kira: Arc<Network>,
     table: Arc<TranspositionTable>,
+    /// What the searches of this game have learned about moves. Only the
+    /// running search holds the lock, and everything else waits for its end.
+    experience: Arc<Mutex<Experience>>,
     lines: usize,
     overhead: Duration,
     /// Whether castling is written the way Chess960 needs.
@@ -70,6 +73,7 @@ impl<'scope, 'env, W: Write + Send> Engine<'scope, 'env, W> {
             game: Game::new(Position::start()),
             kira: Arc::new(built_in_network()),
             table: Arc::new(table),
+            experience: Arc::default(),
             lines: *LINES.start(),
             overhead: Duration::from_millis(DEFAULT_OVERHEAD),
             chess960: false,
@@ -102,7 +106,7 @@ impl<'scope, 'env, W: Write + Send> Engine<'scope, 'env, W> {
         match command {
             Command::Uci => say(self.output, &introduction()),
             Command::UciNewGame => {
-                self.table.clear();
+                self.forget();
                 Ok(())
             }
             Command::SetOption { name, value } => self.set_option(&name, &value),
@@ -204,9 +208,15 @@ impl<'scope, 'env, W: Write + Send> Engine<'scope, 'env, W> {
             Network::from_bytes(&bytes).map_err(|error| format!("{path}: {error}"))?
         };
         self.kira = Arc::new(network);
-        // What the table remembers are the old network's opinions.
-        self.table.clear();
+        // What is remembered are the old network's opinions.
+        self.forget();
         Ok(())
+    }
+
+    /// Forgets what earlier searches found and learned.
+    fn forget(&self) {
+        self.table.clear();
+        lock(&self.experience).clear();
     }
 
     /// Moves to a new position, or stays put if any of the moves is illegal.
@@ -234,12 +244,12 @@ impl<'scope, 'env, W: Write + Send> Engine<'scope, 'env, W> {
         let infinite = parameters.is_infinite();
         let stop = Arc::new(StopSignal::default());
         let (kira, output, chess960) = (self.kira.clone(), self.output, self.chess960);
-        let numbers = self.numbers;
+        let (numbers, experience) = (self.numbers, self.experience.clone());
         let (game, table, signal) = (self.game.clone(), self.table.clone(), stop.clone());
         let thread = self.scope.spawn(move || {
             let mut result = Ok(());
             let search = Search::new(&*kira, &table, &signal).with_numbers(numbers);
-            let outcome = search.run(&game, &limits, |report| {
+            let outcome = search.run_with(&mut lock(&experience), &game, &limits, |report| {
                 if result.is_ok() {
                     result = say(output, &describe(report, game.position(), chess960));
                 }
@@ -265,9 +275,16 @@ impl<'scope, 'env, W: Write + Send> Engine<'scope, 'env, W> {
     }
 }
 
+/// Waits for its turn to use something shared. A thread that panicked while it
+/// had it is no reason to stop, because its panic is passed on when it is
+/// joined.
+fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
+    shared.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// Sends text to the chess program, at once and in one piece.
 fn say(output: &Mutex<impl Write>, text: &str) -> io::Result<()> {
-    let mut output = output.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut output = lock(output);
     writeln!(output, "{text}")?;
     output.flush()
 }
@@ -552,6 +569,22 @@ mod tests {
             "ucinewgame",
         ]);
         assert_eq!(quiet, "");
+    }
+
+    #[test]
+    fn learns_within_a_game_and_forgets_between_games() {
+        // How many positions the second search looks at, after `between`.
+        let second = |between: &str| {
+            let answers = answers(&["go depth 7", between, "go depth 7"]);
+            let last = answers.lines().rfind(|line| line.contains(" depth 7 "));
+            let words: Vec<&str> = last.unwrap().split(' ').collect();
+            let place = words.iter().position(|&word| word == "nodes").unwrap();
+            words[place + 1].parse::<u64>().unwrap()
+        };
+        let fresh = second("ucinewgame");
+        assert_eq!(second("setoption name EvalFile value <empty>"), fresh);
+        // A new table is empty, so what is left is what was learned.
+        assert_ne!(second("setoption name Hash value 16"), fresh);
     }
 
     #[test]

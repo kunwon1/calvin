@@ -23,6 +23,7 @@
 //! ```
 
 mod exchange;
+mod experience;
 mod game;
 mod limits;
 mod numbers;
@@ -33,6 +34,7 @@ mod stop;
 mod table;
 
 pub use exchange::exchange;
+pub use experience::Experience;
 pub use game::Game;
 pub use limits::{Clock, Limits, TimeBudget};
 pub use numbers::{Numbers, Tunable};

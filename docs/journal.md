@@ -347,3 +347,14 @@ The program is 1.4 MB, or 0.4 MB compressed as servers send it. Played by hand i
 - **The speed is.** With the new counts kept up but not used, the search visits the same positions about 4 to 5% more slowly (3.7 ± 3.7% by processor time; 5% by the clock), which takes back what the better order gives.
 - **The counts we already have are thrown away after every move.** Keeping them saves about as much as the new table does, at no cost in speed. This helps with or without C12.
 - **Sorting late** means sorting the other moves only once the remembered one has not ended the search. It seems to win back some speed, but the margins (about 4%) are too wide to say how much.
+
+**Keeping the counts of good moves between moves, 2026-12-27** (branch `keep-counts`). The counts by which captures and other quiet moves are ordered now last for a game, and are forgotten at a new game or with a new network. Measured on 280 whole games of the bot, each of its positions in turn to depth 9 with a 16 MB table; change in positions needed against `main` (c1125d3), with 95% margins:
+
+| | Plies 16-55 | 56-95 | 96-159 | Whole games |
+|---|---|---|---|---|
+| Kept in full | -2.7 ± 1.2% | +0.6 ± 2.4% | +4.1 ± 5.2% | +0.6 ± 1.8% |
+| Halved before every search | -3.2 ± 1.3% | -1.6 ± 1.8% | -1.0 ± 5.2% | **-2.5 ± 1.8%** |
+
+- **Halved is what was written.** Kept in full, the saving of 3.1% measured before does not last: that covered only plies 16 to 55, and later in a game it is gone.
+- **No match yet.** A saving this small would be worth perhaps 2 or 3 Elo, which is an estimate, and near the least that a match of one evening can show.
+- `bench` is unchanged at 466,722, because it starts every search without experience.

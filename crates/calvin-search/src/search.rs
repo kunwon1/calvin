@@ -15,6 +15,7 @@ use calvin_core::{Move, MoveKind, MoveList, Position, Square, Undo};
 
 use crate::PIECE_VALUES;
 use crate::exchange::{exchange, gain, value};
+use crate::experience::Experience;
 use crate::game::Game;
 use crate::limits::Limits;
 use crate::numbers::Numbers;
@@ -174,14 +175,23 @@ impl<'a, E: Evaluator> Search<'a, E> {
     ///
     /// Calls `report` after each depth. Without a time limit or a stop signal,
     /// the same game, limits and table contents give the same outcome.
-    pub fn run(
+    pub fn run(&self, game: &Game, limits: &Limits, report: impl FnMut(&Report<'_>)) -> Outcome {
+        self.run_with(&mut Experience::new(), game, limits, report)
+    }
+
+    /// The same, but starting with half of what earlier searches learned about
+    /// moves, to which this one adds. The outcome depends on that too.
+    pub fn run_with(
         &self,
+        experience: &mut Experience,
         game: &Game,
         limits: &Limits,
         mut report: impl FnMut(&Report<'_>),
     ) -> Outcome {
         self.table.start_search();
         let mut worker = Worker::new(self, limits, game);
+        experience.fade();
+        mem::swap(&mut worker.experience, experience);
         let root_moves = game.position().legal_moves();
         let mut best: Vec<Line> = Vec::new();
         if !root_moves.is_empty() {
@@ -205,6 +215,7 @@ impl<'a, E: Evaluator> Search<'a, E> {
                 }
             }
         }
+        mem::swap(&mut worker.experience, experience);
         Outcome {
             lines: best,
             nodes: worker.nodes,
@@ -242,12 +253,8 @@ struct Worker<'a, E: Evaluator> {
     lines: Vec<Vec<Move>>,
     /// For each ply, the last two quiet moves that ended a search there.
     killers: Vec<[u16; 2]>,
-    /// For each side and each pair of squares, how often a quiet move between
-    /// them ended a search, weighted by depth.
-    history: Vec<i32>,
-    /// For each kind of piece, square and kind of piece taken, how often such
-    /// a capture ended a search, weighted by depth.
-    captures: Vec<i32>,
+    /// How moves have done so far.
+    experience: Experience,
     /// For each ply, a list to put its moves in order in.
     orders: Vec<Vec<Move>>,
     /// Room to sort moves in.
@@ -268,8 +275,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             has_answer: false,
             lines: vec![Vec::new(); usize::from(MAX_PLY) + 1],
             killers: vec![[0; 2]; usize::from(MAX_PLY) + 1],
-            history: vec![0; 2 * 4096],
-            captures: vec![0; CAPTURES],
+            experience: Experience::new(),
             orders: vec![Vec::new(); usize::from(MAX_PLY) + 1],
             ranked: Vec::new(),
         }
@@ -879,7 +885,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         })
     }
 
-    /// Where a quiet move of the side to move is counted in `history`.
+    /// Where a quiet move of the side to move is counted in the history.
     fn history_index(&self, mv: Move) -> usize {
         let side = usize::from(self.game.position().side_to_move() == calvin_core::Colour::Black);
         side * 4096 + usize::from(brief(mv) & 0x0fff)
@@ -894,7 +900,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         }
         let index = self.history_index(mv);
         let lesson = self.lesson(depth);
-        adjust(&mut self.history[index], lesson);
+        adjust(&mut self.experience.history[index], lesson);
     }
 
     /// How much a search of some depth says about a quiet move.
@@ -909,11 +915,11 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         let lesson = self.lesson(depth);
         for &mv in tried.iter().filter(|&&mv| !is_forcing(mv)) {
             let index = self.history_index(mv);
-            adjust(&mut self.history[index], -lesson);
+            adjust(&mut self.experience.history[index], -lesson);
         }
     }
 
-    /// Where `captures` counts a move that captures or promotes. A
+    /// Where the experience counts a move that captures or promotes. A
     /// promotion that takes nothing counts as one that takes a pawn.
     fn capture_index(&self, mv: Move) -> usize {
         let position = self.game.position();
@@ -925,7 +931,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
     /// Notes that a capture or promotion ended a search.
     fn remember_capture(&mut self, mv: Move, depth: u8) {
         let index = self.capture_index(mv);
-        remember(&mut self.captures, index, depth);
+        remember(&mut self.experience.captures, index, depth);
     }
 
     /// The moves in the order to try them:
@@ -963,7 +969,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
                 } else {
                     Stage::Capture
                 };
-                let count = self.captures[self.capture_index(mv)];
+                let count = self.experience.captures[self.capture_index(mv)];
                 turn(stage, gain(position, mv), count, place)
             } else if brief == self.killers[ply][0] {
                 turn(Stage::Killer, 1, 0, place)
@@ -971,7 +977,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
                 turn(Stage::Killer, 0, 0, place)
             } else {
                 {
-                    let count = self.history[self.history_index(mv)];
+                    let count = self.experience.history[self.history_index(mv)];
                     turn(Stage::Quiet, 0, MOST_HISTORY + count, place)
                 }
             };
@@ -1075,10 +1081,6 @@ fn remember(counts: &mut [i32], index: usize, depth: u8) {
         }
     }
 }
-
-/// How many counters captures have: kinds of piece, squares, and kinds of
-/// piece taken.
-const CAPTURES: usize = 6 * 64 * 6;
 
 /// The parts of the order moves are tried in, first to last.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -1437,7 +1439,7 @@ mod tests {
         assert_eq!(found, Some(alpha));
         assert!(worker.nodes < 5, "{} positions", worker.nodes);
         // A move that was never asked is not held against.
-        assert!(worker.history.iter().all(|&count| count == 0));
+        assert!(worker.experience.history.iter().all(|&count| count == 0));
     }
 
     #[test]
@@ -1700,7 +1702,8 @@ mod tests {
                 .copied()
                 .filter(|&mv| !is_forcing(mv))
                 .collect();
-            let count = |worker: &Worker<'_, _>, mv| worker.history[worker.history_index(mv)];
+            let count =
+                |worker: &Worker<'_, _>, mv| worker.experience.history[worker.history_index(mv)];
             worker.remember_quiet(quiet[0], 3, 0);
             worker.hold_against(&moves[..], 2);
             let lesson = Numbers::BEST.lesson;
@@ -1724,6 +1727,32 @@ mod tests {
             }
             assert!(count(worker, quiet[0]) < 0, "old experience fades");
         });
+    }
+
+    #[test]
+    fn a_search_builds_on_the_experience_it_is_given() {
+        let stop = StopSignal::default();
+        let game = Game::new(MIDDLEGAME.parse().unwrap());
+        // Each search has a table of its own, so only experience is handed on.
+        let nodes = |experience: &mut Experience| {
+            let table = TranspositionTable::new(1).unwrap();
+            let search = Search::new(&material, &table, &stop);
+            let found = search.run_with(experience, &game, &Limits::depth(5), |_| {});
+            assert!(found.best_move().is_some());
+            found.nodes
+        };
+        let table = TranspositionTable::new(1).unwrap();
+        let alone = Search::new(&material, &table, &stop).run(&game, &Limits::depth(5), |_| {});
+
+        let mut experience = Experience::new();
+        assert_eq!(nodes(&mut experience), alone.nodes);
+        let learned = experience.clone();
+        assert!(learned.history.iter().any(|&count| count != 0));
+        assert!(learned.captures.iter().any(|&count| count != 0));
+        assert_ne!(nodes(&mut experience), alone.nodes);
+        assert_ne!(experience, learned);
+        experience.clear();
+        assert_eq!(experience, Experience::new());
     }
 
     #[test]
