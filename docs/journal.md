@@ -396,4 +396,6 @@ Local games against `main` (6cbd57f) at 40,000 positions a move, 16 MB, with 95%
 - **Chosen:** margin 16 from depth 4, the most active setting and the best so far. The settings are too close to rank, and tuning is to find the best.
 - **It reaches a given depth later:** about 90 ± 28% more positions for depth 10 over 18 whole games. The nominal depth now means less, because the important lines are searched further.
 - **Speed:** 1.5 ± 1.3% slower for each position, in processor cycles.
-- **Not yet played on the clock.**
+- **On the clock: passed, 2026-12-28.** On OpenBench at 8 s + 0.08, SPRT [0, 5], against `main` at 6cbd57f: **+7.4 ± 4.9 Elo in 8,594 games** (2,066 won, 4,644 drawn, 1,884 lost; pairs 193, 981, 1800, 1097, 226; LLR 3.07). No crashes, no losses on time. **Kept.**
+- **Much less than the local games said** (+43 ± 21). Part of that is choosing the best of several close settings, which flatters the winner. The rest may be the clock itself, or the number of positions a move; not looked into yet. Local games at fixed positions sort out settings and catch bad losses; they do not measure a gain.
+- **Cost:** one server for 1 h 20 min, billed as two hours, $1.72.
