@@ -18,7 +18,7 @@ use crate::PIECE_VALUES;
 use crate::exchange::{exchange, gain, value};
 use crate::experience::Experience;
 use crate::game::Game;
-use crate::limits::Limits;
+use crate::limits::{Limits, TimeBudget};
 use crate::numbers::Numbers;
 use crate::score::{MAX_PLY, Score};
 use crate::stop::StopSignal;
@@ -44,6 +44,16 @@ const UNKNOWN_DEPTH: u8 = 4;
 /// How many moves are made after the depth has run out before only captures on
 /// one square are followed.
 const FREE_CAPTURES: u8 = 6;
+
+/// After how many depths with the same best move it counts as settled.
+const MOST_HELD: i32 = 12;
+
+/// The furthest fall of the score that gives a move more time, in the
+/// network's units.
+const MOST_FALLEN: i32 = 60;
+
+/// The least part of its share of the clock a move gets, in hundredths.
+const LEAST_SHARE: i32 = 20;
 
 /// How many positions to look at between glances at the clock.
 const NODES_PER_GLANCE: u64 = 1024;
@@ -195,6 +205,7 @@ impl<'a, E: Evaluator> Search<'a, E> {
         mem::swap(&mut worker.experience, experience);
         let root_moves = game.position().legal_moves();
         let mut best: Vec<Line> = Vec::new();
+        let mut trend = Trend::default();
         if !root_moves.is_empty() {
             for depth in 1..=limits.depth.unwrap_or(MAX_DEPTH).min(MAX_DEPTH) {
                 let began = worker.start.elapsed();
@@ -210,8 +221,12 @@ impl<'a, E: Evaluator> Search<'a, E> {
                     });
                 }
                 worker.has_answer = true;
+                trend.note(best.first());
                 let last = time.saturating_sub(began);
-                if !complete || worker.is_done(depth, &root_moves, &best, time, last) {
+                let next = last.saturating_mul(self.numbers.growth.unsigned_abs()) / 10;
+                let share = trend.share(&self.numbers);
+                let another = |time: TimeBudget, now| time.allows_another(now, next, share);
+                if !complete || worker.is_done(depth, &root_moves, &best, time, another) {
                     break;
                 }
             }
@@ -222,6 +237,41 @@ impl<'a, E: Evaluator> Search<'a, E> {
             nodes: worker.nodes,
             fallback: root_moves.first().copied(),
         }
+    }
+}
+
+/// How the best move and its score have changed from depth to depth.
+#[derive(Default)]
+struct Trend {
+    best: Option<Move>,
+    /// How many depths in a row have had that best move, less one.
+    held: i32,
+    /// The scores of the last depths, the latest first.
+    scores: [Option<Score>; 3],
+}
+
+impl Trend {
+    /// Notes the best line of the next depth.
+    fn note(&mut self, line: Option<&Line>) {
+        let best = line.and_then(|line| line.moves.first().copied());
+        self.held = if best == self.best { self.held + 1 } else { 0 };
+        self.best = best;
+        let [last, before, _] = self.scores;
+        self.scores = [line.map(|line| line.score), last, before];
+    }
+
+    /// How much of its share of the clock the move deserves, in hundredths:
+    /// more when the best move is new, because thinking on often changes it
+    /// again, and more when the score has fallen over the last two depths.
+    fn share(&self, numbers: &Numbers) -> u32 {
+        let held = self.held.min(MOST_HELD);
+        let fallen = match self.scores {
+            [Some(now), _, Some(then)] => i32::from(then.value()) - i32::from(now.value()),
+            _ => 0,
+        };
+        let more = fallen.clamp(0, MOST_FALLEN) * numbers.falling / 100;
+        let share = numbers.unsettled - numbers.settling * held + more;
+        share.max(LEAST_SHARE).unsigned_abs()
     }
 }
 
@@ -286,14 +336,14 @@ impl<'a, E: Evaluator> Worker<'a, E> {
     }
 
     /// Whether there is no point in searching deeper, `elapsed` into the
-    /// search, when the last depth took `last`.
+    /// search. `another` says whether the clock allows it.
     fn is_done(
         &self,
         depth: u8,
         root_moves: &[Move],
         best: &[Line],
         elapsed: Duration,
-        last: Duration,
+        another: impl FnOnce(TimeBudget, Duration) -> bool,
     ) -> bool {
         // A checkmate within the depth searched cannot be improved on.
         let settled = best.iter().all(|line| {
@@ -303,7 +353,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         let late = self
             .limits
             .time
-            .is_some_and(|time| root_moves.len() == 1 || !time.allows_another(elapsed, last));
+            .is_some_and(|time| root_moves.len() == 1 || !another(time, elapsed));
         settled || late || self.search.stop.is_given()
     }
 
@@ -1212,7 +1262,6 @@ const fn is_forcing(mv: Move) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::limits::TimeBudget;
     use std::cmp::Reverse;
 
     /// An evaluator with opinions that mean nothing but never change.
@@ -1992,6 +2041,39 @@ mod tests {
             changes += u32::from(before.best_move() != after.best_move());
         }
         assert!(changes > 0, "nothing to notice");
+    }
+
+    #[test]
+    fn a_settled_move_gets_less_time_and_a_falling_score_more() {
+        let position = Position::start();
+        let line = |mv: &str, score: i32| Line {
+            score: Score::evaluation(score),
+            moves: vec![find(&position, mv)],
+        };
+        let numbers = Numbers {
+            unsettled: 160,
+            settling: 8,
+            falling: 100,
+            ..Numbers::BEST
+        };
+        let share = |lines: &[Line]| {
+            let mut trend = Trend::default();
+            for line in lines {
+                trend.note(Some(line));
+            }
+            trend.share(&numbers)
+        };
+        assert_eq!(share(&[line("e2e4", 0)]), 160);
+        let held = vec![line("e2e4", 0); 4];
+        assert_eq!(share(&held), 160 - 3 * 8);
+        // It does not go on for ever, and a new move starts again.
+        assert_eq!(share(&vec![line("e2e4", 0); 40]), 160 - 12 * 8);
+        assert_eq!(share(&[held, vec![line("d2d4", 0)]].concat()), 160);
+        // A rise gives nothing, a fall more, a great fall no more than that.
+        let after = |last: i32| share(&[line("e2e4", 0), line("e2e4", 0), line("e2e4", last)]);
+        assert_eq!(after(25), 144);
+        assert_eq!(after(-25), 144 + 25);
+        assert_eq!(after(-5000), 144 + 60);
     }
 
     #[test]

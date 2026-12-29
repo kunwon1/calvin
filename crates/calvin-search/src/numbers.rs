@@ -96,6 +96,17 @@ numbers! {
     /// How much a quiet move's history changes at depth one; it grows with the
     /// square of the depth.
     lesson = 15, 2 to 64;
+    /// How many times as long as the last depth the next one is expected to
+    /// take, in tenths.
+    growth = 30, 10 to 80;
+    /// How much of its share of the clock a move may use when the best move
+    /// has just changed, in hundredths.
+    unsettled = 140, 100 to 300;
+    /// How much less that is for each depth the best move has held.
+    settling = 8, 0 to 20;
+    /// How much more it is for each unit of the network's the score has
+    /// fallen by, in hundredths of a hundredth.
+    falling = 100, 0 to 400;
 }
 
 impl Default for Numbers {

@@ -399,3 +399,29 @@ Local games against `main` (6cbd57f) at 40,000 positions a move, 16 MB, with 95%
 - **On the clock: passed, 2026-12-28.** On OpenBench at 8 s + 0.08, SPRT [0, 5], against `main` at 6cbd57f: **+7.4 ± 4.9 Elo in 8,594 games** (2,066 won, 4,644 drawn, 1,884 lost; pairs 193, 981, 1800, 1097, 226; LLR 3.07). No crashes, no losses on time. **Kept.**
 - **Much less than the local games said** (+43 ± 21). Part of that is choosing the best of several close settings, which flatters the winner. The rest may be the clock itself, or the number of positions a move; not looked into yet. Local games at fixed positions sort out settings and catch bad losses; they do not measure a gain.
 - **Cost:** one server for 1 h 20 min, billed as two hours, $1.72.
+
+**Clock rules that listen to the search, written 2026-12-29** (step C14, branch `clock`, on top of singular extensions). Three rules: a new guess of how long the next depth takes; more time when the best move is new and less the longer it has held; more time when the score has fallen over the last two depths.
+
+What was measured first, in positions from the bot's own games:
+
+- **The next depth takes 1.5 times as long as the last** in half of the cases, up to 2.4 times in three quarters, and up to 4.3 times in nine tenths (923 steps, with singular extensions). The old guess of five times was from before pruning.
+- **A settled move is seldom changed.** Between 100,000 and 600,000 positions the best move changed in 50% of cases when it had held for at most one more depth, in about a third after four to seven, in 23% after eight or nine, and in 4% after twelve or more (741 positions).
+- **A fall of the score** also makes a change likelier: 26 to 34%, against 12 to 17% after a rise.
+
+Local games, with 95% margins. "New" is the percentage of its share a move gets when the best move is new; it falls by 8 for each depth the move holds:
+
+| Time | Guess | New | Falling score | Elo | Games |
+|---|---|---|---|---|---|
+| 3 s + 0.03 | 2 | always 100 | no | -19 ± 23 | 400 |
+| 3 s + 0.03 | 2 | 160 | no | +1 ± 23 | 400 |
+| 3 s + 0.03 | 2 | 160 | yes | +10 ± 23, then +3 ± 23 | 400, 400 |
+| 3 s + 0.03 | 5 | 160 | yes | -6 ± 22 | 400 |
+| 3 s + 0.03 | 3 | 140 | yes | +16 ± 19 | 400 |
+| 8 s + 0.08 | 3 | 160 | yes | +8 ± 12 | 1,200 |
+| **8 s + 0.08** | **3** | **140** | **yes** | **+19 ± 12** | 1,200 |
+
+The first three rows, up to the first number of the third, are against `main` at 6cbd57f, the rest against the same version with singular extensions.
+
+- **The better guess alone does not help**, and may hurt: the old one also saved time by stopping early. How much time is spent in all seems to matter as much as where.
+- **Nothing was lost on time** and nothing crashed in the 4,800 games.
+- **Chosen:** a guess of 3 and 140 for a new move. It was the best in both runs, so its number is flattered; a match decides. The rules were not tried one at a time at the usual time control.

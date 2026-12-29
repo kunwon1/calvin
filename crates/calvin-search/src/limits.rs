@@ -14,13 +14,6 @@ const EXPECTED_MOVES: u32 = 30;
 /// started in time is still going. Our own guess, to be tested.
 const OVERRUN: u32 = 3;
 
-/// How many times as long as the last depth to expect the next one to take.
-///
-/// Measured on 2026-12-20 in 25 positions from our own games: half of the
-/// depths took more than this and half less, and few were off by more than a
-/// factor of two.
-const GROWTH: u32 = 5;
-
 /// No move may use more than one part in this many of the time left, unless
 /// more time comes sooner than that. This keeps a reserve for hiccups: with
 /// little time left, moves take less than the increment and the clock
@@ -80,17 +73,18 @@ impl TimeBudget {
         }
     }
 
-    /// Whether to start another depth after `elapsed`, when the last one took
-    /// `last`.
+    /// Whether to start another depth after `elapsed`, when it is expected to
+    /// take `next`, and the move deserves `share` hundredths of its share.
     ///
-    /// Where time can be saved, only within the move's share, and only if the
-    /// depth is expected to end within the hard limit. Where it cannot, part
-    /// of a depth is better than none.
-    pub(crate) fn allows_another(self, elapsed: Duration, last: Duration) -> bool {
+    /// Where time can be saved, only within that share, and only if the depth
+    /// is expected to end within the hard limit. Where it cannot, part of a
+    /// depth is better than none.
+    pub(crate) fn allows_another(self, elapsed: Duration, next: Duration, share: u32) -> bool {
         if !self.saves {
             return elapsed < self.limit;
         }
-        elapsed < self.target && elapsed.saturating_add(last.saturating_mul(GROWTH)) < self.limit
+        elapsed < self.target.saturating_mul(share) / 100
+            && elapsed.saturating_add(next) < self.limit
     }
 }
 
@@ -211,15 +205,19 @@ mod tests {
             limit: 10 * second,
             saves: true,
         };
-        assert!(budget.allows_another(2 * second, second));
+        assert!(budget.allows_another(2 * second, 7 * second, 100));
         // Not when the depth is expected to run past the hard limit...
-        assert!(!budget.allows_another(2 * second, 2 * second));
-        // ...nor once the move has used its share.
-        assert!(!budget.allows_another(4 * second, Duration::ZERO));
+        assert!(!budget.allows_another(2 * second, 8 * second, 100));
+        // ...nor once the move has used what it deserves.
+        assert!(!budget.allows_another(4 * second, Duration::ZERO, 100));
+        assert!(budget.allows_another(4 * second, Duration::ZERO, 101));
+        assert!(!budget.allows_another(2 * second, Duration::ZERO, 50));
+        // The hard limit holds whatever the move deserves.
+        assert!(!budget.allows_another(10 * second, Duration::ZERO, 300));
         // With nothing to save for, it uses what there is.
         budget.saves = false;
-        assert!(budget.allows_another(9 * second, 9 * second));
-        assert!(!budget.allows_another(10 * second, second));
+        assert!(budget.allows_another(9 * second, 9 * second, 50));
+        assert!(!budget.allows_another(10 * second, second, 100));
     }
 
     #[test]
