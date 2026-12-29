@@ -87,6 +87,12 @@ numbers! {
     /// How much less deeply still if the position is not improving, in 256ths
     /// of a ply.
     worse_less = 64, 0 to 400;
+    /// The least depth at which it is asked whether the remembered move stands
+    /// out.
+    standing_depth = 4, 3 to 12;
+    /// How far all other moves must stay below the remembered one for it to be
+    /// searched deeper, in sixteenths of the network's units for each ply left.
+    stands_out = 16, 0 to 160;
     /// How much a quiet move's history changes at depth one; it grows with the
     /// square of the depth.
     lesson = 15, 2 to 64;

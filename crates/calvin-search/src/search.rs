@@ -9,6 +9,7 @@
 //! alone.
 
 use std::mem;
+use std::ops::ControlFlow;
 use std::time::{Duration, Instant};
 
 use calvin_core::{Move, MoveKind, MoveList, Position, Square, Undo};
@@ -259,6 +260,8 @@ struct Worker<'a, E: Evaluator> {
     orders: Vec<Vec<Move>>,
     /// Room to sort moves in.
     ranked: Vec<Ranked>,
+    /// How deep the current search from the starting position is.
+    depth: u8,
 }
 
 impl<'a, E: Evaluator> Worker<'a, E> {
@@ -278,6 +281,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             experience: Experience::new(),
             orders: vec![Vec::new(); usize::from(MAX_PLY) + 1],
             ranked: Vec::new(),
+            depth: 0,
         }
     }
 
@@ -324,6 +328,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
                 order.push(mv);
             }
         }
+        self.depth = depth;
         let wanted = self.limits.lines.max(1);
         let mut found: Vec<Line> = Vec::new();
         let mut complete = true;
@@ -497,10 +502,24 @@ impl<'a, E: Evaluator> Worker<'a, E> {
     /// means "no better than this", at or above `beta` "no worse than this":
     /// in both cases the players would avoid this position, so nobody needs
     /// to know more.
-    fn node(&mut self, depth: u8, ply: u8, mut alpha: Score, beta: Score) -> Option<Score> {
+    fn node(&mut self, depth: u8, ply: u8, alpha: Score, beta: Score) -> Option<Score> {
+        self.node_without(None, depth, ply, alpha, beta)
+    }
+
+    /// The same as if the move `without` were not allowed. As that is another
+    /// question, the table is neither asked nor told.
+    fn node_without(
+        &mut self,
+        without: Option<u16>,
+        depth: u8,
+        ply: u8,
+        mut alpha: Score,
+        beta: Score,
+    ) -> Option<Score> {
         // In check there are few moves and the danger is real: look one move
         // further.
-        let further = self.game.position().in_check() && ply < MAX_PLY / 2;
+        let all = without.is_none();
+        let further = all && self.game.position().in_check() && ply < MAX_PLY / 2;
         let depth = depth.saturating_add(u8::from(further));
         if depth == 0 || ply >= MAX_PLY {
             return self.settle(ply, alpha, beta, None);
@@ -512,7 +531,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         }
 
         let key = self.game.memory_key(ply);
-        let known = self.search.table.find(key);
+        let known = self.search.table.find(key).filter(|_| all);
         let deep = known.filter(|entry| entry.depth >= depth);
         if let Some(score) = deep.and_then(|entry| entry.decides(ply, alpha, beta)) {
             return Some(score);
@@ -521,11 +540,12 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         // look less far; the next, deeper search will have a move to start
         // from (internal iterative reduction).
         let remembered = known.map_or(0, |entry| entry.best);
-        let depth =
-            depth - u8::from(self.search.reduces && remembered == 0 && depth >= UNKNOWN_DEPTH);
+        let unknown = all && remembered == 0 && depth >= UNKNOWN_DEPTH;
+        let depth = depth - u8::from(self.search.reduces && unknown);
 
         let outlook = self.look_out(ply);
-        if beta <= alpha.just_above()
+        if all
+            && beta <= alpha.just_above()
             && let Some(score) = self.far_ahead(depth, beta, outlook)
         {
             return Some(score);
@@ -534,9 +554,13 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         if moves.is_empty() {
             return Some(self.score_without_moves(ply));
         }
-        if let Some(score) = self.after_passing(depth, ply, beta, outlook) {
+        if all && let Some(score) = self.after_passing(depth, ply, beta, outlook) {
             return Some(score);
         }
+        let more = match self.standing(known, &moves, depth, ply, beta)? {
+            ControlFlow::Continue(more) => more,
+            ControlFlow::Break(score) => return Some(score),
+        };
         let mut best = -Score::INFINITE;
         let mut best_move = 0;
         let mut bound = Bound::Upper;
@@ -553,6 +577,9 @@ impl<'a, E: Evaluator> Worker<'a, E> {
                 ordered = self.ordered(&moves, remembered, ply, true);
             }
             let mv = ordered[tried];
+            if without == Some(brief(mv)) {
+                continue;
+            }
             let ordinary = !is_forcing(mv) && !killers.contains(&brief(mv));
             if worth_trying < usize::MAX
                 && !best.is_lost()
@@ -567,7 +594,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             // asked whether they beat it, which is quicker; one that does is
             // searched again in full.
             let score = if tried == 0 {
-                self.try_move(mv, depth - 1, ply, alpha, beta)?
+                self.try_move(mv, depth - 1 + more, ply, alpha, beta)?
             } else {
                 let less = if ordinary && outlook.evaluation.is_some() {
                     self.reduction(mv, depth, tried, main_line, outlook.improving)
@@ -582,12 +609,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             }
             if score >= beta {
                 bound = Bound::Lower;
-                if is_forcing(mv) {
-                    self.remember_capture(mv, depth);
-                } else {
-                    self.remember_quiet(mv, depth, ply);
-                    self.hold_against(&ordered[..asked - 1], depth);
-                }
+                self.learn(mv, &ordered[..asked - 1], depth, ply);
                 break;
             }
             if score > alpha {
@@ -603,14 +625,55 @@ impl<'a, E: Evaluator> Worker<'a, E> {
             // expected to beat `alpha`.
             best = best.max(alpha);
         }
-        let entry = Entry {
-            best: best_move,
-            score: best.relative_to(ply),
-            depth,
-            bound,
-        };
-        self.search.table.store(key, entry);
+        if all {
+            let entry = Entry::new(best_move, best, ply, depth, bound);
+            self.search.table.store(key, entry);
+        }
         Some(best)
+    }
+
+    /// How many plies deeper to look at the remembered move, or a score that
+    /// makes looking further needless.
+    ///
+    /// A shallower search without it tells. If everything else stays well
+    /// below the remembered score, the game hangs on this one move, which
+    /// deserves a deeper look (singular extension). If instead another move
+    /// reaches even `beta`, there are at least two that do, and the position
+    /// needs no search (multi-cut).
+    fn standing(
+        &mut self,
+        known: Option<Entry>,
+        moves: &MoveList,
+        depth: u8,
+        ply: u8,
+        beta: Score,
+    ) -> Option<ControlFlow<Score, u8>> {
+        let Some(entry) = known.filter(|entry| {
+            self.search.reduces
+                && i32::from(depth) >= self.search.numbers.standing_depth
+                && ply < self.depth.saturating_mul(2).min(MAX_PLY / 2)
+                && entry.bound != Bound::Upper
+                && entry.depth + 3 >= depth
+                && entry.score.plies_to_mate().is_none()
+                && moves.iter().any(|&mv| brief(mv) == entry.best)
+        }) else {
+            return Some(ControlFlow::Continue(0));
+        };
+        let margin = self.search.numbers.stands_out * i32::from(depth) / 16;
+        let target = Score::evaluation(i32::from(entry.score.value()) - margin);
+        let others = self.node_without(
+            Some(entry.best),
+            (depth - 1) / 2,
+            ply,
+            target.just_below(),
+            target,
+        )?;
+        self.lines[usize::from(ply)].clear();
+        Some(if others >= target && target >= beta {
+            ControlFlow::Break(target)
+        } else {
+            ControlFlow::Continue(u8::from(others < target))
+        })
     }
 
     /// The score of the current position once exchanges have been played out.
@@ -699,12 +762,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         }
         self.orders[usize::from(ply)] = ordered;
         if only.is_none() {
-            let entry = Entry {
-                best: best_move,
-                score: best.relative_to(ply),
-                depth: 0,
-                bound,
-            };
+            let entry = Entry::new(best_move, best, ply, 0, bound);
             self.search.table.store(key, entry);
         }
         Some(best)
@@ -891,6 +949,17 @@ impl<'a, E: Evaluator> Worker<'a, E> {
     fn history_index(&self, mv: Move) -> usize {
         let side = usize::from(self.game.position().side_to_move() == calvin_core::Colour::Black);
         side * 4096 + usize::from(brief(mv) & 0x0fff)
+    }
+
+    /// Learns from a move that ended a search `depth` deep at `ply`, after
+    /// others were tried in vain.
+    fn learn(&mut self, mv: Move, tried: &[Move], depth: u8, ply: u8) {
+        if is_forcing(mv) {
+            self.remember_capture(mv, depth);
+        } else {
+            self.remember_quiet(mv, depth, ply);
+            self.hold_against(tried, depth);
+        }
     }
 
     /// Remembers a quiet move that ended a search `depth` deep at `ply`.
@@ -1500,6 +1569,54 @@ mod tests {
         assert!(worker.nodes < 5, "{} positions", worker.nodes);
         // A move that was never asked is not held against.
         assert!(worker.experience.history.iter().all(|&count| count == 0));
+    }
+
+    #[test]
+    fn a_remembered_move_that_stands_out_is_searched_deeper() {
+        let standing = |text: &str, best: &str, change: &dyn Fn(&mut Entry), beta: i32| {
+            let table = TranspositionTable::new(1).unwrap();
+            let stop = StopSignal::default();
+            let search = Search::new(&material, &table, &stop);
+            let limits = Limits::default();
+            let game = Game::new(text.parse().unwrap());
+            let mut worker = Worker::new(&search, &limits, &game);
+            worker.depth = 8;
+            let moves = game.position().legal_moves();
+            let mut entry = Entry {
+                best: brief(find(game.position(), best)),
+                score: Score::DRAW,
+                depth: 8,
+                bound: Bound::Lower,
+            };
+            change(&mut entry);
+            let key = worker.game.memory_key(1);
+            table.store(key, entry);
+            let known = table.find(key);
+            let answer = worker.standing(known, &moves, 8, 1, Score::evaluation(beta));
+            // The search without the move leaves no trace of itself.
+            assert_eq!(table.find(key), known);
+            assert_eq!(worker.lines[1].len(), 0);
+            answer.unwrap()
+        };
+        let asis = |_: &mut Entry| {};
+        // Only the pawn can take the queen; all else leaves it to win.
+        let back = "4k3/8/8/8/3q4/4P3/8/4K3 w - - 0 1";
+        let deeper = ControlFlow::Continue(1);
+        let no = ControlFlow::Continue(0);
+        assert_eq!(standing(back, "e3d4", &asis, 5000), deeper);
+        // Not known well enough.
+        let shallow = |entry: &mut Entry| entry.depth = 4;
+        assert_eq!(standing(back, "e3d4", &shallow, 5000), no);
+        let above = |entry: &mut Entry| entry.bound = Bound::Upper;
+        assert_eq!(standing(back, "e3d4", &above, 5000), no);
+        let mate = |entry: &mut Entry| entry.score = Score::mated_at(9);
+        assert_eq!(standing(back, "e3d4", &mate, 5000), no);
+        // With only kings and rooks, any move will do.
+        let calm = "r3k3/8/8/8/8/8/8/R3K3 w - - 0 1";
+        assert_eq!(standing(calm, "e1e2", &asis, 5000), no);
+        // And if any will do for beta too, the position needs no search.
+        let enough = standing(calm, "e1e2", &asis, -5000);
+        assert!(matches!(enough, ControlFlow::Break(score) if score < Score::DRAW));
     }
 
     #[test]

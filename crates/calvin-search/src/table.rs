@@ -36,6 +36,16 @@ pub(crate) struct Entry {
 }
 
 impl Entry {
+    /// What was found out at `ply`.
+    pub(crate) fn new(best: u16, score: Score, ply: u8, depth: u8, bound: Bound) -> Self {
+        Self {
+            best,
+            score: score.relative_to(ply),
+            depth,
+            bound,
+        }
+    }
+
     /// The score at `ply`, if it settles whether the true one lies above
     /// `alpha`, below `beta`, or where between them.
     pub(crate) fn decides(self, ply: u8, alpha: Score, beta: Score) -> Option<Score> {

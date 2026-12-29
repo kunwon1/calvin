@@ -370,3 +370,30 @@ The program is 1.4 MB, or 0.4 MB compressed as servers send it. Played by hand i
 
 - **More than expected.** About 5% less time to the same depth was thought to be worth 3 to 5 Elo. A test that stops as soon as it is sure tends to overstate the gain, so the true one is probably smaller. Why it would still be more than the saving explains is not known; the savings were measured at depth 9 and with a 16 MB table, and games on the clock go deeper.
 - **Cost:** one server for about an hour, at most $1.72. It was deleted by hand when the match ended, because it had gone on to older tests of lower priority.
+
+**History pruning: failed, 2026-12-28** (step C13, branch `history-pruning`, commit 47c54c9, against `main` at 6cbd57f). With at most six plies left, a quiet move was left out if its history was below nothing by more than 25 for each ply. On OpenBench at 8 s + 0.08, SPRT [0, 5]: **-48 ± 14 Elo in 998 games** (166 won, 529 drawn, 303 lost; pairs 39, 169, 193, 86, 12; LLR -2.98). **Not kept.**
+
+- **The signs before the match misled.** Quiet moves with a poor history beat the target only 0.2 to 1.3% of the time and took half of the positions, and leaving them out saved about 5%. But one failed try at depth two already costs a move 60, so the limit banned moves for a single failure.
+- **Looser limits do not help either.** In local games at 20,000 positions a move, 400 each: 100 for each ply -7 ± 25, 300 -10 ± 22, 700 +4 ± 14.
+- **The rule from now on:** a few hundred local games before a match is paid for. They cost nothing and show a loss of this size in minutes.
+- **The forced-checkmate test:** one of about 450 checkmates needs three extra plies already on `main`, where the test allows two. Its usual positions do not include that one, so the test passes; David has approved three if it is ever needed.
+- **Cost:** one server for 12 minutes, $0.86.
+
+**Singular extensions with multi-cut, written 2026-12-28** (step C13, branch `singular`). Before the remembered move is searched, a search about half as deep asks whether any other move comes near its remembered score. If none does, the move is searched a ply deeper; if one does and that is enough for beta, the position is done.
+
+Local games against `main` (6cbd57f) at 40,000 positions a move, 16 MB, with 95% margins. "Margin" is in sixteenths of the network's units for each ply left:
+
+| Margin | Least depth | Elo | Games |
+|---|---|---|---|
+| 64 | 8 | -16 ± 24 | 400 |
+| 32 | 8 | +5 ± 24 | 400 |
+| 32 | 6 | +19 ± 24, then +27 ± 18 | 400, 800 |
+| 32 | 5 | +37 ± 18, then +9 ± 19 | 800, 600 |
+| 16 | 6 | +34 ± 19 | 800 |
+| 16 | 5 | +33 ± 19 | 600 |
+| **16** | **4** | **+43 ± 21** | 600 |
+
+- **Chosen:** margin 16 from depth 4, the most active setting and the best so far. The settings are too close to rank, and tuning is to find the best.
+- **It reaches a given depth later:** about 90 ± 28% more positions for depth 10 over 18 whole games. The nominal depth now means less, because the important lines are searched further.
+- **Speed:** 1.5 ± 1.3% slower for each position, in processor cycles.
+- **Not yet played on the clock.**
