@@ -425,3 +425,9 @@ The first three rows, up to the first number of the third, are against `main` at
 - **The better guess alone does not help**, and may hurt: the old one also saved time by stopping early. How much time is spent in all seems to matter as much as where.
 - **Nothing was lost on time** and nothing crashed in the 4,800 games.
 - **Chosen:** a guess of 3 and 140 for a new move. It was the best in both runs, so its number is flattered; a match decides. The rules were not tried one at a time at the usual time control.
+- **Matched on OpenBench the same day: passed**, +18 ± 8 in 2,694 games against `main` at e2d8f88 (618 won, 1,599 drawn, 477 lost; pairs 42, 257, 626, 362, 60; LLR 3.00), with no losses on time or crashes. A test that ends early flatters the number a little. This time the local games on the clock told the truth: +19 there.
+
+**Two older matches, ended in the night to 2026-12-28 and not recorded then:**
+
+- **Quiet moves ordered by the moves before them** (step C12, branch `test-c12`): failed, +0.4 ± 2.3 in 38,474 games (pairs 902, 4,635, 8,112, 4,691, 897; LLR -2.97).
+- **Fewer quiet moves when the position is not improving** (step C10, branch `test-c10-moves`): passed, +2.7 ± 2.2 in 44,082 games (pairs 1,087, 5,163, 9,233, 5,431, 1,127; LLR 2.97). Its base is older than the tuned counts, singular extensions and the clock rules, so it needs a new match before it is kept.
