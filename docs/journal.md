@@ -431,3 +431,17 @@ The first three rows, up to the first number of the third, are against `main` at
 
 - **Quiet moves ordered by the moves before them** (step C12, branch `test-c12`): failed, +0.4 ± 2.3 in 38,474 games (pairs 902, 4,635, 8,112, 4,691, 897; LLR -2.97).
 - **Fewer quiet moves when the position is not improving** (step C10, branch `test-c10-moves`): passed, +2.7 ± 2.2 in 44,082 games (pairs 1,087, 5,163, 9,233, 5,431, 1,127; LLR 2.97). Its base is older than the tuned counts, singular extensions and the clock rules, so it needs a new match before it is kept.
+
+**Fewer quiet moves when not improving, written again 2026-12-30** (step C10, branch `fewer-quiet`, on `main` at c841cfd). Near the end of the depth, a position that is not improving asks a share of the quiet moves it would ask otherwise. The share is now a number that tuning can set.
+
+Local games at 8 s + 0.08 against the same build with the rule off, with 95% margins:
+
+| Share | Elo | Games |
+|---|---|---|
+| 50% | -9 ± 40, then -1 ± 18 | 120, then 600 |
+| 70% | +41 ± 33, then -6 ± 18 | 120, then 600 |
+
+- **They do not separate the two shares**, nor either from no rule at all. A gain of the size of the older match (+2.7) is far below what so few games can show. They only rule out a bad loss.
+- **Chosen:** 50%, because that is the share that passed the older match, not because of these games.
+- **Two games were lost on time**, by 10 and 24 ms, both by the version without the rule, back to back in the first batch, while the full checks ran on the same computer. The second batch had the computer to itself: none in 1,200 games. Overload is the likely cause, but it was not proved.
+- **The match on OpenBench is pending**, and decides.

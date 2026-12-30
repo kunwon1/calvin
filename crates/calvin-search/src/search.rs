@@ -617,7 +617,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         let mut ordered = self.first_to_try(&moves, remembered, ply);
         let killers = self.killers[usize::from(ply)];
         let main_line = beta > alpha.just_above();
-        let worth_trying = self.moves_worth_trying(depth, alpha, beta, outlook.evaluation);
+        let worth_trying = self.moves_worth_trying(depth, alpha, beta, outlook);
         // Moves left out are swapped behind those asked, `asked` in number.
         let mut asked = 0;
         for tried in 0..moves.len() {
@@ -892,17 +892,12 @@ impl<'a, E: Evaluator> Worker<'a, E> {
     /// The place in the order from which quiet moves are left out near the end
     /// of the depth: early if there are few plies left (late move pruning), at
     /// once if the evaluation is so far below `alpha` that a quiet move is
-    /// unlikely to make up for it (futility pruning).
+    /// unlikely to make up for it (futility pruning). Earlier, too, if the
+    /// position is not improving.
     ///
     /// None is left out in check, in the main line, or when a checkmate is at
     /// stake.
-    fn moves_worth_trying(
-        &self,
-        depth: u8,
-        alpha: Score,
-        beta: Score,
-        evaluation: Option<i32>,
-    ) -> usize {
+    fn moves_worth_trying(&self, depth: u8, alpha: Score, beta: Score, outlook: Outlook) -> usize {
         if !self.search.reduces
             || depth > HOPELESS_DEPTH
             || beta > alpha.just_above()
@@ -910,17 +905,21 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         {
             return usize::MAX;
         }
-        let Some(evaluation) = evaluation else {
+        let Some(evaluation) = outlook.evaluation else {
             return usize::MAX;
         };
         let numbers = &self.search.numbers;
-        let hope = Score::evaluation(evaluation + numbers.far_behind * (i32::from(depth) + 1));
+        let depth = i32::from(depth);
+        let hope = Score::evaluation(evaluation + numbers.far_behind * (depth + 1));
         if hope <= alpha {
-            0
-        } else {
-            usize::try_from(numbers.late_moves).unwrap_or(0)
-                + usize::from(depth) * usize::from(depth)
+            return 0;
         }
+        let share = if outlook.improving {
+            100
+        } else {
+            numbers.worse_moves
+        };
+        usize::try_from((numbers.late_moves + depth * depth) * share / 100).unwrap_or(0)
     }
 
     /// Whether a move gives away more material than the plies left are likely
@@ -1567,7 +1566,7 @@ mod tests {
 
     #[test]
     fn hopeless_quiet_moves_are_left_out() {
-        let worth = |text: &str, depth, alpha: Score, beta, exact: bool| {
+        let worth_if = |text: &str, depth, alpha: Score, beta, exact: bool, improving| {
             let table = TranspositionTable::new(0).unwrap();
             let stop = StopSignal::default();
             let evaluator = |_: &Position| 0;
@@ -1579,8 +1578,14 @@ mod tests {
             let game = Game::new(text.parse().unwrap());
             let mut worker = Worker::new(&search, &limits, &game);
             let evaluation = worker.look_out(0).evaluation;
-            worker.moves_worth_trying(depth, alpha, beta, evaluation)
+            let outlook = Outlook {
+                evaluation,
+                improving,
+            };
+            worker.moves_worth_trying(depth, alpha, beta, outlook)
         };
+        let worth =
+            |text, depth, alpha, beta, exact| worth_if(text, depth, alpha, beta, exact, true);
         let near = |text, depth, alpha: Score| worth(text, depth, alpha, alpha.just_above(), false);
         for depth in 1..=HOPELESS_DEPTH {
             let far = Score::evaluation(Numbers::BEST.far_behind * (i32::from(depth) + 1));
@@ -1588,6 +1593,11 @@ mod tests {
             let least = usize::try_from(Numbers::BEST.late_moves).unwrap();
             let some = least + usize::from(depth * depth);
             assert_eq!(near(MIDDLEGAME, depth, far.just_below()), some);
+            let share = usize::try_from(Numbers::BEST.worse_moves).unwrap();
+            assert_eq!(
+                worth_if(MIDDLEGAME, depth, far.just_below(), far, false, false),
+                some * share / 100
+            );
             // Not in the main line, nor in an exact search.
             let wide = far.just_above().just_above();
             assert_eq!(worth(MIDDLEGAME, depth, far, wide, false), usize::MAX);

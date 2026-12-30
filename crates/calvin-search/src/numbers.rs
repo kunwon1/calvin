@@ -75,6 +75,9 @@ numbers! {
     far_behind = 41, 30 to 300;
     /// How many quiet moves are asked at least near the end of the depth.
     late_moves = 8, 1 to 12;
+    /// How many of them are asked if the position is not improving, in
+    /// hundredths.
+    worse_moves = 50, 10 to 100;
     /// How much a capture may lose for each ply left, in hundredths of a pawn.
     capture_loss = 67, 30 to 300;
     /// The same for a quiet move.
