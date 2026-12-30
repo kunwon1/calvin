@@ -431,3 +431,16 @@ The first three rows, up to the first number of the third, are against `main` at
 
 - **Quiet moves ordered by the moves before them** (step C12, branch `test-c12`): failed, +0.4 ± 2.3 in 38,474 games (pairs 902, 4,635, 8,112, 4,691, 897; LLR -2.97).
 - **Fewer quiet moves when the position is not improving** (step C10, branch `test-c10-moves`): passed, +2.7 ± 2.2 in 44,082 games (pairs 1,087, 5,163, 9,233, 5,431, 1,127; LLR 2.97). Its base is older than the tuned counts, singular extensions and the clock rules, so it needs a new match before it is kept.
+
+**Without the check extension and without killer moves, tried 2026-12-30** (step C16). Local games against `main` at c841cfd, with 95% margins, nothing lost on time and no crashes:
+
+| Left out | Time | Pairs (0, ½, 1, 1½, 2) | Elo | Games |
+|---|---|---|---|---|
+| Killer moves | 8 s + 0.08 | 44, 160, 272, 112, 12 | -33 ± 12 | 1,200 |
+| Check extension | 8 s + 0.08 | 15, 110, 271, 164, 40 | +30 ± 12 | 1,200 |
+| Check extension | 20 s + 0.2 | 10, 89, 238, 141, 22 | +26 ± 13 | 1,000 |
+
+- **Killer moves stay.**
+- **The check extension now seems to cost strength** (branch `no-check-extension`). On 2026-12-23 it was worth +16. A likely reason is that singular extensions now choose better what to look at more deeply; that was not tested. The slower games were played to see whether the gain goes away with more time; it did not.
+- **A match on OpenBench is to decide.**
+- **Checkmates:** both tests over several hundred forced checkmates pass as they are. One single position, a checkmate in three found on 2026-12-21, now needs three plies more than its length instead of two. David approved three for that test.

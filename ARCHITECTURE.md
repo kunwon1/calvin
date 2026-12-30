@@ -43,7 +43,6 @@ There are no third-party crates.
   - *Pruning by exchange evaluation:* under the same conditions, a move that loses more than a share of a pawn for each ply left by `exchange`, a smaller share if it takes nothing, is left out.
   - *Internal iterative reduction:* from depth four, a position with no remembered move is searched one ply less deeply.
   - *Improving:* a position is improving if its evaluation is better than two plies before, when the same side was to move, or four if that side was in check then. Reverse futility pruning and late move reductions ask for it.
-  - *Check extension:* a position in check is searched one ply deeper.
 - **`TranspositionTable`** remembers searched positions. Its entries are pairs of atomic integers, and a pair whose halves come from different writes does not match any position, so threads can share it without locks or `unsafe`.
 - **A position that has already come up in the game is remembered separately** from its first time. The board is the same, but a draw by repetition is one step closer, and a score from the first time would hide that.
 - **`Score`** keeps evaluations and checkmates apart, so no evaluation can outrank a checkmate.

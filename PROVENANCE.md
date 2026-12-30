@@ -42,7 +42,6 @@ The code is written by an AI model. The sources named here are the published ori
 | Searching a position with no remembered move a ply less deeply (internal iterative reductions) | `search.rs` | Common technique, described on the Chess Programming Wiki, "Internal Iterative Reductions". The depth it starts from is our own first guess |
 | Asking whether the evaluation is better than two plies before (improving) | `search.rs` | Common technique, described on the Chess Programming Wiki, "Improving". How much the other rules make of it is our own first guess |
 | Searching moves late in the order less deeply (late move reductions) | `search.rs` | Common technique, described on the Chess Programming Wiki, "Late Move Reductions", as is the logarithmic form. When and by how much are our own first guesses |
-| Looking one move further in check (check extension) | `search.rs` | Common technique, described on the Chess Programming Wiki, "Check Extensions" |
 | Adding up the captures on one square without playing them (static exchange evaluation) | `calvin-search/src/exchange.rs` | Common technique, described on the Chess Programming Wiki, "Static Exchange Evaluation". The piece values are Kira's |
 | Trying captures of the most valuable piece first, and losing captures late | `search.rs` | Common technique, described on the Chess Programming Wiki, "MVV-LVA" and "Move Ordering" |
 | Ordering captures by how often they ended searches (capture history) | `search.rs` | Common technique, described on the Chess Programming Wiki, "History Heuristic" |

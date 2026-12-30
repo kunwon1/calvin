@@ -566,11 +566,7 @@ impl<'a, E: Evaluator> Worker<'a, E> {
         mut alpha: Score,
         beta: Score,
     ) -> Option<Score> {
-        // In check there are few moves and the danger is real: look one move
-        // further.
         let all = without.is_none();
-        let further = all && self.game.position().in_check() && ply < MAX_PLY / 2;
-        let depth = depth.saturating_add(u8::from(further));
         if depth == 0 || ply >= MAX_PLY {
             return self.settle(ply, alpha, beta, None);
         }
@@ -1862,7 +1858,8 @@ mod tests {
     }
 
     /// Found on 2026-12-21: with late move reductions, this checkmate in three
-    /// moves needed a search six plies deep instead of five.
+    /// moves needed a search six plies deep instead of five. Without the check
+    /// extension it needs eight.
     #[test]
     fn reductions_can_be_switched_off_for_exact_depth() {
         let text = "8/R7/3p3K/8/8/Q6r/7N/4k3 w - - 0 1";
@@ -1874,7 +1871,7 @@ mod tests {
         assert_eq!(found.lines[0].score.plies_to_mate(), Some(5));
         table.clear();
         let reduced = Search::new(&arbitrary, &table, &stop);
-        let found = reduced.run(&game, &Limits::depth(5 + 2), |_| {});
+        let found = reduced.run(&game, &Limits::depth(5 + 3), |_| {});
         assert!(found.lines[0].score.plies_to_mate().is_some());
     }
 
