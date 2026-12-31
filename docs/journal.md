@@ -444,3 +444,15 @@ The first three rows, up to the first number of the third, are against `main` at
 - **The check extension now seems to cost strength** (branch `no-check-extension`). On 2026-12-23 it was worth +16. A likely reason is that singular extensions now choose better what to look at more deeply; that was not tested. The slower games were played to see whether the gain goes away with more time; it did not.
 - **Matched on OpenBench the same day: passed**, +48 ± 14 in 1,024 games against `main` at c841cfd (289 won, 587 drawn, 148 lost; pairs 8, 92, 209, 157, 46; 8 s + 0.08, SPRT [0, 5], LLR 2.95), with no losses on time or crashes. A test that ends this early flatters the number; the local games at +30 and +26 are the better guess. **The check extension goes.**
 - **Checkmates:** both tests over several hundred forced checkmates pass as they are. One single position, a checkmate in three found on 2026-12-21, now needs three plies more than its length instead of two. David approved three for that test.
+
+**Fewer quiet moves when not improving: failed, 2026-12-30** (step C10, branch `fewer-quiet`, commit 714ee92, against `main` at c841cfd). Near the end of the depth, a position that is not improving asked half as many quiet moves. On OpenBench at 8 s + 0.08, SPRT [0, 5]: **-0.8 ± 3.1 Elo in 19,364 games** (4,178 won, 10,966 drawn, 4,220 lost; pairs 418, 2,286, 4,299, 2,278, 401; LLR -2.95), with no losses on time or crashes. **Not kept.**
+
+- **It had passed on an older search** (+2.7 ± 2.2). Either that was luck, or the tuned counts and singular extensions since then left it nothing to gain; the two matches cannot tell which.
+- **Local games before it** at 8 s + 0.08, against the same build with the rule off: half as many moves -9 ± 40 (120 games), then -1 ± 18 (600); 70% as many +41 ± 33 (120), then -6 ± 18 (600). They could only rule out a bad loss.
+- **Two of those games were lost on time**, by 10 and 24 ms, both by the version without the rule, back to back, while the full checks ran on the same computer. None of the 5,600 local games since, without such a load, was. Overload is the likely cause, not proved.
+- **Cost:** one server for 1 h 46 min, billed as two hours, about $1.72; it also was to play the match of step C16, which had already ended.
+
+**All six improvements since 0.6.0 together, 2026-12-30.** `main` at ca5f449 against 0.6.0, both built the same way, 8 s + 0.08, on David's computer: **+99 ± 15 Elo in 1,000 games** (384 won, 510 drawn, 106 lost; pairs 7, 47, 179, 195, 72), with no losses on time or crashes.
+
+- **The number of games was fixed beforehand,** so ending early does not flatter it. The six matches add up to +123 ± 22, and several of those did end early.
+- **It is a gain against Calvin itself.** Against other engines it may well be smaller (decision 42).
