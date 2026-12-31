@@ -442,5 +442,5 @@ The first three rows, up to the first number of the third, are against `main` at
 
 - **Killer moves stay.**
 - **The check extension now seems to cost strength** (branch `no-check-extension`). On 2026-12-23 it was worth +16. A likely reason is that singular extensions now choose better what to look at more deeply; that was not tested. The slower games were played to see whether the gain goes away with more time; it did not.
-- **A match on OpenBench is to decide.**
+- **Matched on OpenBench the same day: passed**, +48 ± 14 in 1,024 games against `main` at c841cfd (289 won, 587 drawn, 148 lost; pairs 8, 92, 209, 157, 46; 8 s + 0.08, SPRT [0, 5], LLR 2.95), with no losses on time or crashes. A test that ends this early flatters the number; the local games at +30 and +26 are the better guess. **The check extension goes.**
 - **Checkmates:** both tests over several hundred forced checkmates pass as they are. One single position, a checkmate in three found on 2026-12-21, now needs three plies more than its length instead of two. David approved three for that test.
